@@ -2289,6 +2289,13 @@
         "modules-manifest-class-0397"
       ],
       "writtenAt": "2026-11-28T21:58:18Z"
+    },
+    {
+      "planner": "conversational-session",
+      "items": [
+        "ir-module-icon-image-0397"
+      ],
+      "writtenAt": "2026-11-28T23:05:45Z"
     }
   ]
 }
