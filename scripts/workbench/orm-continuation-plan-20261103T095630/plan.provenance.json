@@ -2254,6 +2254,13 @@
         "ir-module-country-ids-0397"
       ],
       "writtenAt": "2026-11-28T15:05:27Z"
+    },
+    {
+      "planner": "conversational-session",
+      "items": [
+        "ir-model-data-basemodel-0397"
+      ],
+      "writtenAt": "2026-11-28T17:00:53Z"
     }
   ]
 }
