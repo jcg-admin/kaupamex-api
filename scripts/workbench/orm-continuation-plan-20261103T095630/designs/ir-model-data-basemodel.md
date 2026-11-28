@@ -81,3 +81,30 @@ su caso.
 | `IrModelData.save` | comparación `'res.groups'` |
 | `_clear_caches_after_unlink` | comparación `'res.groups'` |
 | `IrModelData._update_xmlids` | comparación `'res.groups'` (`odoo19c: :2411`) |
+
+## Anulaciones, medidas
+
+Sobre `tests/unit/base/test_ir_model_data_crud.py` (10 casos). Las ejecuta
+`annul-imd.py`/`annul-imd-joint.py`, que restauran el archivo y lo comprueban
+con `cmp`; las dos restauraciones dieron `True`.
+
+| Retirado | Casos que caen |
+|---|---|
+| sufijo de `copy_data` | `test_copy_data_appends_a_hex_suffix_per_record` |
+| vaciado `groups` de `save` | `test_django_save_of_a_group_identity_clears_groups` |
+| vaciado `groups` del `post_delete` | `test_queryset_delete_of_a_group_identity_clears_groups` |
+| vaciado `groups` de `create` (solo) | ninguno |
+| vaciado `default` de `write` (solo) | ninguno |
+| vaciado `groups` de `write` (solo) | ninguno |
+| vaciado `groups` de `unlink` (solo) | ninguno |
+| `create` + `save` (`groups`) | `test_create_of_a_group_identity_clears_groups`, `test_django_save_of_a_group_identity_clears_groups` |
+| `write` + `save` (`default`) | `test_write_clears_default` |
+| `write` + `save` (`groups`) | `test_write_to_a_group_identity_clears_groups`, `test_django_save_of_a_group_identity_clears_groups` |
+| `unlink` + `post_delete` (`groups`) | `test_unlink_clears_default_and_groups`, `test_queryset_delete_of_a_group_identity_clears_groups` |
+
+Las cuatro anulaciones sueltas que no tumban nada no son controles ciegos.
+`BaseModel.create` y `write` persisten por `save()`, y `unlink` borra con el
+`QuerySet`, que emite `post_delete`. En el camino del ORM, la invalidación de
+la fuente y la de Django vacían la misma familia, de modo que cada una tapa a
+la otra. Las anulaciones conjuntas sí discriminan cada efecto por los dos
+caminos.
