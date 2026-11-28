@@ -9,6 +9,7 @@ import functools
 import logging
 import shutil
 import typing
+from textwrap import dedent
 
 import api
 import fields
@@ -581,6 +582,47 @@ class IrModule(models.BaseModel, TimeStampedModel):
         """≙ ``unlink`` (``odoo19c: ir_module.py:343-345``)."""
         self.env.registry.clear_cache('stable')
         return super().unlink()
+
+    @staticmethod
+    def get_values_from_terp(terp):
+        """≙ ``get_values_from_terp`` (``odoo19c: ir_module.py:752-768``),
+        verbatim."""
+        return {
+            'description': dedent(terp.get('description', '')),
+            'shortdesc': terp.get('name', ''),
+            'author': terp.get('author', 'Unknown'),
+            'maintainer': terp.get('maintainer', False),
+            'contributors': ', '.join(terp.get('contributors', [])) or False,
+            'website': terp.get('website', ''),
+            'license': terp.get('license', 'LGPL-3'),
+            'sequence': terp.get('sequence', 100),
+            'application': terp.get('application', False),
+            'auto_install': terp.get('auto_install', False) is not False,
+            'icon': terp.get('icon', False),
+            'summary': terp.get('summary', ''),
+            'url': terp.get('url') or terp.get('live_test_url', ''),
+            'to_buy': False
+        }
+
+    @api.model_create_multi
+    @classmethod
+    def create(cls, vals_list):
+        """≙ ``create`` (``odoo19c: ir_module.py:771-783``).
+
+        El cuerpo es el de la fuente. Es ``classmethod`` porque el ``create``
+        de ``BaseModel`` lo es en este árbol (``orm/models.py:866-868``);
+        ``self.env`` se lee del recordset devuelto, que lleva su entorno.
+        """
+        modules = super().create(vals_list)
+        module_metadata_list = [{
+            'name': 'module_%s' % module.name,
+            'model': 'ir.module.module',
+            'module': 'base',
+            'res_id': module.id,
+            'noupdate': True,
+        } for module in modules]
+        modules.env['ir.model.data'].create(module_metadata_list)
+        return modules
 
     def _get_modules_to_load_domain(self):
         """≙ ``_get_modules_to_load_domain`` (``ir_module.py:347-349``)."""
