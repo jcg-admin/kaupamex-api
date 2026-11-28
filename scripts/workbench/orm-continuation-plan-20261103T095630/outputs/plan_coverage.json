@@ -712,7 +712,8 @@
   "ir-model-data-basemodel-0397",
   "ir-module-terp-create-0397",
   "ir-module-update-links-0397",
-  "ir-module-category-parent-id-0397"
+  "ir-module-category-parent-id-0397",
+  "modules-manifest-class-0397"
  ],
  "integration_ref": "origin/feature/codex-workspace-bootstrap"
 }
