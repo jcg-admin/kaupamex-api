@@ -109,3 +109,14 @@ la fuente y la de Django vacían la misma familia, de modo que cada una tapa a
 la otra. Las anulaciones conjuntas sí discriminan cada efecto por los dos
 caminos.
 | `IrModelData._module_data_uninstall` | retira el `# noqa: BLE001` inerte (precedente `8c92c13d`); su huella cambió con la cabecera de la clase |
+| `IrModelData._compute_reference` | envuelve la línea larga heredada |
+| `IrModelData.check_object_reference` | envuelve la firma y la consulta heredadas |
+| `IrModelData._lookup_xmlids` | envuelve la consulta heredada |
+| `IrModelData._process_end_unlink_record` | envuelve el docstring heredado |
+| `IrModelData._process_end` | envuelve la consulta heredada |
+| `IrModelData.set_xmlid` | envuelve el mensaje heredado |
+
+Las líneas largas heredadas: el cambio de cabecera de la clase altera el
+contexto sintáctico con que la admisión fecha cada diagnóstico, así que las 11
+líneas largas de `IrModelData` cuentan como introducidas. Se pagan en esta
+unidad.
