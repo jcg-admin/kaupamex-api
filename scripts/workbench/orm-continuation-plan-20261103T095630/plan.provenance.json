@@ -2282,6 +2282,13 @@
         "ir-module-category-parent-id-0397"
       ],
       "writtenAt": "2026-11-28T20:48:00Z"
+    },
+    {
+      "planner": "conversational-session",
+      "items": [
+        "modules-manifest-class-0397"
+      ],
+      "writtenAt": "2026-11-28T21:58:18Z"
     }
   ]
 }
