@@ -69,3 +69,21 @@ params)` pasa a ser `self.env.execute_query(SQL(sql, *params))`, con
 |---|---|
 | `IrModule._update_dependencies` | nuevo |
 | `IrModule._update_exclusions` | nuevo |
+
+## Diferencia de esquema, medida al ejecutar el RED
+
+El primer verde intentado falló con `NotNullViolation: null value in column
+"create_date" of relation "ir_module_module_dependency"`. En la fuente, las
+columnas de auditoría admiten nulo, y su `INSERT` no las nombra. Aquí
+`TimeStampedModel.create_date`/`write_date` son NOT NULL y no tienen default en
+la base (`timestamped_mixin.py:126-131`). El puerto ya resolvió esta misma
+forma en `IrModelData._build_insert_xmlids_values` (`ir_model.py:3397-3398`):
+el `INSERT` crudo añade el par con `now() at time zone 'UTC'`. Los dos `INSERT`
+de esta unidad hacen lo mismo. Que las columnas admitan nulo como en la fuente
+es una decisión transversal sobre todas las tablas, fuera de esta unidad.
+
+El segundo intento falló con `null value in column "auto_install_required"`.
+Pasa lo mismo: en la fuente el `Boolean` admite nulo en la base, y el `UPDATE`
+que sigue al `INSERT` lo fija. Aquí es NOT NULL. El `INSERT` lo nombra con el
+`default=True` del campo (`odoo19c: ir_module.py:1016-1017`). El estado final
+tras el `UPDATE` es el de la fuente.
