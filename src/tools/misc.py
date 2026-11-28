@@ -54,7 +54,7 @@ from django.utils import formats as django_formats
 from django.utils.html import escape as django_html_escape
 from lxml import etree
 
-from modules.module import ADDONS_PATHS
+import modules.module
 from tools import config
 from tools.float_utils import float_round
 from tools.which import which
@@ -399,12 +399,16 @@ def _addons_paths():
     ``config.root_path()`` — allá el paquete ``odoo/``, aquí ``src/``, la misma
     relación que ``tools.config.root_path`` ya declara.
 
-    El import es de módulo hermano y NO cierra ciclo: ``modules/module.py``
-    importa ``ast``, ``importlib``, ``os``, ``typing``, ``pathlib`` y
-    ``release``; ``tools/config.py`` importa ``pathlib`` y las settings de
-    Django — ninguno importa ``tools.misc`` (medido).
+    ``modules/module.py`` importa a su vez ``tools.misc``, porque
+    ``Manifest`` abre su manifiesto con :func:`file_open`, como en la fuente.
+    Los dos lados importan el **módulo** y leen el atributo al llamar
+    (``modules.module.ADDONS_PATHS``, ``tools.misc.file_open``), que es la
+    forma de la fuente (``import odoo.tools as tools``). Así el ciclo se
+    resuelve en cualquier orden de importación
+    (``designs/modules-manifest-class.md``).
     """
-    return [str(path) for path in ADDONS_PATHS] + [config.root_path()]
+    return ([str(path) for path in modules.module.ADDONS_PATHS]
+            + [config.root_path()])
 
 
 def _file_open_tmp_paths(env):

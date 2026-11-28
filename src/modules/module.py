@@ -14,8 +14,9 @@ fuente.
 - ``load_openerp_module`` / ``load_script`` / los ``UpgradeHook``: NO se
   portan. Son el importador dinámico de Odoo (``sys.meta_path``); aquí los
   addons son paquetes Python normales y los importa Python.
-- ``get_module_icon`` / ``get_resource_from_path``: NO se portan (sirven al
-  servidor de assets de Odoo).
+- ``get_resource_from_path``: NO se porta (sirve al servidor de assets de
+  Odoo). ``get_module_icon`` sí, con ``Manifest`` completa
+  (``designs/modules-manifest-class.md``).
 - ``initialize_sys_path`` **sí** se porta, con una divergencia de firma:
   recibe la lista a extender en vez de mutar ``odoo.addons.__path__`` por
   import. La referencia puede importar ``odoo.addons`` aquí porque su
@@ -35,17 +36,26 @@ from __future__ import annotations
 
 import ast
 import copy
+import functools
 import importlib.util
+import logging
 import os
+import re
 import typing
 from collections.abc import Iterable, Mapping
+from os.path import join as opj
 from pathlib import Path
 
 from django.conf import settings
 
 import release
+import tools.misc
 
+_logger = logging.getLogger(__name__)
+
+MODULE_NAME_RE = re.compile(r'^\w{1,256}$')
 MANIFEST_NAMES = ['__manifest__.py']
+README = ['README.rst', 'README.md', 'README.txt', 'README']
 
 # Las dos raíces de addons, ≙ ``config.addons_base_dir`` y
 # ``config.addons_community_dir`` de la referencia. Allí ``root_path`` es el
@@ -114,39 +124,181 @@ class MissingDependency(Exception):
     """
 
 
-class Manifest(Mapping):
+class Manifest(Mapping[str, typing.Any]):
+    """The manifest data of a module.
+
+    ≙ ``Manifest`` (``odoo19c: odoo/modules/module.py:177-337``), con todos
+    sus miembros. El recorrido de ``odoo.addons.__path__`` de la fuente se
+    hace aquí sobre :data:`ADDONS_PATHS`, el mismo sustituto que
+    :func:`get_module_path` e :func:`initialize_sys_path` ya usan
+    (``designs/modules-manifest-class.md``).
     """
-    Manifest de un addon, con defaults aplicados — ≙ ``Manifest`` de la
-    referencia.
 
-    Es un ``Mapping`` inmutable: ``manifest['depends']`` y ``manifest.depends``
-    son equivalentes, como en la referencia.
-    """
-
-    __slots__ = ('_data', 'name', 'path')
-
-    def __init__(self, name: str, path: Path, data: dict):
-        self.name = name
+    def __init__(self, *, path: str, manifest_content: dict):
+        assert os.path.isabs(path), "path of module must be absolute"
         self.path = path
-        self._data = data
+        _, self.name = os.path.split(path)
+        if not MODULE_NAME_RE.match(self.name):
+            raise FileNotFoundError(f"Invalid module name: {self.name}")
+        self.__manifest_content = manifest_content
 
-    def __getitem__(self, key):
-        return self._data[key]
+    @property
+    def addons_path(self) -> str:
+        parent_path, name = os.path.split(self.path)
+        assert name == self.name
+        return parent_path
+
+    @functools.cached_property
+    def __manifest_cached(self) -> dict:
+        """Parsed and validated manifest data from the file."""
+        return _load_manifest(self.name, self.__manifest_content)
+
+    @functools.cached_property
+    def description(self):
+        """The description of the module defaulting to the README file."""
+        if (desc := self.__manifest_cached.get('description')):
+            return desc
+        for file_name in README:
+            try:
+                with tools.misc.file_open(opj(self.path, file_name)) as f:
+                    return f.read()
+            except OSError:
+                # silent OK because cada nombre de ``README`` es un candidato:
+                # su ausencia pasa al siguiente, y sin ninguno la descripción
+                # es ``''``, como en la fuente.
+                pass
+        return ''
+
+    @functools.cached_property
+    def version(self):
+        try:
+            return self.__manifest_cached['version']
+        except Exception:
+            return adapt_version('1.0')
+
+    @functools.cached_property
+    def icon(self) -> str:
+        return get_module_icon(self.name)
+
+    @functools.cached_property
+    def static_path(self) -> str | None:
+        static_path = opj(self.path, 'static')
+        manifest = self.__manifest_cached
+        if ((manifest['installable'] or manifest['assets'])
+                and os.path.isdir(static_path)):
+            return static_path
+        return None
+
+    def __getitem__(self, key: str):
+        if key in ('description', 'icon', 'addons_path', 'version',
+                   'static_path'):
+            return getattr(self, key)
+        return copy.deepcopy(self.__manifest_cached[key])
+
+    def raw_value(self, key):
+        return copy.deepcopy(self.__manifest_cached.get(key))
 
     def __iter__(self):
-        return iter(self._data)
+        manifest = self.__manifest_cached
+        yield from manifest
+        for key in ('description', 'icon', 'addons_path', 'version',
+                    'static_path'):
+            if key not in manifest:
+                yield key
+
+    def check_manifest_dependencies(self) -> None:
+        """Check that the dependecies of the manifest are available.
+
+        - Checking for external python dependencies
+        - Checking binaries are available in PATH
+
+        On missing dependencies, raise an error.
+        """
+        depends = self.get('external_dependencies')
+        if not depends:
+            return
+        for pydep in depends.get('python', []):
+            check_python_external_dependency(pydep)
+
+        for binary in depends.get('bin', []):
+            try:
+                tools.misc.find_in_path(binary)
+            except OSError:
+                msg = "Unable to find {dependency!r} in path"
+                raise MissingDependency(msg, binary)
+
+    def __bool__(self):
+        return True
 
     def __len__(self):
-        return len(self._data)
-
-    def __getattr__(self, key):
-        try:
-            return self._data[key]
-        except KeyError:
-            raise AttributeError(key) from None
+        return sum(1 for _ in self)
 
     def __repr__(self):
-        return f'Manifest({self.name!r})'
+        return f'Manifest({self.name})'
+
+    # limit cache size because this may get called from any module with any
+    # input
+    @staticmethod
+    @functools.lru_cache(10_000)
+    def _get_manifest_from_addons(module: str) -> Manifest | None:
+        """Get the module's manifest from a name. Searching only in addons
+        paths."""
+        for adp in ADDONS_PATHS:
+            if manifest := Manifest._from_path(opj(adp, module)):
+                return manifest
+        return None
+
+    @staticmethod
+    def for_addon(module_name: str, *,
+                  display_warning: bool = True) -> Manifest | None:
+        """Get the module's manifest from a name.
+
+        :param module: module's name
+        :param display_warning: log a warning if the module is not found
+        """
+        if not MODULE_NAME_RE.match(module_name):
+            # invalid module name
+            return None
+        if mod := Manifest._get_manifest_from_addons(module_name):
+            return mod
+        if display_warning:
+            _logger.warning('module %s: manifest not found', module_name)
+        return None
+
+    @staticmethod
+    def _from_path(path: str, env=None) -> Manifest | None:
+        """Given a path, read the manifest file."""
+        for manifest_name in MANIFEST_NAMES:
+            try:
+                with tools.misc.file_open(
+                        opj(path, manifest_name), env=env) as f:
+                    manifest_content = ast.literal_eval(f.read())
+            except OSError:
+                # silent OK because un directorio sin manifiesto no es un
+                # módulo: el desenlace es ``None`` tras probar cada nombre.
+                pass
+            except Exception:
+                _logger.debug("Failed to parse the manifest file at %r",
+                              path, exc_info=True)
+            else:
+                return Manifest(path=path, manifest_content=manifest_content)
+        return None
+
+    @staticmethod
+    def all_addon_manifests() -> list[Manifest]:
+        """Read all manifests in the addons paths."""
+        modules: dict[str, Manifest] = {}
+        for adp in ADDONS_PATHS:
+            if not os.path.isdir(adp):
+                _logger.warning("addons path is not a directory: %s", adp)
+                continue
+            for file_name in os.listdir(adp):
+                if file_name in modules:
+                    continue
+                if mod := Manifest._from_path(opj(adp, file_name)):
+                    assert file_name == mod.name
+                    modules[file_name] = mod
+        return sorted(modules.values(), key=lambda m: m.name)
 
 
 def get_module_path(module: str, display_warning: bool = True) -> str | None:
@@ -247,16 +399,49 @@ def load_manifest(module: str, mod_path: str | None = None) -> dict:
     return _load_manifest(module, content)
 
 
-def get_manifest(
-    module: str, mod_path: str | None = None
-) -> Mapping[str, typing.Any]:
+def get_manifest(module: str,
+                 mod_path: str | None = None) -> Mapping[str, typing.Any]:
     """
-    ``Manifest`` del addon, o un mapping vacío si no lo tiene. ≙ referencia.
+    Get the module manifest.
+
+    ≙ ``get_manifest`` (``odoo19c: odoo/modules/module.py:472-489``).
+
+    :param str module: The name of the module (sale, purchase, ...).
+    :param Optional[str] mod_path: The optional path to the module on
+        the file-system. If not set, it is determined by scanning the
+        addons-paths.
+    :returns: The module manifest as a dict or an empty dict
+        when the manifest was not found.
     """
-    data = load_manifest(module, mod_path)
-    if not data:
-        return {}
-    return Manifest(module, Path(mod_path or get_module_path(module)), data)
+    if mod_path:
+        mod = Manifest._from_path(mod_path)
+        if mod and mod.name != module:
+            raise ValueError(f"Invalid path for module {module}: {mod_path}")
+    else:
+        mod = Manifest.for_addon(module, display_warning=False)
+    return mod if mod is not None else {}
+
+
+def get_module_icon(module: str) -> str:
+    """ Get the path to the module's icon. Invalid module names are accepted.
+
+    ≙ ``get_module_icon`` (``odoo19c: odoo/modules/module.py:380-396``).
+    """
+    manifest = Manifest.for_addon(module, display_warning=False)
+    if manifest and 'icon' in manifest.__dict__:
+        # we have a value in the cached property
+        return manifest.icon
+    fpath = ''
+    if manifest:
+        fpath = manifest.raw_value('icon') or ''
+        fpath = fpath.lstrip('/')
+    if not fpath:
+        fpath = f"{module}/static/description/icon.png"
+    try:
+        tools.misc.file_path(fpath)
+        return "/" + fpath
+    except FileNotFoundError:
+        return "/base/static/description/icon.png"
 
 
 def get_modules() -> list[str]:
