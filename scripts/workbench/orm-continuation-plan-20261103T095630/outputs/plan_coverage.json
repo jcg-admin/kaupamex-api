@@ -710,7 +710,8 @@
   "ir-module-versions-0397",
   "ir-module-country-ids-0397",
   "ir-model-data-basemodel-0397",
-  "ir-module-terp-create-0397"
+  "ir-module-terp-create-0397",
+  "ir-module-update-links-0397"
  ],
  "integration_ref": "origin/feature/codex-workspace-bootstrap"
 }
