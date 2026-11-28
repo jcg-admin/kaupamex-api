@@ -2918,7 +2918,7 @@ class IrModelAccess(TimeStampedModel):
         return super().delete(*args, **kwargs)
 
 
-class IrModelData(models.CopyMixin, TimeStampedModel):
+class IrModelData(models.BaseModel, TimeStampedModel):
     """``ir.model.data`` — identificador externo de un registro.
 
     Sirve para dos cosas, según la fuente: integrar datos con sistemas de
@@ -2928,11 +2928,15 @@ class IrModelData(models.CopyMixin, TimeStampedModel):
     Los veinte símbolos de la fuente
     ================================
 
-    **17 portados con su nombre.** Los tres restantes son la divergencia de
-    stack que este árbol ya tiene declarada en todas partes: ``create`` y
-    ``write`` colapsan en :meth:`save` —Django unifica los dos caminos y
-    ``_state.adding`` los distingue— y ``unlink`` es :meth:`delete`. Las dos
-    invalidaciones de caché que la fuente reparte entre los tres van con ellos.
+    **Los veinte, portados con su nombre.** ``create``, ``write`` y
+    ``unlink`` llegaron con la clase sobre ``BaseModel``
+    (``designs/ir-model-data-basemodel.md``): hasta entonces colapsaban en
+    :meth:`save` y :meth:`delete`, y ``env['ir.model.data']`` no podía recibir
+    el ``create`` de lista que ``ir.module.module.create`` le hace.
+    :meth:`save` y el ``post_delete`` siguen atendiendo el camino de Django
+    (``objects.create``, ``QuerySet.delete``) con las mismas invalidaciones;
+    en el camino del ORM las dos capas vacían la misma familia, y sólo su
+    anulación conjunta tumba el caso.
 
     **El bloque escritor es nuevo desde la tarea #115.** Hasta entonces esta
     clase tenía el resolutor (leer un identificador) y un ``set_xmlid``
@@ -2987,11 +2991,13 @@ class IrModelData(models.CopyMixin, TimeStampedModel):
             ),
             # ``_module_name_uniq_index``.
             models.UniqueConstraint(
-                fields=['module', 'name'], name='ir_model_data_module_name_uniq'),
+                fields=['module', 'name'],
+                name='ir_model_data_module_name_uniq'),
         ]
         indexes = [
             # ``_model_res_id_index``.
-            models.Index(fields=['model', 'res_id'], name='ir_model_data_model_res'),
+            models.Index(fields=['model', 'res_id'],
+                         name='ir_model_data_model_res'),
         ]
 
     def _compute_complete_name(self):
@@ -3002,7 +3008,10 @@ class IrModelData(models.CopyMixin, TimeStampedModel):
         return '.'.join(part for part in (self.module, self.name) if part)
 
     def _compute_reference(self):
-        """≙ ``_compute_reference`` (``odoo19c: :2253-2256``) — ``"modelo,id"``."""
+        """≙ ``_compute_reference`` (``odoo19c: :2253-2256``).
+
+        El valor es ``"modelo,id"``.
+        """
         return f'{self.model},{self.res_id}'
 
     def _compute_display_name(self):
@@ -3142,7 +3151,8 @@ class IrModelData(models.CopyMixin, TimeStampedModel):
         return record
 
     @classmethod
-    def check_object_reference(cls, module, xml_id, raise_on_access_error=False,
+    def check_object_reference(cls, module, xml_id,
+                               raise_on_access_error=False,
                                using=DEFAULT_DB_ALIAS):
         """≙ ``check_object_reference`` (``odoo19c: ir_model.py:2296-2305``).
 
@@ -3156,7 +3166,8 @@ class IrModelData(models.CopyMixin, TimeStampedModel):
         por fila, así que un ``filter(pk=res_id)`` vacío **es** el rechazo de
         acceso — el mismo mecanismo que la fuente usa con su ``search``.
         """
-        model_label, res_id = cls._xmlid_lookup(f'{module}.{xml_id}', using=using)
+        model_label, res_id = cls._xmlid_lookup(
+            f'{module}.{xml_id}', using=using)
         model_cls = _model_class(model_label)
         if model_cls is None:
             raise ValueError(f'Model {model_label!r} is not loaded')
@@ -3168,28 +3179,58 @@ class IrModelData(models.CopyMixin, TimeStampedModel):
                 f'"{module}.{xml_id}"')
         return model_label, False
 
-    def copy_data(self, default=None, seen=None):
-        """≙ ``copy_data`` (``odoo19c: ir_model.py:2313-2318``).
+    def copy_data(self, default=None):
+        """≙ ``copy_data`` (``odoo19c: ir_model.py:2313-2318``), verbatim.
 
         El identificador externo es único por ``(module, name)``, así que una
         copia no puede llevar el mismo: la fuente le añade cuatro dígitos
-        hexadecimales aleatorios y aquí se hace igual.
+        hexadecimales aleatorios.
 
-        > **Actualizado (tarea #114).** El cuerpo copiaba a mano cuatro campos
-        > —``module``, ``model``, ``res_id``, ``noupdate``— porque **no había
-        > base a la que llamar**: el ``copy_data`` del ORM no estaba portado.
-        > La fuente sólo llama a ``super()`` y parchea ``name``, y eso es lo
-        > que hace ahora. La lista escrita a mano además envejecía sola: un
-        > campo nuevo en el modelo no entraba en la copia y nada lo delataba.
+        > **Actualizado (``designs/ir-model-data-basemodel.md``).** Con la
+        > clase sobre ``BaseModel`` la firma es la de la fuente: el recordset
+        > entero, una lista de dicts. La versión anterior tenía la de
+        > ``CopyMixin``, de un registro y con ``seen``.
         """
-        values = super().copy_data(default, seen=seen)
-        if values is None:
-            return None
-        values['name'] = '%s_%04x' % (self.name, random.getrandbits(16))
-        return values
+        vals_list = super().copy_data(default=default)
+        for model, vals in zip(self, vals_list):
+            rand = "%04x" % random.getrandbits(16)
+            vals['name'] = "%s_%s" % (model.name, rand)
+        return vals_list
+
+    @api.model_create_multi
+    @classmethod
+    def create(cls, vals_list):
+        """≙ ``create`` (``odoo19c: ir_model.py:2320-2325``).
+
+        El cuerpo es el de la fuente. Es ``classmethod`` porque el ``create``
+        de ``BaseModel`` lo es en este árbol (``orm/models.py:866-868``), y
+        hay llamadores sobre la clase. ``self.env.registry`` se lee como
+        :func:`~orm.registry.registry_of`, el mismo receptor que
+        ``IrActionsActions.create`` usa.
+        """
+        res = super().create(vals_list)
+        if any(vals.get('model') == 'res.groups' for vals in vals_list):
+            registry.registry_of(cls).clear_cache('groups')
+        return res
+
+    def write(self, vals):
+        """≙ ``write`` (``odoo19c: ir_model.py:2327-2332``), verbatim."""
+        self.env.registry.clear_cache()  # _xmlid_lookup
+        res = super().write(vals)
+        if vals.get('model') == 'res.groups':
+            self.env.registry.clear_cache('groups')
+        return res
+
+    def unlink(self):
+        """ Regular unlink method, but make sure to clear the caches. """
+        self.env.registry.clear_cache()  # _xmlid_lookup
+        if self and any(data.model == 'res.groups' for data in self.exists()):
+            self.env.registry.clear_cache('groups')
+        return super().unlink()
 
     def save(self, *args, **kwargs):
-        """Enganche de Django — ≙ ``create`` (``:2314-2319``) y ``write`` (``:2321-2326``).
+        """Enganche de Django — ≙ ``create`` (``:2320-2325``) y ``write``
+        (``:2327-2332``).
 
         Los dos caminos de la fuente colapsan en ``save``, y sus dos
         invalidaciones se conservan: la familia ``default`` porque
@@ -3205,7 +3246,7 @@ class IrModelData(models.CopyMixin, TimeStampedModel):
         pool = registry.registry_for_alias(self._state.db)
         if not creating:
             pool.clear_cache('default')
-        if self.model == 'base.ResGroups':
+        if self.model == 'res.groups':
             pool.clear_cache('groups')
         return result
 
@@ -3268,7 +3309,8 @@ class IrModelData(models.CopyMixin, TimeStampedModel):
                 query = (
                     'SELECT d.id, d.module, d.name, d.model, d.res_id, '
                     'd.noupdate, r.id '
-                    f'FROM ir_model_data d LEFT JOIN "{table}" r ON d.res_id = r.id '
+                    f'FROM ir_model_data d LEFT JOIN "{table}" r '
+                    'ON d.res_id = r.id '
                     'WHERE d.module = %s AND d.name = ANY(%s)'
                 )
                 for piece in split_every(_IN_MAX, suffixes, piece_maker=list):
@@ -3328,7 +3370,7 @@ class IrModelData(models.CopyMixin, TimeStampedModel):
 
         registry.loaded_xmlids.update(f'{row[0]}.{row[1]}' for row in rows)
 
-        if any(row[2] == 'base.ResGroups' for row in rows):
+        if any(row[2] == 'res.groups' for row in rows):
             registry.registry_for_alias(using).clear_cache('groups')
 
     @classmethod
@@ -3427,7 +3469,8 @@ class IrModelData(models.CopyMixin, TimeStampedModel):
 
     @classmethod
     def _process_end_unlink_record(cls, record):
-        """≙ ``_process_end_unlink_record`` (``odoo19c: ir_model.py:2455-2457``).
+        """≙ ``_process_end_unlink_record``
+        (``odoo19c: ir_model.py:2455-2457``).
 
         Una línea en la fuente, y aun así un método: es el **punto de
         extensión** que un addon sobreescribe para no borrar de verdad —
@@ -3462,7 +3505,8 @@ class IrModelData(models.CopyMixin, TimeStampedModel):
 
         stale_ids = []
         query = (
-            "SELECT id, module || '.' || name, model, res_id FROM ir_model_data "
+            "SELECT id, module || '.' || name, model, res_id "
+            'FROM ir_model_data '
             'WHERE module = ANY(%s) AND res_id IS NOT NULL '
             'AND COALESCE(noupdate, false) != %s ORDER BY id DESC'
         )
@@ -3492,7 +3536,8 @@ class IrModelData(models.CopyMixin, TimeStampedModel):
 
     @classmethod
     def _module_data_uninstall(cls, modules_to_remove, using=DEFAULT_DB_ALIAS):
-        """≙ ``_module_data_uninstall`` (``odoo19c: :2454-2528``), su mitad de datos.
+        """≙ ``_module_data_uninstall`` (``odoo19c: :2454-2528``), su mitad
+        de datos.
 
         Docstring de la fuente, verbatim: *"Deletes all the records referenced
         by the ir.model.data entries ``ids`` along with their corresponding
@@ -3545,7 +3590,7 @@ class IrModelData(models.CopyMixin, TimeStampedModel):
             try:
                 with transaction.atomic(using=using):
                     model_cls.objects.using(using).filter(pk__in=ids).delete()
-            except Exception:                # noqa: BLE001 — verbatim de la fuente
+            except Exception:  # verbatim de la fuente
                 if len(ids) <= 1:
                     undeletable_ids.extend(ids)
                 else:
@@ -3587,7 +3632,8 @@ class IrModelData(models.CopyMixin, TimeStampedModel):
         module, _, name = xmlid.partition('.')
         if not name:
             raise ValueError(
-                'Identificador externo mal formado (falta el módulo): %s' % xmlid)
+                'Identificador externo mal formado (falta el módulo): %s'
+                % xmlid)
         # Delega en el escritor de la fuente: un solo camino de escritura, con
         # su INSERT ... ON CONFLICT, su siembra de caché y su registro en
         # ``loaded_xmlids``. Antes duplicaba esa lógica con un
@@ -3619,7 +3665,7 @@ def _clear_caches_after_unlink(sender, instance, using, **kwargs):
     el registro de la base de la fila borrada."""
     pool = registry.registry_for_alias(using)
     pool.clear_cache('default')
-    if instance.model == 'base.ResGroups':
+    if instance.model == 'res.groups':
         pool.clear_cache('groups')
 
 

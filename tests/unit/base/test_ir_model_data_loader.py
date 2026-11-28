@@ -53,6 +53,9 @@ class TestPortedSymbolNames:
             '_xmlid_to_res_id',
             'check_object_reference',
             'copy_data',
+            'create',
+            'write',
+            'unlink',
             '_lookup_xmlids',
             '_update_xmlids',
             '_build_insert_xmlids_values',
@@ -378,11 +381,15 @@ class TestResolverAndToggle:
         assert 'base.imd_never' not in registry.loaded_xmlids
 
     def test_copy_data_gives_the_copy_a_distinct_name(self):
-        row = IrModelData(
+        """``copy_data`` sobre el recordset, como la fuente
+        (``odoo19c: ir_model.py:2313-2318``)."""
+        row = IrModelData.objects.create(
             module='base', name='imd_orig', model='res.company', res_id=1
         )
-        assert IrModelData.copy_data(row)['name'].startswith('imd_orig_')
-        assert IrModelData.copy_data(row)['name'] != 'imd_orig'
+        with sudo():
+            [vals] = row.copy_data()
+        assert vals['name'].startswith('imd_orig_')
+        assert vals['name'] != 'imd_orig'
 
     def test_display_name_falls_back_to_the_complete_name(self):
         row = IrModelData(

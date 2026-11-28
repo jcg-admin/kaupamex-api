@@ -56,7 +56,8 @@ import fields
 from addons.base.models import ResPartner
 from addons.base.models.ir_model import IrModelData
 from addons.base.models.res_config import ResConfig
-from orm.models import LOG_ACCESS_COLUMNS, MAGIC_COLUMNS, CopyMixin
+from orm.models import (
+    LOG_ACCESS_COLUMNS, MAGIC_COLUMNS, BaseModel, CopyMixin)
 
 
 @pytest.fixture(autouse=True)
@@ -244,8 +245,10 @@ class TestOverridesReachSuper:
     def test_res_partner_adopts_the_mixin(self):
         assert issubclass(ResPartner, CopyMixin)
 
-    def test_ir_model_data_adopts_the_mixin(self):
-        assert issubclass(IrModelData, CopyMixin)
+    def test_ir_model_data_reaches_super_through_basemodel(self):
+        """Sobre ``BaseModel`` (``designs/ir-model-data-basemodel.md``) la
+        cadena de ``copy_data`` es la del recordset, como en la fuente."""
+        assert issubclass(IrModelData, BaseModel)
 
     def test_res_config_adopts_the_mixin(self):
         assert issubclass(ResConfig, CopyMixin)
@@ -261,8 +264,9 @@ class TestOverridesReachSuper:
             model='res.partner',
             res_id=1,
         )
-        assert entry.copy_data()['name'].startswith('control_de_copia_')
-        assert entry.copy_data()['name'] != 'control_de_copia'
+        [values] = entry.copy_data()
+        assert values['name'].startswith('control_de_copia_')
+        assert values['name'] != 'control_de_copia'
 
     def test_ir_model_data_no_longer_lists_its_fields_by_hand(self):
         """El cuerpo copiaba cuatro campos a mano por no tener base.
@@ -278,7 +282,7 @@ class TestOverridesReachSuper:
             res_id=7,
             noupdate=True,
         )
-        values = entry.copy_data()
+        [values] = entry.copy_data()
         assert values['module'] == 'base'
         assert values['model'] == 'res.partner'
         assert values['res_id'] == 7
