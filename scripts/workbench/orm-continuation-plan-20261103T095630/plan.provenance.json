@@ -2275,6 +2275,13 @@
         "ir-module-update-links-0397"
       ],
       "writtenAt": "2026-11-28T19:29:36Z"
+    },
+    {
+      "planner": "conversational-session",
+      "items": [
+        "ir-module-category-parent-id-0397"
+      ],
+      "writtenAt": "2026-11-28T20:48:00Z"
     }
   ]
 }
