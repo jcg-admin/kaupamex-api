@@ -14,6 +14,7 @@ import pytest
 
 from addons.authz.declaration import values_from_manifest
 from addons.base.models import IrModule
+from modules.module import Manifest
 from orm.environments import Environment
 from orm.utils import SUPERUSER_ID
 
@@ -148,12 +149,14 @@ class TestGetModuleInfo:
     def test_an_addon_that_does_not_exist_returns_an_empty_dict(self):
         assert IrModule.get_module_info('no_existe_este_addon') == {}
 
-    def test_a_dict_is_returned_as_it_stands(self):
+    def test_a_manifest_is_returned_as_it_stands(self):
         """
-        La segunda forma de la fuente: un manifest ya resuelto pasa entero.
+        La segunda forma de la fuente: un ``Manifest`` ya resuelto pasa entero
+        (``odoo19c: ir_module.py:171-172``). Un ``dict`` cae en la tercera.
         """
-        ya_resuelto = {'name': 'Ya resuelto', 'version': '9.9'}
+        ya_resuelto = Manifest.for_addon('base')
         assert IrModule.get_module_info(ya_resuelto) is ya_resuelto
+        assert IrModule.get_module_info({'name': 'x'}) == {}
 
     def test_anything_else_returns_an_empty_dict(self):
         """La tercera forma. Sin este caso, una implementación que sólo

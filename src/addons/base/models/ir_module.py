@@ -5,6 +5,7 @@ abe4040ec1a45beee90fb694e4eae4453e46b389. Las solicitudes administrativas
 programan estados transitorios; no sustituyen la ejecución del loader,
 la preparación del esquema, los hooks ni la composición efectiva del registro.
 """
+import base64
 import functools
 import logging
 import shutil
@@ -22,11 +23,12 @@ from addons.base.models.ir_http import get_current_request
 from addons.base.models.timestamped_mixin import TimeStampedModel
 from exceptions import AccessDenied, UserError
 from modules.db import create_categories
-from modules.module import (adapt_version,
-                            check_python_external_dependency, load_manifest)
+from modules.module import (Manifest, adapt_version,
+                            check_python_external_dependency)
 from modules.module_graph import ModuleGraph
 from orm.environments import is_system
 from tools.cache import ormcache
+from tools.misc import file_open, get_flag
 from tools.sql import SQL
 
 T = typing.TypeVar('T')
@@ -208,7 +210,7 @@ class IrModule(models.BaseModel, TimeStampedModel):
 
     La ruta fuente de categoría también se conserva sin un tope arbitrario.
 
-    Cobertura de campos — 25 de 31, medida
+    Cobertura de campos — 27 de 31, medida
     ======================================
 
     ``odoo19c: odoo/addons/base/models/ir_module.py:158-330`` declara **31**
@@ -219,9 +221,10 @@ class IrModule(models.BaseModel, TimeStampedModel):
     con los nombres «incorrectos» que la fuente declara a propósito; el valor
     histórico desconocido permanece NULL: no se infiere del catálogo.
 
-    Faltan **6**: ``description_html`` (QWeb), ``icon_image`` e
-    ``icon_flag`` (Binary servido) y los tres ``*_by_module`` (introspección
-    de menús, vistas e informes). Su porte cuelga de TASK-API-0397.
+    Faltan **4**: ``description_html`` (QWeb) y los tres ``*_by_module``
+    (introspección de menús, vistas e informes). Su porte cuelga de
+    TASK-API-0397. ``icon_image`` e ``icon_flag`` se portaron con
+    ``_get_icon_image`` (``designs/ir-module-icon-image.md``).
 
     .. note:: Este párrafo decía «9 de 31» y «``exclusion_ids`` sin portar».
        Las dos cosas quedaron atrás: el modelo de exclusiones se portó, y
@@ -308,9 +311,10 @@ class IrModule(models.BaseModel, TimeStampedModel):
     icon = fields.Char(
         blank=True, default='',
         help_text='Odoo icon: la RUTA del icono, no el binario. El binario es '
-                  'icon_image, computado, y ése no se porta (ver el '
-                  'docstring).',
+                  'icon_image, computado.',
     )
+    icon_image = fields.Binary(string='Icon', compute='_get_icon_image')
+    icon_flag = fields.Char(string='Flag', compute='_get_icon_image')
     to_buy = fields.Boolean(
         default=False,
         help_text='Odoo to_buy. Siempre False aquí: marca un módulo del '
@@ -505,27 +509,45 @@ class IrModule(models.BaseModel, TimeStampedModel):
 
     @classmethod
     def get_module_info(cls, name):
-        """≙ ``get_module_info`` (``odoo19c: ir_module.py:165-173``).
-
-        La fuente admite tres formas de ``name``: una cadena, un ``Manifest``
-        ya resuelto, o cualquier otra cosa (que devuelve ``{}``). Se portan las
-        tres.
-
-        **Divergencia de mecanismo:** allá el resolutor es
-        ``modules.Manifest.for_addon``; aquí es
-        ``modules.module.load_manifest``,
-        que es la pieza equivalente de este árbol y ya evalúa el archivo con
-        ``ast.literal_eval`` en vez de importarlo. El contrato —dict, o ``{}``
-        si el addon no existe o no declara manifest— es el mismo.
-        """
+        """≙ ``get_module_info`` (``odoo19c: ir_module.py:165-173``),
+        verbatim (``designs/ir-module-icon-image.md``)."""
         if isinstance(name, str):
-            # Igual que la fuente: la ausencia de manifest es "no es un
-            # módulo", no un error. Un addon importado no se encuentra por
-            # esta vía, y eso allá también es así.
-            return load_manifest(name) or {}
-        if isinstance(name, dict):
+            # we have no info for studio_customization
+            # imported modules are not found using this method
+            return Manifest.for_addon(name, display_warning=False) or {}
+        if isinstance(name, Manifest):
             return name
         return {}
+
+    @api.depends('icon')
+    def _get_icon_image(self):
+        """≙ ``_get_icon_image`` (``odoo19c: ir_module.py:249-272``)."""
+        self.icon_image = ''
+        self.icon_flag = ''
+        for module in self:
+            if not module.id:
+                continue
+            manifest = self.get_module_info(module.name)
+            if module.icon:
+                path = module.icon or ''
+            elif manifest:
+                path = manifest.get('icon', '')
+            else:
+                path = Manifest.for_addon('base').icon
+            path = path.removeprefix("/")
+            if path:
+                try:
+                    with file_open(path, 'rb', filter_ext=(
+                            '.png', '.svg', '.gif', '.jpeg', '.jpg',
+                    )) as image_file:
+                        module.icon_image = base64.b64encode(
+                            image_file.read())
+                except OSError:
+                    module.icon_image = ''
+            countries = manifest.get('countries', [])
+            country_code = len(countries) == 1 and countries[0]
+            module.icon_flag = (
+                get_flag(country_code.upper()) if country_code else '')
 
     @api.depends('name')
     def _get_latest_version(self):
