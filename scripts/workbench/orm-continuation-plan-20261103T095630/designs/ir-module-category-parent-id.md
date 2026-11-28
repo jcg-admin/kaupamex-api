@@ -94,3 +94,16 @@ Consumidores de `parent_id` en `modules/db.py`: con el campo renombrado,
 `parent_id` nombra el registro y `parent_id_id` el entero. Por eso
 `create_categories` compara `category.parent_id_id` y construye con
 `parent_id_id=`.
+
+## Medido, con fuente
+
+| Símbolo | Archivo | Fuente |
+|---|---|---|
+| `IrModuleCategory.parent_id` (renombre de `parent`, `db_column='parent_id'`) | `src/addons/base/models/ir_module.py` | `odoo19c: odoo/addons/base/models/ir_module.py:83` |
+| `IrModuleCategory.child_ids` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:84` |
+| `IrModuleCategory._check_parent_not_circular` lee `parent_id` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:101` |
+| `IrModule._update_category` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:862-877` |
+| `create_categories` lee `parent_id`/`parent_id_id` | `src/modules/db.py` | `odoo19c: odoo/modules/db.py:127` |
+| migración `0158_ir_module_category_parent_id`: `RenameField` + `AlterField` de estado | `src/addons/base/migrations/0158_ir_module_category_parent_id.py` | `odoo19c: odoo/addons/base/models/ir_module.py:83` |
+
+Prueba: `tests/unit/base/test_ir_module_category_parent_id.py`.
