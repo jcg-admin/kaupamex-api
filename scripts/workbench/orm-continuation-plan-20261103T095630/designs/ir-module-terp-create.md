@@ -65,3 +65,16 @@ Referencia medida en `odoo-tools@abe4040ec1`.
 |---|---|
 | `IrModule.get_values_from_terp` | nuevo, verbatim |
 | `IrModule.create` | nuevo, verbatim |
+
+## Anulaciones, medidas
+
+Sobre `tests/unit/base/test_ir_module_terp_create.py` (5 casos), con
+`annul-terp.py`; la restauración comprobada con `cmp` dio `True`.
+
+| Retirado | Caso que cae |
+|---|---|
+| `dedent` | `test_full_manifest_maps_key_by_key` |
+| `author` por defecto `'Unknown'` | `test_empty_manifest_maps_to_the_source_defaults` |
+| respaldo `live_test_url` | `test_full_manifest_maps_key_by_key` |
+| `staticmethod` | `test_get_values_from_terp_is_a_staticmethod` |
+| alta de `ir.model.data` en `create` | `test_create_records_one_module_xmlid_per_module` |
