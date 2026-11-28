@@ -2261,6 +2261,13 @@
         "ir-model-data-basemodel-0397"
       ],
       "writtenAt": "2026-11-28T17:00:53Z"
+    },
+    {
+      "planner": "conversational-session",
+      "items": [
+        "ir-module-terp-create-0397"
+      ],
+      "writtenAt": "2026-11-28T18:14:09Z"
     }
   ]
 }
