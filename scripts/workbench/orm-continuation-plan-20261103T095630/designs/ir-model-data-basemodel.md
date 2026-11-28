@@ -108,3 +108,4 @@ Las cuatro anulaciones sueltas que no tumban nada no son controles ciegos.
 la fuente y la de Django vacían la misma familia, de modo que cada una tapa a
 la otra. Las anulaciones conjuntas sí discriminan cada efecto por los dos
 caminos.
+| `IrModelData._module_data_uninstall` | retira el `# noqa: BLE001` inerte (precedente `8c92c13d`); su huella cambió con la cabecera de la clase |
