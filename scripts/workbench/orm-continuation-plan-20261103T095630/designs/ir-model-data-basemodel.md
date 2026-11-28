@@ -34,7 +34,7 @@ unidad siguiente.
 ## Defecto heredado, medido
 
 `IrModelData.save` (`ir_model.py:3208`) y `_clear_caches_after_unlink`
-(`:3621`) comparan `self.model == 'base.ResGroups'`. La identidad que guardan
+(`:3621`) comparan `self.model == 'base.ResGroups'`, y `_update_xmlids` (`:3352`) compara `row[2]` con el mismo literal. La identidad que guardan
 las filas es `registry.identity_of(ResGroups)` y vale `'res.groups'`. Medido
 con `python -c "... identity_of(ResGroups)"` → `res.groups`. Por eso el vaciado
 de `groups` nunca se dispara. La fuente compara con `'res.groups'`. Se corrige
@@ -80,3 +80,4 @@ su caso.
 | `IrModelData.unlink` | nuevo, verbatim |
 | `IrModelData.save` | comparación `'res.groups'` |
 | `_clear_caches_after_unlink` | comparación `'res.groups'` |
+| `IrModelData._update_xmlids` | comparación `'res.groups'` (`odoo19c: :2411`) |
