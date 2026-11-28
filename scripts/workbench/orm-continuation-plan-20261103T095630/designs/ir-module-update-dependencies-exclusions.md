@@ -87,3 +87,24 @@ Pasa lo mismo: en la fuente el `Boolean` admite nulo en la base, y el `UPDATE`
 que sigue al `INSERT` lo fija. Aquí es NOT NULL. El `INSERT` lo nombra con el
 `default=True` del campo (`odoo19c: ir_module.py:1016-1017`). El estado final
 tras el `UPDATE` es el de la fuente.
+
+## Anulaciones, medidas
+
+Sobre `tests/unit/base/test_ir_module_update_links.py` (4 casos), con
+`annul-links.py`. La restauración, comprobada con `cmp`, dio `True`.
+
+| Retirado | Casos que caen |
+|---|---|
+| borrado de dependencias sobrantes | `test_update_dependencies_deletes_what_is_no_longer_needed` |
+| `UPDATE` de `auto_install_required` | `test_update_dependencies_inserts_and_flags_requirements`, `test_update_dependencies_deletes_what_is_no_longer_needed` (los dos afirman la bandera) |
+| borrado de exclusiones sobrantes | `test_update_exclusions_replaces_the_set` |
+| `invalidate_recordset(['dependencies_id'])` | ninguno |
+| `invalidate_recordset(['exclusion_ids'])` | ninguno |
+
+Las dos invalidaciones que sobreviven no son controles ciegos: describen lo
+que el puerto hace. La lectura de un x2many entre dos `BaseModel`
+(`orm/models.py:6547`, `_x2many_descriptor_get`) consulta la base en cada
+acceso. Lo midió una sonda: tras leer `dependencies_id`, se insertó una fila
+por SQL **sin invalidar**, y la segunda lectura ya la devolvió
+(`[] → ['zz']`). Las invalidaciones se portan con la fuente; en este árbol no
+tienen efecto observable mientras el x2many no tenga caché.
