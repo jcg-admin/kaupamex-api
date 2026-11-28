@@ -173,7 +173,7 @@ def create_categories(cr, categories):
     category_rows = category_model._base_manager.using(using)
     identity_rows = identity_model._base_manager.using(using)
     name_limit = identity_model._meta.get_field('name').max_length
-    parent_field = category_model._meta.get_field('parent')
+    parent_field = category_model._meta.get_field('parent_id')
     parent_id = None
     parent_record = None
     path = []
@@ -201,13 +201,13 @@ def create_categories(cr, categories):
                     identity.model != registry.identity_for_key(
                         category_model._meta.label)
                     or category is None
-                    or category.parent_id != parent_id
+                    or category.parent_id_id != parent_id
                 ):
                     raise ValidationError(
                         f'Identidad de categoría incompatible: base.{xml_id}.'
                     )
             else:
-                category = category_model(name=segment, parent_id=parent_id)
+                category = category_model(name=segment, parent_id_id=parent_id)
             # La validación de ciclos corre antes de Model.save y, por tanto,
             # antes de enlazar el alias de una fila nueva. Conservar la cadena
             # ya verificada evita que esa lectura consulte default por error.

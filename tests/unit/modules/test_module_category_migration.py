@@ -28,6 +28,10 @@ def historical_category_tables():
         )
         item.options['constraints'] = []
         item.options['indexes'] = []
+        if model is IrModuleCategory:
+            #: Antes de 0158 el padre se llamaba ``parent``
+            #: (``designs/ir-module-category-parent-id.md``).
+            item.fields['parent'] = item.fields.pop('parent_id')
         if model is IrModule:
             item.fields.pop('category_path', None)
             #: El estado previo a 0090 no tiene la FK: el modelo vigente la

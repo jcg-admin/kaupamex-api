@@ -51,12 +51,12 @@ def test_nested_path_creates_each_level_and_its_external_identity():
 
     assert segments == [ROOT, 'Child', 'Leaf']
     assert leaf.name == 'Leaf'
-    assert leaf.parent.name == 'Child'
-    assert leaf.parent.parent.name == ROOT
-    assert leaf.parent.parent.parent_id is None
+    assert leaf.parent_id.name == 'Child'
+    assert leaf.parent_id.parent_id.name == ROOT
+    assert leaf.parent_id.parent_id.parent_id_id is None
     for record, name in [
-        (leaf.parent.parent, 'module_category_contracttree'),
-        (leaf.parent, 'module_category_contracttree_child'),
+        (leaf.parent_id.parent_id, 'module_category_contracttree'),
+        (leaf.parent_id, 'module_category_contracttree_child'),
         (leaf, 'module_category_contracttree_child_leaf'),
     ]:
         identity = IrModelData.objects.get(module='base', name=name)
@@ -93,7 +93,7 @@ def test_repeated_path_reuses_identity_and_shared_prefix():
     first = IrModuleCategory.objects.get(pk=first)
     second = IrModuleCategory.objects.get(pk=second)
     assert first.pk != second.pk
-    assert first.parent_id == second.parent_id
+    assert first.parent_id_id == second.parent_id_id
     assert IrModuleCategory.objects.count() == counts[0] + 1
 
 
@@ -145,14 +145,14 @@ def test_missing_target_identity_is_not_silently_repaired():
 
 def test_incompatible_parent_identity_does_not_merge_distinct_trees():
     other = IrModuleCategory.objects.create(name='Other category')
-    child = IrModuleCategory.objects.create(name='Child', parent=other)
+    child = IrModuleCategory.objects.create(name='Child', parent_id=other)
     _identity('module_category_contracttree_child', child.pk)
 
     with pytest.raises(ValidationError):
         _create([ROOT, 'Child'])
 
     child.refresh_from_db()
-    assert child.parent_id == other.pk
+    assert child.parent_id_id == other.pk
     assert not IrModuleCategory.objects.filter(name=ROOT).exists()
 
 

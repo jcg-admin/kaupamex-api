@@ -21,6 +21,7 @@ from django.db import router, transaction
 from addons.base.models.ir_http import get_current_request
 from addons.base.models.timestamped_mixin import TimeStampedModel
 from exceptions import AccessDenied, UserError
+from modules.db import create_categories
 from modules.module import (adapt_version,
                             check_python_external_dependency, load_manifest)
 from modules.module_graph import ModuleGraph
@@ -71,8 +72,9 @@ class IrModuleCategory(models.BaseModel, TimeStampedModel):
     "Aplicaciones".
 
     Procedencia: ``name`` · ``description`` · ``sequence`` · ``visible``
-    (default True) · ``exclusive`` idénticos. ``parent_id`` → ``parent``;
-    ``child_ids``/``module_ids``/``privilege_ids`` → los ``related_name``
+    (default True) · ``exclusive`` · ``parent_id`` · ``child_ids``
+    idénticos (``designs/ir-module-category-parent-id.md``);
+    ``module_ids``/``privilege_ids`` → los ``related_name``
     correspondientes. ``xml_id`` **SÍ se porta** — ver :meth:`_compute_xml_id`.
 
     .. note:: Este párrafo decía que el campo *"no se porta: se computa desde
@@ -89,11 +91,13 @@ class IrModuleCategory(models.BaseModel, TimeStampedModel):
     _allow_sudo_commands = False
 
     name = fields.Char()
-    parent = fields.Many2one(
+    parent_id = fields.Many2one(
         'self', on_delete=models.PROTECT, null=True, blank=True,
-        db_index=True, related_name='child',
+        db_index=True, related_name='+', db_column='parent_id',
         help_text='Odoo parent_id. Null = aplicación de nivel 0.',
     )
+    child_ids = fields.One2many(
+        'ir.module.category', 'parent_id', string='Child Applications')
     description = fields.Text(blank=True, default='')
     sequence = fields.Integer(null=True, blank=True)
     visible = fields.Boolean(default=True)
@@ -156,13 +160,13 @@ class IrModuleCategory(models.BaseModel, TimeStampedModel):
         —el que el instalador presenta agrupado— no termina.
         """
         seen = set()
-        current = self.parent
+        current = self.parent_id
         while current:
             if current.pk == self.pk or current.pk in seen:
                 raise ValidationError(
                     'No se pueden crear categorías recursivas.')
             seen.add(current.pk)
-            current = current.parent
+            current = current.parent_id
 
     def save(self, *args, **kwargs):
         """``@api.constrains('parent_id')`` de la fuente."""
@@ -680,6 +684,32 @@ class IrModule(models.BaseModel, TimeStampedModel):
                 'DELETE FROM ir_module_module_exclusion '
                 'WHERE module_id=%s AND name=%s', self.id, name))
         self.invalidate_recordset(['exclusion_ids'])
+
+    def _update_category(self, category='Uncategorized'):
+        """≙ ``_update_category`` (``odoo19c: ir_module.py:862-877``).
+
+        ``create_categories`` del puerto espera un cursor de Django
+        (``modules/db.py``); ``env.cr`` es aquí la conexión, así que se le pasa
+        un cursor suyo.
+        """
+        current_category = self.category_id
+        seen = set()
+        current_category_path = []
+        while current_category:
+            current_category_path.insert(0, current_category.name)
+            seen.add(current_category.id)
+            if current_category.parent_id.id in seen:
+                current_category.parent_id = False
+                _logger.warning(
+                    'category %r ancestry loop has been detected and fixed',
+                    current_category)
+            current_category = current_category.parent_id
+
+        categs = category.split('/')
+        if categs != current_category_path:
+            with self.env.cr.cursor() as cr:
+                cat_id = create_categories(cr, categs)
+            self.write({'category_id': cat_id})
 
     def _get_modules_to_load_domain(self):
         """≙ ``_get_modules_to_load_domain`` (``ir_module.py:347-349``)."""

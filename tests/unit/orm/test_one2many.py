@@ -127,7 +127,7 @@ class TestItResolvesToTheDjangoReverse:
             delattr(category_class, 'o2m_test_agree')
 
     def test_from_the_class_it_gives_the_descriptor(self, category_class):
-        field = One2many('base.IrModuleCategory', 'parent')
+        field = One2many('base.IrModuleCategory', 'parent_id')
         field.contribute_to_class(category_class, 'o2m_test_descriptor')
         try:
             assert category_class.o2m_test_descriptor is field

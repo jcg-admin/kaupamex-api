@@ -225,21 +225,21 @@ class TestCheckParentNotCircular:
         """El eje. Mensaje de la fuente: *"You cannot create recursive
         categories."*"""
         category = IrModuleCategory.objects.create(name='Ciclo')
-        category.parent = category
+        category.parent_id = category
         with pytest.raises(ValidationError):
             category.save()
 
     def test_a_cycle_of_three_is_refused(self, db):
         """CONTROL de la profundidad del recorrido."""
         a = IrModuleCategory.objects.create(name='A')
-        b = IrModuleCategory.objects.create(name='B', parent=a)
-        c = IrModuleCategory.objects.create(name='C', parent=b)
-        a.parent = c
+        b = IrModuleCategory.objects.create(name='B', parent_id=a)
+        c = IrModuleCategory.objects.create(name='C', parent_id=b)
+        a.parent_id = c
         with pytest.raises(ValidationError):
             a.save()
 
     def test_a_legitimate_hierarchy_is_accepted(self, db):
         """CONTROL de la dirección contraria — las categorías anidan."""
         a = IrModuleCategory.objects.create(name='Raiz')
-        b = IrModuleCategory.objects.create(name='Hija', parent=a)
-        assert b.parent_id == a.pk
+        b = IrModuleCategory.objects.create(name='Hija', parent_id=a)
+        assert b.parent_id_id == a.pk
