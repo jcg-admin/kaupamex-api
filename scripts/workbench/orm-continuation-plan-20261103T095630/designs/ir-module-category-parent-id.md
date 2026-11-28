@@ -75,3 +75,22 @@ TASK-API-0397. Referencia medida en `odoo-tools@abe4040ec1`.
 | `IrModule._update_category` | nuevo |
 | `create_categories` | `get_field('parent_id')` |
 | `0158_ir_module_category_parent_id` | migración de estado |
+
+## Anulaciones, medidas
+
+Sobre `tests/unit/base/test_ir_module_category_parent_id.py` (4 casos), con
+`annul-categ.py`. La restauración, comprobada con `cmp`, dio `True`.
+
+| Retirado | Caso que cae |
+|---|---|
+| aviso del ciclo cortado | `test_update_category_cuts_a_persisted_loop` |
+| comparación de ruta (`if True`) | `test_update_category_with_the_same_path_does_not_write` |
+| `child_ids` | `test_parent_id_keeps_the_column_and_child_ids_reads_children` |
+
+El corte del ciclo (`parent_id = False`) no se anula por separado: sin él, el
+recorrido no termina. Su efecto lo mide el mismo caso del aviso.
+
+Consumidores de `parent_id` en `modules/db.py`: con el campo renombrado,
+`parent_id` nombra el registro y `parent_id_id` el entero. Por eso
+`create_categories` compara `category.parent_id_id` y construye con
+`parent_id_id=`.
