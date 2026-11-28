@@ -1,0 +1,71 @@
+# `_update_dependencies` y `_update_exclusions` de `ir.module.module`
+
+Sucesora de `designs/ir-module-terp-create.md`. TASK-API-0397.
+Referencia medida en `odoo-tools@abe4040ec1`.
+
+## Contrato medido en la referencia
+
+`odoo19c: odoo/addons/base/models/ir_module.py`:
+
+- `:829-840` `_update_dependencies(depends=None, auto_install_requirements=())`:
+  1. Vuelca `ir.module.module.dependency`.
+  2. Inserta por SQL las dependencias que faltan y borra las que sobran.
+  3. Fija `auto_install_required = (name = any(%s))` con la lista de
+     requisitos.
+  4. Invalida `auto_install_required` en el modelo y `dependencies_id` en el
+     registro.
+- `:852-860` `_update_exclusions(excludes=None)`: la misma forma sobre
+  `ir_module_module_exclusion`, y luego invalida `exclusion_ids`.
+
+## Estado del puerto, medido
+
+- `grep -n "_update_dependencies\|_update_exclusions"` sobre `src/addons/base`
+  y `src/modules` da 0 definiciones. Ninguno de los dos existe.
+- El único escritor de hoy es `update_module_list._sync_dependencies`. Es el
+  consumidor que el porte de `update_list` sustituirá. Escribe con
+  `IrModuleDependency.objects` y no toca exclusiones.
+- Los campos que leen existen: `dependencies_id` y `exclusion_ids` (One2many,
+  unidad `ir-module-dependency-module-id`), y
+  `IrModuleDependency.auto_install_required`. Las tablas y columnas
+  (`ir_module_module_dependency(module_id, name)`,
+  `ir_module_module_exclusion(module_id, name)`) llevan los nombres de la
+  fuente (`db_column='module_id'`).
+- El SQL crudo de este archivo pasa por `self.env.execute_query(SQL(...))`
+  (`ir_module.py:705,739`). `env.cr` es aquí la conexión de Django, no un
+  cursor con `execute` (`orm/environments.py:1110-1115`).
+
+## Lo que esta unidad hace
+
+Porta las dos funciones con el cuerpo de la fuente. Cada `cr.execute(sql,
+params)` pasa a ser `self.env.execute_query(SQL(sql, *params))`, con
+`= any(%s)` y una lista, como ya hace el puerto.
+
+## Unidades siguientes, con su precondición medida
+
+- `_update_category` lee `category_id.parent_id` como registro. El campo del
+  puerto se llama `parent` (`ir_module.py:92`), y `parent_id` es su attname
+  entero. Precondición: renombrarlo a `parent_id`, con la misma forma que
+  `ir-module-dependency-module-id`.
+- `_update_countries` invalida `res.company.uninstalled_l10n_module_ids`, que
+  no existe en el puerto (`res_company.py:78-80` lo declara ausente).
+  `flush_model` indexa el registro de campos por nombre, así que un nombre
+  desconocido no se puede invalidar. Precondición: portar ese campo calculado.
+- `_update_from_terp` llama a las cuatro. Va después de las tres anteriores.
+
+## Pruebas (RED)
+
+`tests/unit/base/test_ir_module_update_links.py`:
+
+- `_update_dependencies(['a', 'b'], ['a'])` deja exactamente `a` y `b`, con
+  `auto_install_required` verdadero sólo en `a`.
+- Una segunda llamada con `['b']` borra `a` y conserva `b`.
+- `dependencies_id` relee el estado nuevo tras la llamada (invalidación).
+- `_update_exclusions(['x'])`, y después `['y']`, deja sólo `y`, y
+  `exclusion_ids` lo refleja.
+
+## Medido
+
+| Símbolo | Cambio |
+|---|---|
+| `IrModule._update_dependencies` | nuevo |
+| `IrModule._update_exclusions` | nuevo |
