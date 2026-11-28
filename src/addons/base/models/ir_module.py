@@ -624,6 +624,63 @@ class IrModule(models.BaseModel, TimeStampedModel):
         modules.env['ir.model.data'].create(module_metadata_list)
         return modules
 
+    def _update_dependencies(self, depends=None, auto_install_requirements=()):
+        """≙ ``_update_dependencies`` (``odoo19c: ir_module.py:829-840``).
+
+        Cada ``cr.execute`` de la fuente pasa por ``env.execute_query``: aquí
+        ``env.cr`` es la conexión de Django, sin ``execute``. El ``INSERT``
+        añade ``create_date``/``write_date``: en la fuente esas columnas
+        admiten nulo y aquí son NOT NULL sin default en la base. Es la misma
+        forma que ``IrModelData._build_insert_xmlids_values``
+        (``ir_model.py``) ya usa para su ``INSERT`` crudo. Por la misma
+        razón nombra ``auto_install_required`` con el ``default=True`` del
+        campo (``odoo19c: ir_module.py:1016-1017``); el ``UPDATE`` siguiente
+        la fija como en la fuente.
+        """
+        self.env['ir.module.module.dependency'].flush_model()
+        existing = {dep.name for dep in self.dependencies_id}
+        needed = set(depends or [])
+        for dep in (needed - existing):
+            self.env.execute_query(SQL(
+                'INSERT INTO ir_module_module_dependency '
+                '(module_id, name, auto_install_required, '
+                'create_date, write_date) '
+                "values (%s, %s, TRUE, now() at time zone 'UTC', "
+                "now() at time zone 'UTC')", self.id, dep))
+        for dep in (existing - needed):
+            self.env.execute_query(SQL(
+                'DELETE FROM ir_module_module_dependency '
+                'WHERE module_id = %s and name = %s', self.id, dep))
+        self.env.execute_query(SQL(
+            'UPDATE ir_module_module_dependency '
+            'SET auto_install_required = (name = any(%s)) '
+            'WHERE module_id = %s',
+            list(auto_install_requirements or ()), self.id))
+        self.env['ir.module.module.dependency'].invalidate_model(
+            ['auto_install_required'])
+        self.invalidate_recordset(['dependencies_id'])
+
+    def _update_exclusions(self, excludes=None):
+        """≙ ``_update_exclusions`` (``odoo19c: ir_module.py:852-860``).
+
+        El ``INSERT`` lleva el par de auditoría por la misma razón que el de
+        :meth:`_update_dependencies`.
+        """
+        self.env['ir.module.module.exclusion'].flush_model()
+        existing = {excl.name for excl in self.exclusion_ids}
+        needed = set(excludes or [])
+        for name in (needed - existing):
+            self.env.execute_query(SQL(
+                'INSERT INTO ir_module_module_exclusion '
+                '(module_id, name, create_date, write_date) '
+                "VALUES (%s, %s, now() at time zone 'UTC', "
+                "now() at time zone 'UTC')", self.id, name))
+        for name in (existing - needed):
+            self.env.execute_query(SQL(
+                'DELETE FROM ir_module_module_exclusion '
+                'WHERE module_id=%s AND name=%s', self.id, name))
+        self.invalidate_recordset(['exclusion_ids'])
+
     def _get_modules_to_load_domain(self):
         """≙ ``_get_modules_to_load_domain`` (``ir_module.py:347-349``)."""
         return [('state', '=', 'installed')]
