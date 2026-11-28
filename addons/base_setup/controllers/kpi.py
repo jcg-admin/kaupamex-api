@@ -45,10 +45,6 @@ versión: es el conector y la decisión de exposición.
 Divergencias declaradas
 ------------------------
 
-- **``Manifest.all_addon_manifests()`` no existe como método de clase**, y no
-  hace falta: aquí el barrido equivalente es ``get_modules()`` +
-  ``get_manifest()`` (``src/modules/module.py:203,209``), que es literalmente
-  lo que la fuente hace por dentro. La conducta portada es idéntica.
 - **``@cache`` se conserva.** La fuente la justifica en su propio comentario —
   *"no need to call more than once per worker"*— y el argumento vale igual.
 - **El paquete de importación** es ``addons.<nombre>`` y no
@@ -67,13 +63,9 @@ import logging
 from functools import cache
 from importlib import import_module
 
-from modules.module import get_manifest, get_modules
+from modules.module import Manifest
 
 _logger = logging.getLogger(__name__)
-
-#: La clave del manifest que declara los proveedores — la cadena de la fuente
-#: (``odoo19c: :37``), verbatim.
-KPI_PROVIDERS_KEY = 'kpi_providers'
 
 
 @cache  # no need to call more than once per worker
@@ -92,21 +84,20 @@ def _get_kpi_providers():
     fuente.
     """
     kpi_providers = []
-    for name in get_modules():
-        manifest = get_manifest(name)
+    for manifest in Manifest.all_addon_manifests():
         if not manifest:
             continue
         # kpi_providers should be a list of strings in the form
         # 'pkg.module:function' where 'pkg.module' is relative to the addon and
         # can be empty
-        for kpi_provider in manifest.get(KPI_PROVIDERS_KEY, []):
+        for kpi_provider in manifest.get('kpi_providers', []):
             module_path, colon, function = kpi_provider.partition(':')
             if module_path.startswith('.') or not colon:
                 _logger.warning(
                     "Invalid KPI provider hook path %r in addon %r. Expected"
                     " formats are 'pkg.module:function' or ':function'.",
                     kpi_provider,
-                    name,
+                    manifest.name,
                 )
                 continue
 
@@ -114,36 +105,36 @@ def _get_kpi_providers():
                 if module_path:
                     # Support "submodule.path:function"
                     module = import_module(
-                        f'.{module_path}', package=f'addons.{name}'
+                        f'.{module_path}', package=f'addons.{manifest.name}'
                     )
                 else:
                     # Support ":function" for root-level function
-                    module = import_module(f'addons.{name}')
+                    module = import_module(f'addons.{manifest.name}')
                 if not function:
                     _logger.warning(
                         'KPI provider %r from addon %r has an empty function '
                         'name.',
                         kpi_provider,
-                        name,
+                        manifest.name,
                     )
                     continue
-                provider = getattr(module, function)
+                fn = getattr(module, function)
             except Exception:
                 _logger.exception(
                     'Failed to import KPI provider %r from addon %r.',
                     kpi_provider,
-                    name,
+                    manifest.name,
                 )
                 continue
 
-            if not callable(provider):
+            if not callable(fn):
                 _logger.warning(
                     'KPI provider %r from addon %r is not callable.',
                     kpi_provider,
-                    name,
+                    manifest.name,
                 )
                 continue
 
-            kpi_providers.append((name, kpi_provider, provider))
+            kpi_providers.append((manifest.name, kpi_provider, fn))
 
     return tuple(kpi_providers)

@@ -57,3 +57,18 @@ consumidores que declaraban la ausencia de `Manifest.for_addon` o
 
 Pruebas: `tests/unit/base_setup/test_kpi_providers_manifest.py` y
 `tests/unit/web/test_scoped_app_name.py`.
+
+## Anulaciones, medidas
+
+Sobre las dos pruebas (4 casos), con `annul-consumers.py`. La restauración,
+comprobada con `cmp`, dio `True`.
+
+| Retirado | Casos que caen |
+|---|---|
+| barrido `Manifest.all_addon_manifests()` (cambiado a `()`) | `test_only_declared_providers_come_out_named_by_the_manifest`, `test_an_invalid_provider_is_logged_with_the_manifest_name` |
+| `manifest.name` en el aviso de ruta inválida | `test_an_invalid_provider_is_logged_with_the_manifest_name` |
+| `manifest['name']` de `_get_scoped_app_name` | `test_the_name_comes_from_the_manifest_on_disk` |
+
+El caso del identificador sin manifiesto pasaba ya con la versión anterior
+(sin fila en `ir.module.module` también devolvía el identificador). Se
+conserva como control positivo: fija la segunda rama de la fuente.

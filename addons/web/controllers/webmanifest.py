@@ -21,7 +21,8 @@ real en vez del asset de archivo que la referencia usa:
   ``authz/management/commands/seed_menu.py``) — mismo dato que
   ``_get_shortcuts`` necesita (una lista de apps con una URL de entrada),
   servido por otra fuente. Ya es el patrón establecido en este mismo addon:
-  ``home.py`` cede ``web_load_menus`` a ``authz/controllers/main.py::MyMenuView``
+  ``home.py`` cede ``web_load_menus`` a
+  ``authz/controllers/main.py::MyMenuView``
   citando esta misma línea de la referencia (``home.py:97``) y delegando en
   ``IrUiMenu.objects.load_menus_tree()``;
 - el logotipo de la compañía (``ResCompany.logo_web``, ya servido por
@@ -33,25 +34,22 @@ real en vez del asset de archivo que la referencia usa:
 Portados (9) — con divergencia de fuente declarada, no de forma
 ====================================================================
 
-===========================  ===================================================
-Referencia                    Aquí
-===========================  ===================================================
-``_get_shortcuts``            ``_get_shortcuts(request)`` — ``base.IrUiMenu``
-                               en vez de 4 módulos hardcoded + ``ir.model.data``
-``_get_webmanifest``          ``_get_webmanifest(request)``
-``webmanifest``                ``webmanifest(request)`` — ``GET
-                               /api/v2/web/manifest.webmanifest``
-``_icon_path``                 ``_icon_path(request)`` — URL de
-                               ``company_logo``, no un PNG empacado
-``_get_scoped_app_icons``      ``_get_scoped_app_icons(request, app_id)``
-``_get_scoped_app_shortcuts``  ``_get_scoped_app_shortcuts(app_id)`` — idéntico
-``_get_scoped_app_name``       ``_get_scoped_app_name(app_id)`` — vía
-                               ``base.IrModule``, no ``modules.Manifest``
-``scoped_app_manifest``        ``scoped_app_manifest(request)`` — ``GET
-                               /api/v2/web/manifest.scoped_app_manifest``
-``scoped_app_icon_png``        ``scoped_app_icon_png(request)`` — ``GET
-                               /api/v2/web/scoped_app_icon_png``
-===========================  ===================================================
+- ``_get_shortcuts`` → ``_get_shortcuts(request)``: ``base.IrUiMenu`` en
+  vez de 4 módulos hardcoded + ``ir.model.data``.
+- ``_get_webmanifest`` → ``_get_webmanifest(request)``.
+- ``webmanifest`` → ``webmanifest(request)``: ``GET
+  /api/v2/web/manifest.webmanifest``.
+- ``_icon_path`` → ``_icon_path(request)``: URL de ``company_logo``, no un
+  PNG empacado.
+- ``_get_scoped_app_icons`` → ``_get_scoped_app_icons(request, app_id)``.
+- ``_get_scoped_app_shortcuts`` → ``_get_scoped_app_shortcuts(app_id)``:
+  idéntico.
+- ``_get_scoped_app_name`` → ``_get_scoped_app_name(app_id)``: vía
+  ``modules.Manifest``, como la fuente.
+- ``scoped_app_manifest`` → ``scoped_app_manifest(request)``: ``GET
+  /api/v2/web/manifest.scoped_app_manifest``.
+- ``scoped_app_icon_png`` → ``scoped_app_icon_png(request)``: ``GET
+  /api/v2/web/scoped_app_icon_png``.
 
 Tres divergencias declaradas, comunes a los 9
 ================================================
@@ -191,7 +189,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from addons.authz.services import is_superadmin, resolve_capabilities
-from addons.base.models import IrModule, IrUiMenu, SystemParameter
+from addons.base.models import IrUiMenu, SystemParameter
+from modules.module import Manifest
 from tools.misc import str2bool
 
 _TAGS = ['web-manifest']
@@ -209,7 +208,7 @@ _PADDED_ICON_SIZE = 180
 _PADDED_ICON_PADDING = 16
 
 
-# === Helpers compartidos ======================================================
+# === Helpers compartidos =====================================================
 
 def _resolve_company(request):
     """La compañía de la sesión autenticada, o ``None``.
@@ -284,7 +283,8 @@ def _get_webmanifest(request):
         else _DEFAULT_THEME_COLOR
     )
     return {
-        'name': SystemParameter.get_param('web.web_app_name', default='Kaupamex'),
+        'name': SystemParameter.get_param(
+            'web.web_app_name', default='Kaupamex'),
         'scope': '/admin',
         'start_url': '/admin',
         'display': 'standalone',
@@ -311,20 +311,17 @@ def webmanifest(request):
         _get_webmanifest(request), content_type='application/manifest+json')
 
 
-# === App acotada (scoped app) =================================================
+# === App acotada (scoped app) ================================================
 
 def _get_scoped_app_name(app_id):
     """≙ referencia ``_get_scoped_app_name`` (``webmanifest.py:169-173``).
 
-    Divergencia declarada: la referencia lee ``modules.Manifest.for_addon``
-    (metadata del ``__manifest__.py`` en disco). Aquí el catálogo técnico de
-    addons es un modelo de datos — ``base.IrModule`` (adaptación de
-    ``ir.module.module``) —, así que se consulta ahí en vez del filesystem.
-    Mismo contrato: nombre legible si existe, o el identificador crudo.
+    Lee el ``name`` del ``__manifest__.py`` en disco con
+    ``Manifest.for_addon``, como la fuente; sin manifiesto, el identificador.
     """
-    module = IrModule.objects.filter(name=app_id).first()
-    if module is not None and module.shortdesc:
-        return module.shortdesc
+    manifest = Manifest.for_addon(app_id, display_warning=False)
+    if manifest:
+        return manifest['name']
     return app_id
 
 
@@ -350,12 +347,17 @@ def _get_scoped_app_icons(request, app_id):
     tags=_TAGS,
     summary='Manifiesto PWA de una app acotada',
     parameters=[
-        OpenApiParameter(name='app_id', type=str, required=True,
-                          description='Nombre técnico del addon (base.IrModule.name).'),
-        OpenApiParameter(name='path', type=str, required=False,
-                          description="Ruta SPA a la que se acota el manifiesto; default '/'."),
-        OpenApiParameter(name='app_name', type=str, required=False,
-                          description='Nombre a mostrar; default el de _get_scoped_app_name.'),
+        OpenApiParameter(
+            name='app_id', type=str, required=True,
+            description='Nombre técnico del addon.'),
+        OpenApiParameter(
+            name='path', type=str, required=False,
+            description="Ruta SPA a la que se acota el manifiesto; "
+                        "default '/'."),
+        OpenApiParameter(
+            name='app_name', type=str, required=False,
+            description='Nombre a mostrar; default el de '
+                        '_get_scoped_app_name.'),
     ],
     responses={
         200: OpenApiResponse(description='application/manifest+json'),
@@ -370,11 +372,13 @@ def scoped_app_manifest(request):
     app_id = request.query_params.get('app_id')
     if not app_id:
         return Response(
-            {'codigo_error': 'APP_ID_REQUIRED', 'detail': 'app_id es obligatorio.'},
+            {'codigo_error': 'APP_ID_REQUIRED',
+             'detail': 'app_id es obligatorio.'},
             status=status.HTTP_400_BAD_REQUEST)
 
     path = request.query_params.get('path') or '/'
-    app_name = request.query_params.get('app_name') or _get_scoped_app_name(app_id)
+    app_name = (request.query_params.get('app_name')
+                or _get_scoped_app_name(app_id))
     manifest = {
         'icons': _get_scoped_app_icons(request, app_id),
         'name': app_name,
@@ -400,7 +404,8 @@ def _padded_icon_png(file):
     source = Image.open(file)
     inner = _PADDED_ICON_SIZE - 2 * _PADDED_ICON_PADDING
     source.thumbnail((inner, inner), Image.LANCZOS)
-    canvas = Image.new('RGB', (_PADDED_ICON_SIZE, _PADDED_ICON_SIZE), (255, 255, 255))
+    canvas = Image.new(
+        'RGB', (_PADDED_ICON_SIZE, _PADDED_ICON_SIZE), (255, 255, 255))
     offset = (
         (_PADDED_ICON_SIZE - source.width) // 2,
         (_PADDED_ICON_SIZE - source.height) // 2,
@@ -419,15 +424,17 @@ def _padded_icon_png(file):
     summary='Ícono PNG de una app acotada (tamaño fijo, para Safari/iOS)',
     parameters=[
         OpenApiParameter(name='app_id', type=str, required=True),
-        OpenApiParameter(name='add_padding', type=bool, required=False,
-                          description='Compone un PNG de 180×180 con margen; '
-                                      'sin él, redirige al ícono directo.'),
+        OpenApiParameter(
+            name='add_padding', type=bool, required=False,
+            description='Compone un PNG de 180×180 con margen; '
+                        'sin él, redirige al ícono directo.'),
     ],
     responses={
         200: OpenApiResponse(description='image/png'),
         302: OpenApiResponse(description='Redirect al ícono directo'),
         400: OpenApiResponse(description='APP_ID_REQUIRED'),
-        404: OpenApiResponse(description='Sin ícono resoluble (ver docstring)'),
+        404: OpenApiResponse(
+            description='Sin ícono resoluble (ver docstring)'),
     },
     auth=[],
 )
@@ -441,7 +448,8 @@ def scoped_app_icon_png(request):
     app_id = request.query_params.get('app_id')
     if not app_id:
         return Response(
-            {'codigo_error': 'APP_ID_REQUIRED', 'detail': 'app_id es obligatorio.'},
+            {'codigo_error': 'APP_ID_REQUIRED',
+             'detail': 'app_id es obligatorio.'},
             status=status.HTTP_400_BAD_REQUEST)
 
     icons = _get_scoped_app_icons(request, app_id)
