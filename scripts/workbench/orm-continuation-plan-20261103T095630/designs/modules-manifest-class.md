@@ -73,5 +73,36 @@ Unidad independiente que habilita `IrModule._get_icon_image` y el porte de
 | `Manifest` (todos sus miembros) | ídem | `odoo19c: odoo/modules/module.py:177-337` |
 | `get_module_icon` | ídem | `odoo19c: odoo/modules/module.py:380-396` |
 | `get_manifest` construye por palabra clave | ídem | `odoo19c: odoo/modules/module.py:177-185` |
+| `get_manifest`, verbatim | ídem | `odoo19c: odoo/modules/module.py:472-489` |
+| `_addons_paths` lee `modules.module.ADDONS_PATHS` al llamar | `src/tools/misc.py` | `odoo19c: odoo/tools/misc.py:224` |
 
 Prueba: `tests/unit/modules/test_manifest_class.py`.
+
+## Ciclo de importación, medido al implementar
+
+`tools/misc.py:57` importaba `from modules.module import ADDONS_PATHS`, y
+`Manifest` abre su manifiesto con `tools.file_open`, igual que la fuente. Con
+`from X import Y` en los dos sentidos, el ciclo falla según el orden de
+importación, y el gate de imports exige el bloque inicial. Se resolvió con
+la forma de la fuente (`import odoo.tools as tools`): los dos lados importan
+el **módulo** (`import tools.misc`, `import modules.module`) y leen el
+atributo al llamar. `ADDONS_PATHS` sólo se usa dentro de una función de
+`misc.py`. Medido: `import tools.misc; import modules.module` y el orden
+inverso funcionan.
+
+## Anulaciones, medidas
+
+Sobre `tests/unit/modules/test_manifest_class.py` (8 casos), con
+`annul-manifest.py`. La restauración, comprobada con `cmp`, dio `True`.
+
+| Retirado | Caso que cae |
+|---|---|
+| `deepcopy` de `raw_value` | `test_raw_value_and_getitem_return_copies` |
+| `if key not in manifest` de `__iter__` | `test_iteration_adds_the_derived_keys_once` |
+| `MODULE_NAME_RE` en `__init__` | `test_constructor_requires_an_absolute_valid_path` |
+| aserción de ruta absoluta | `test_constructor_requires_an_absolute_valid_path` |
+| respaldo de `get_module_icon` | `test_get_module_icon_falls_back_to_the_description_icon` |
+
+Sucesores declarados: `load_manifest`, que tiene 17 consumidores y la fuente
+la marca como obsoleta desde 19.0, y los tres consumidores que declaraban la
+ausencia de `for_addon`/`all_addon_manifests`.
