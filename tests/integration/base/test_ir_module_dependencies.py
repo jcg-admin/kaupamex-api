@@ -1,8 +1,9 @@
 """Tests — el grafo de dependencias y exclusiones del catálogo técnico.
 
 Contrato adaptado de ``odoo19c: odoo/addons/base/models/ir_module.py``:
-``_compute_depend`` (``:1021-1030``), ``_search_depend`` (``:1032-1037``),
-``_compute_state`` (``:1038-1041``), ``all_dependencies`` (``:1043-1060``) y
+``depend_id``/``state`` (``:1012-1014``), ``_compute_depend``
+(``:1021-1030``), ``_search_depend`` (``:1032-1036``), ``_compute_state``
+(``:1038-1041``), ``all_dependencies`` (``:1043-1060``) y
 la clase ``ir.module.module.exclusion`` entera (``:1065-1102``).
 
 Nada de esto necesita el instalador: son aristas declaradas en el manifest y
@@ -17,10 +18,13 @@ import pytest
 from django.db import IntegrityError, transaction
 
 from addons.base.models import IrModule, IrModuleDependency, IrModuleExclusion
-from orm.environments import user_scope
+from orm.environments import Environment, user_scope
 from orm.utils import SUPERUSER_ID
 
 pytestmark = pytest.mark.integration
+
+DEP = 'ir.module.module.dependency'
+EXC = 'ir.module.module.exclusion'
 
 
 @pytest.fixture
@@ -36,14 +40,19 @@ def catalogue(empty_module_catalog):
     return {'base': base, 'product': product, 'sale': sale}
 
 
+def _edges(model):
+    return Environment(uid=SUPERUSER_ID)[model]
+
+
 class TestComputeDepend:
-    """≙ ``_compute_depend`` (``odoo19c: ir_module.py:1021-1030``)."""
+    """≙ ``depend_id`` y ``_compute_depend``
+    (``odoo19c: ir_module.py:1012-1013,1021-1030``)."""
 
     def test_the_name_resolves_to_the_module_in_the_catalogue(self, catalogue):
-        edge = IrModuleDependency.objects.get(name='product')
-        assert edge._compute_depend() == catalogue['product']
+        edge = _edges(DEP).search([('name', '=', 'product')])
+        assert edge.depend_id.id == catalogue['product'].pk
 
-    def test_a_name_absent_from_the_catalogue_resolves_to_none(
+    def test_a_name_absent_from_the_catalogue_resolves_to_empty(
         self, catalogue
     ):
         """El caso que justifica que la tabla guarde un nombre y no una FK.
@@ -51,54 +60,55 @@ class TestComputeDepend:
         Sin él, un porte que hubiera declarado la columna como FK pasaría todo
         lo demás: la arista huérfana es el único caso que una FK prohíbe.
         """
-        edge = IrModuleDependency.objects.create(
+        IrModuleDependency.objects.create(
             module_id=catalogue['sale'], name='addon_que_no_esta'
         )
-        assert edge._compute_depend() is None
+        edge = _edges(DEP).search([('name', '=', 'addon_que_no_esta')])
+        assert not edge.depend_id
 
     def test_the_batch_resolves_every_edge_in_one_query(
         self, catalogue, django_assert_num_queries
     ):
-        """La razón de portar la forma de lote de la fuente, medida.
+        """La forma de lote de la fuente, medida.
 
-        Sin ella, resolver N aristas cuesta N consultas. El caso fija el
-        número: si alguien reescribe el lote como un bucle de
-        ``_compute_depend``, el conteo sube y el caso cae.
+        Sin ella, resolver N aristas cuesta N consultas. Si el cómputo se
+        reescribiera por registro, el conteo sube y el caso cae.
         """
-        edges = list(IrModuleDependency.objects.all())
+        edges = _edges(DEP).search([])
         assert len(edges) == 2
         with django_assert_num_queries(1):
-            resolved = IrModuleDependency._compute_depend_batch(edges)
-        assert set(resolved.values()) == {
-            catalogue['base'],
-            catalogue['product'],
-        }
+            resolved = edges.mapped('depend_id')
+        assert set(resolved.ids) == {catalogue['base'].pk,
+                                     catalogue['product'].pk}
 
 
 class TestSearchDepend:
-    """≙ ``_search_depend`` (``odoo19c: ir_module.py:1032-1037``)."""
+    """≙ ``_search_depend`` (``odoo19c: ir_module.py:1032-1036``)."""
 
     def test_it_finds_the_edges_that_point_at_a_module(self, catalogue):
-        found = IrModuleDependency._search_depend([catalogue['product']])
-        assert [edge.name for edge in found] == ['product']
+        found = _edges(DEP).search(
+            [('depend_id', 'in', [catalogue['product'].pk])])
+        assert found.mapped('name') == ['product']
 
     def test_a_module_nobody_depends_on_yields_nothing(self, catalogue):
         """CONTROL de la dirección contraria: sin él, una búsqueda que
         devolviera SIEMPRE todas las aristas pasaría el caso anterior.
         """
-        assert not IrModuleDependency._search_depend([catalogue['sale']])
+        assert not _edges(DEP).search(
+            [('depend_id', 'in', [catalogue['sale'].pk])])
 
-    def test_it_accepts_primary_keys_as_well_as_instances(self, catalogue):
-        found = IrModuleDependency._search_depend([catalogue['base'].pk])
-        assert [edge.name for edge in found] == ['base']
+    def test_another_operator_is_not_translated(self, catalogue):
+        """``NotImplemented`` fuera de ``in``/``any`` (``:1033-1034``)."""
+        assert _edges(DEP)._search_depend('like', 'x') is NotImplemented
 
 
 class TestComputeState:
-    """≙ ``_compute_state`` (``odoo19c: ir_module.py:1038-1041``)."""
+    """≙ ``state`` y ``_compute_state``
+    (``odoo19c: ir_module.py:1014,1038-1041``)."""
 
     def test_the_state_is_that_of_the_module_it_points_at(self, catalogue):
-        edge = IrModuleDependency.objects.get(name='product')
-        assert edge._compute_state() == 'installed'
+        edge = _edges(DEP).search([('name', '=', 'product')])
+        assert edge.state == 'installed'
 
     def test_an_orphan_edge_is_unknown_not_uninstalled(self, catalogue):
         """La distinción entera del método.
@@ -107,11 +117,11 @@ class TestComputeState:
         del campo —``uninstalled``— y se leería como "está y no se instaló",
         que es un hecho distinto de "no sé si existe".
         """
-        edge = IrModuleDependency.objects.create(
+        IrModuleDependency.objects.create(
             module_id=catalogue['sale'], name='addon_que_no_esta'
         )
-        assert edge._compute_state() == 'unknown'
-        assert edge._compute_state() != IrModule.STATE_UNINSTALLED
+        edge = _edges(DEP).search([('name', '=', 'addon_que_no_esta')])
+        assert edge.state == 'unknown'
 
     def test_unknown_is_in_the_vocabulary_and_the_module_states_too(self):
         codes = [code for code, _label in IrModuleDependency.DEP_STATES]
@@ -158,32 +168,36 @@ class TestExclusion:
     """
 
     def test_the_name_resolves_to_the_excluded_module(self, catalogue):
-        excl = IrModuleExclusion.objects.create(
+        IrModuleExclusion.objects.create(
             module_id=catalogue['sale'], name='product'
         )
-        assert excl._compute_exclusion() == catalogue['product']
+        excl = _edges(EXC).search([('name', '=', 'product')])
+        assert excl.exclusion_id.id == catalogue['product'].pk
 
-    def test_an_absent_name_resolves_to_none_and_the_state_is_unknown(
+    def test_an_absent_name_resolves_to_empty_and_the_state_is_unknown(
         self, catalogue
     ):
-        excl = IrModuleExclusion.objects.create(
+        IrModuleExclusion.objects.create(
             module_id=catalogue['sale'], name='addon_que_no_esta'
         )
-        assert excl._compute_exclusion() is None
-        assert excl._compute_state() == 'unknown'
+        excl = _edges(EXC).search([('name', '=', 'addon_que_no_esta')])
+        assert not excl.exclusion_id
+        assert excl.state == 'unknown'
 
     def test_the_state_is_that_of_the_excluded_module(self, catalogue):
-        excl = IrModuleExclusion.objects.create(
+        IrModuleExclusion.objects.create(
             module_id=catalogue['sale'], name='base'
         )
-        assert excl._compute_state() == 'installed'
+        excl = _edges(EXC).search([('name', '=', 'base')])
+        assert excl.state == 'installed'
 
     def test_the_search_finds_the_edges_that_exclude_a_module(self, catalogue):
         IrModuleExclusion.objects.create(
             module_id=catalogue['sale'], name='product'
         )
-        found = IrModuleExclusion._search_exclusion([catalogue['product']])
-        assert [edge.name for edge in found] == ['product']
+        found = _edges(EXC).search(
+            [('exclusion_id', 'in', [catalogue['product'].pk])])
+        assert found.mapped('name') == ['product']
 
     def test_the_search_of_a_module_nobody_excludes_yields_nothing(
         self, catalogue
@@ -191,7 +205,12 @@ class TestExclusion:
         IrModuleExclusion.objects.create(
             module_id=catalogue['sale'], name='product'
         )
-        assert not IrModuleExclusion._search_exclusion([catalogue['base']])
+        assert not _edges(EXC).search(
+            [('exclusion_id', 'in', [catalogue['base'].pk])])
+
+    def test_another_operator_is_not_translated(self, catalogue):
+        """``NotImplemented`` fuera de ``in``/``any`` (``:1093-1094``)."""
+        assert _edges(EXC)._search_exclusion('like', 'x') is NotImplemented
 
     def test_the_same_pair_cannot_be_declared_twice(self, catalogue):
         """``unique_together``, igual que en la dependencia: una arista es un
