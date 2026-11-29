@@ -67,7 +67,7 @@ from contextlib import contextmanager
 from django.db import DEFAULT_DB_ALIAS, connections
 from exceptions import AccessError
 from modules.loading import load_modules
-from addons.base.models import IrModule
+from addons.base.models import IrModelData, IrModule
 from orm.environments import get_transaction
 from orm.utils import SUPERUSER_ID
 from service.db import savepoint
@@ -677,9 +677,19 @@ def empty_module_catalog(db):
     ``MODULE_UNINSTALL_FLAG``, y por eso ``_unlink_except_installed``
     (``@api.ondelete(at_uninstall=False)``,
     ``odoo19c: odoo/addons/base/models/ir_module.py:337-341``) no lo impide.
+
+    Con las filas se van sus identificadores externos ``base.module_<nombre>``,
+    que ``create`` escribe por cada módulo
+    (``odoo19c: odoo/addons/base/models/ir_module.py:771-783``): la fuente los
+    retira dentro de ``unlink``
+    (``odoo19c: odoo/orm/models.py:4240-4248``). El ``unlink`` del puerto aún
+    no lo hace —``designs/unlink-dangling-references.md``—, así que el borrado
+    los retira aquí; sin ello, el catálogo que la prueba construya choca con
+    ``ir_model_data_module_name_uniq``.
     """
     with context_scope(module_uninstall=True):
         IrModule.objects.all().delete()
+        IrModelData.objects.filter(model='ir.module.module').delete()
 
 
 #: El ``Registry.cursor`` del núcleo, para las pruebas que ejercen la conexión
