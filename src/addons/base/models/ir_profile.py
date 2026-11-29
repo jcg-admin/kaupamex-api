@@ -17,42 +17,30 @@ Todas las columnas de la referencia se portan con su nombre y su tipo:
 ``speedscope``, ``speedscope_url`` y ``config_url``— con el mecanismo sin
 columna que este árbol construyó para el ``store=False`` de la fuente.
 
-El ``prefetch=False`` que la referencia pone en los cinco campos de traza es
-una directiva de su ORM: "no traigas esta columna al leer el registro, pesa
-demasiado". El equivalente de Django es ``.defer()`` en el queryset, que es
-propiedad del consumidor y no del campo — por eso el manager por defecto
-difiere los cinco: leer una lista de perfiles no debe arrastrar megabytes de
-JSON. ``objects_full`` los trae cuando sí se necesitan, y es el manager que
-debe usar quien vaya a generar un speedscope: con ``objects`` cada traza se
-carga en una consulta aparte al tocarla.
+El ``prefetch=False`` que la referencia pone en los campos de traza se
+declara en el campo, como allá: ``IrProfile`` es un ``BaseModel`` y su
+lectura decide qué columnas trae
+(``designs/basemodel-adoption-ir-profile.md``).
 
 ``_log_access = False`` de la referencia (con el comentario *"avoid useless
 foreign key on res_user"*) se respeta: el modelo hereda de ``TimeStampedModel``
 por las marcas de tiempo, y **no** lleva FK a usuario.
 
-El ``self`` de la fuente es un CONJUNTO, y aquí son dos objetos
-===============================================================
+El ``self`` de la fuente es un CONJUNTO, y aquí también
+==========================================================
 
-Siete símbolos de la referencia operan sobre un **recordset**, no sobre una
-fila: ``_has_memory_traces`` recorre ``for profile in self``,
-``_generate_speedscope`` lee ``self[0].init_stack_trace`` y compara ``len(self)
-> 1``, ``action_view_speedscope`` une los ids con coma. Su llamador real lo
-confirma — ``odoo19c: addons/web/controllers/profiling.py:33-48`` invoca
-``profiles._default_profile_params()``, ``profiles._parse_params(params)`` y
-``profiles._generate_speedscope(parsed)`` sobre el conjunto que acaba de
-buscar.
-
-En Django ese conjunto es un ``QuerySet`` y la fila es una instancia: son dos
-tipos distintos, y la fuente los llama a los dos con la misma sintaxis
-(``_compute_speedscope`` hace ``execution._generate_speedscope(params)`` sobre
-un singleton, ``:100``). Por eso los siete cuerpos viven **una sola vez** en
-:class:`ProfileSetMixin`, que ambos adoptan: ``IrProfileQuerySet`` se resuelve
-a sí mismo como conjunto y ``IrProfile`` se resuelve a ``[self]``. Los dos
-sitios de llamada quedan idénticos a los de la fuente, sin consultas extra y
-sin duplicar ningún cuerpo. Es la misma lectura que
-:class:`~addons.base.models.res_device.ResDeviceQuerySet` ya tomó para
-``_revoke``, con el eslabón añadido de que aquí la fuente llama también desde
-la fila.
+Siete símbolos de la referencia operan sobre un **recordset**:
+``_has_memory_traces`` recorre ``for profile in self``,
+``_generate_speedscope`` lee ``self[0].init_stack_trace`` y compara
+``len(self) > 1``, ``action_view_speedscope`` une los ids con coma. Su
+llamador real lo confirma
+—``odoo19c: addons/web/controllers/profiling.py:33-48`` invoca
+``profiles._default_profile_params()``,
+``profiles._parse_params(params)`` y ``profiles._generate_speedscope(parsed)``
+sobre el conjunto que acaba de buscar—. ``IrProfile`` es un ``BaseModel``, así
+que ``self`` es el recordset y los siete cuerpos son los de la fuente. Hasta
+esta unidad vivían en un mixin compartido por un ``QuerySet`` y la instancia,
+con un ``_profiles()`` inventado para verse como conjunto.
 
 Divergencias declaradas
 =======================
@@ -63,10 +51,9 @@ Divergencias declaradas
   igual que en ``res_device.py:316``. El contenido es el mismo: la sesión de
   Django es un ``dict`` con la misma superficie (``__setitem__``/``get``) que
   la de la fuente.
-- **Los tres ``_compute_*`` asignan su campo, como la fuente**
-  (``profile.config_url = …``), y devuelven el valor a quien los llame
-  directo. Los tres campos se declaran con su tipo y ``compute=``, sin
-  columna (TASK-API-0418).
+- **Los tres ``_compute_*`` recorren el recordset y asignan su campo**, como
+  la fuente (``profile.config_url = …``). Los tres campos se declaran con su
+  tipo y ``compute=``, sin columna (TASK-API-0418).
 - **El ``@api.autovacuum`` de ``_gc_profile``** y el resto del comportamiento
   se portan verbatim.
 
@@ -123,35 +110,117 @@ PROFILING_ENABLED_UNTIL = 'base.profiling_enabled_until'
 #: Días que se conserva un perfil antes de que el recolector lo borre.
 GC_RETENTION_DAYS = 30
 
-#: Campos de traza: pesados y rara vez necesarios al listar. La referencia los
-#: marca ``prefetch=False``; aquí el manager por defecto los difiere.
-_TRACE_FIELDS = (
-    'init_stack_trace',
-    'sql',
-    'traces_async',
-    'traces_sync',
-    'others',
-    'qweb',
-)
 
+class IrProfile(models.BaseModel, TimeStampedModel):
+    """Una ejecución de perfilado con sus trazas (``ir.profile``)."""
 
-class ProfileSetMixin:
-    """Los siete símbolos cuyo ``self`` en la fuente es un **conjunto**.
+    _name = 'ir.profile'
+    _description = 'Profiling results'
+    _log_access = False  # avoid useless foreign key on res_user
+    _order = 'session desc, id desc'
+    _allow_sudo_commands = False
 
-    La referencia los declara en el modelo y su ORM los sirve tanto sobre un
-    singleton como sobre un recordset de N. Aquí esas dos formas son dos tipos
-    de Python distintos, así que el cuerpo vive una vez y cada tipo declara
-    cómo se ve a sí mismo como conjunto en :meth:`_profiles`.
-    """
+    session = fields.Char(
+        max_length=120,
+        blank=True,
+        default='',
+        db_index=True,
+        verbose_name='Sesión',
+    )
+    name = fields.Char(
+        max_length=255,
+        blank=True,
+        default='',
+        verbose_name='Descripción',
+    )
+    # La referencia declara ``fields.Float(digits=(9, 3))``, que su ORM guarda
+    # como ``numeric(9,3)``. En este vocabulario ``fields.Float`` es
+    # ``FloatField`` y **no** acepta ``digits``; el tipo que preserva esa
+    # precisión exacta es ``DecimalField``. ``fields.Monetary`` también lo es,
+    # pero nombra dinero y esto son segundos — así que se usa el primitivo de
+    # Django directamente en vez de forzar un alias que miente.
+    duration = models.DecimalField(
+        max_digits=9,
+        decimal_places=3,
+        null=True,
+        blank=True,
+        verbose_name='Duración',
+        help_text='Tiempo real transcurrido.',
+    )
+    cpu_duration = models.DecimalField(
+        max_digits=9,
+        decimal_places=3,
+        null=True,
+        blank=True,
+        verbose_name='Duración de CPU',
+        help_text='Reloj de CPU (sin otros procesos ni SQL).',
+    )
 
-    def _profiles(self):
-        """El conjunto sobre el que operan los métodos de esta clase.
+    init_stack_trace = fields.Text(
+        blank=True, default='', verbose_name='Traza de pila inicial',
+        prefetch=False,
+    )
+    sql = fields.Text(blank=True, default='', verbose_name='Sql',
+                      prefetch=False)
+    sql_count = fields.Integer(
+        null=True, blank=True, verbose_name='Conteo de consultas'
+    )
+    traces_async = fields.Text(
+        blank=True, default='', verbose_name='Trazas asíncronas',
+        prefetch=False,
+    )
+    traces_sync = fields.Text(
+        blank=True, default='', verbose_name='Trazas síncronas',
+        prefetch=False,
+    )
+    others = fields.Text(blank=True, default='', verbose_name='Otros',
+                         prefetch=False)
+    qweb = fields.Text(blank=True, default='', verbose_name='Qweb',
+                       prefetch=False)
+    entry_count = fields.Integer(
+        null=True, blank=True, verbose_name='Conteo de entradas'
+    )
 
-        NO existe en la referencia: allá ``self`` **ya es** el conjunto. Es el
-        único símbolo inventado del archivo, y lo pide la diferencia de tipos
-        entre ``QuerySet`` e instancia.
+    #: ≙ ``speedscope`` (``odoo19c: ir_profile.py:47``):
+    #: ``fields.Binary('Speedscope', compute='_compute_speedscope')``.
+    #: Sin columna, como allá: el documento se genera al leerlo.
+    speedscope = fields.Binary(
+        'Speedscope', compute='_compute_speedscope',
+    )
+    #: ≙ ``speedscope_url`` (``:48``): ``fields.Text('Open', compute=…)``.
+    speedscope_url = fields.Text(
+        'Open', compute='_compute_speedscope_url',
+    )
+    #: ≙ ``config_url`` (``:50``):
+    #: ``fields.Text('Open profiles config', compute=…)``.
+    config_url = fields.Text(
+        'Open profiles config', compute='_compute_config_url',
+    )
+
+    class Meta:
+        db_table = 'ir_profile'
+        # La referencia ordena por ``session desc, id desc``.
+        ordering = ['-session', '-id']
+        verbose_name = 'Resultado de perfilado'
+        verbose_name_plural = 'Resultados de perfilado'
+
+    def __str__(self):
+        return self.name or f'perfil #{self.pk}'
+
+    @api.autovacuum
+    def _gc_profile(self):
+        """≙ ``_gc_profile`` (``odoo19c: ir_profile.py:52-58``).
+
+        Borra los perfiles de más de 30 días, por lotes, y devuelve
+        ``(hechos, restantes)``: si el lote se llenó, quedan más y
+        ``ir.autovacuum`` lo reencola.
         """
-        raise NotImplementedError
+        # remove profiles older than 30 days
+        domain = [('create_date', '<', timezone.now()
+                   - datetime.timedelta(days=GC_RETENTION_DAYS))]
+        records = self.sudo().search(domain, limit=GC_UNLINK_LIMIT)
+        records.unlink()
+        return len(records), len(records) == GC_UNLINK_LIMIT  # done, remaining
 
     def _has_memory_traces(self):
         """≙ ``_has_memory_traces`` (``odoo19c: ir_profile.py:60-68``).
@@ -160,7 +229,7 @@ class ProfileSetMixin:
         ``traces_async``. Basta con mirar la primera entrada: el colector de
         memoria escribe la clave en todas o en ninguna.
         """
-        for profile in self._profiles():
+        for profile in self:
             if not profile.traces_async:
                 return False
             entries = json.loads(profile.traces_async)
@@ -177,7 +246,7 @@ class ProfileSetMixin:
         """
         points = []
         baseline = None
-        for profile in self._profiles():
+        for profile in self:
             if not profile.traces_async:
                 continue
             for entry in json.loads(profile.traces_async):
@@ -203,9 +272,8 @@ class ProfileSetMixin:
         SQL sin huecos; sólo con marcos, la de marcos. La de densidad nunca es
         default — es una lectura de detalle que se pide a mano.
         """
-        profiles = list(self._profiles())
-        has_sql = any(profile.sql for profile in profiles)
-        has_traces = any(profile.traces_async for profile in profiles)
+        has_sql = any(profile.sql for profile in self)
+        has_traces = any(profile.traces_async for profile in self)
         has_memory = self._has_memory_traces()
         return {
             'combined_profile': has_sql and has_traces,
@@ -255,9 +323,8 @@ class ProfileSetMixin:
         mismo en otro. La fuente lo comprueba con la misma guarda y el mismo
         mensaje.
         """
-        profiles = list(self._profiles())
-        init_stack_trace = profiles[0].init_stack_trace
-        for record in profiles:
+        init_stack_trace = self[0].init_stack_trace
+        for record in self:
             if record.init_stack_trace != init_stack_trace:
                 raise UserError(
                     _(
@@ -266,7 +333,7 @@ class ProfileSetMixin:
                     )
                 )
         sp = Speedscope(init_stack_trace=json.loads(init_stack_trace))
-        for profile in profiles:
+        for profile in self:
             if (
                 params['sql_no_gap_profile']
                 or params['sql_density_profile']
@@ -286,7 +353,7 @@ class ProfileSetMixin:
                     sp,
                     (
                         f'{profile.id} {profile.name}'
-                        if len(profiles) > 1
+                        if len(self) > 1
                         else ''
                     ),
                     params,
@@ -305,9 +372,8 @@ class ProfileSetMixin:
         perfiles de este conjunto. Los nombres (``sql <id>`` / ``frames <id>``)
         son las claves con que :meth:`_generate_speedscope` los registró.
         """
-        profiles = list(self._profiles())
-        sql = [f'sql {profile.id}' for profile in profiles]
-        frames = [f'frames {profile.id}' for profile in profiles]
+        sql = [f'sql {profile.id}' for profile in self]
+        frames = [f'frames {profile.id}' for profile in self]
         if params['combined_profile']:
             sp.add_output(
                 sql + frames, display_name=f'Combined {suffix}', **params
@@ -343,154 +409,17 @@ class ProfileSetMixin:
         La ruta la sirve el controlador de ``web`` (tarea **#361**); esta
         acción es el contrato del lado del modelo y se porta completa.
         """
-        ids = ",".join(str(profile.id) for profile in self._profiles())
+        ids = ",".join(str(p.id) for p in self)
         return {
             'type': 'ir.actions.act_url',
             'url': f'/web/profile_config/{ids}',
             'target': 'new',
         }
 
-
-class IrProfileQuerySet(ProfileSetMixin, models.AccessQuerySet):
-    """El **recordset** de ``ir.profile`` — el ``self`` de la fuente."""
-
-    def _profiles(self):
-        return self
-
-
-class IrProfileManager(models.Manager.from_queryset(IrProfileQuerySet)):
-    """Manager por defecto: difiere las trazas pesadas (``prefetch=False``)."""
-
-    def get_queryset(self):
-        return super().get_queryset().defer(*_TRACE_FIELDS)
-
-
-class IrProfile(ProfileSetMixin, TimeStampedModel):
-    """Una ejecución de perfilado con sus trazas (``ir.profile``)."""
-
-    _name = 'ir.profile'
-    _description = 'Profiling results'
-    _log_access = False  # avoid useless foreign key on res_user
-    _order = 'session desc, id desc'
-    _allow_sudo_commands = False
-
-    session = fields.Char(
-        max_length=120,
-        blank=True,
-        default='',
-        db_index=True,
-        verbose_name='Sesión',
-    )
-    name = fields.Char(
-        max_length=255,
-        blank=True,
-        default='',
-        verbose_name='Descripción',
-    )
-    # La referencia declara ``fields.Float(digits=(9, 3))``, que su ORM guarda
-    # como ``numeric(9,3)``. En este vocabulario ``fields.Float`` es
-    # ``FloatField`` y **no** acepta ``digits``; el tipo que preserva esa
-    # precisión exacta es ``DecimalField``. ``fields.Monetary`` también lo es,
-    # pero nombra dinero y esto son segundos — así que se usa el primitivo de
-    # Django directamente en vez de forzar un alias que miente.
-    duration = models.DecimalField(
-        max_digits=9,
-        decimal_places=3,
-        null=True,
-        blank=True,
-        verbose_name='Duración',
-        help_text='Tiempo real transcurrido.',
-    )
-    cpu_duration = models.DecimalField(
-        max_digits=9,
-        decimal_places=3,
-        null=True,
-        blank=True,
-        verbose_name='Duración de CPU',
-        help_text='Reloj de CPU (sin otros procesos ni SQL).',
-    )
-
-    init_stack_trace = fields.Text(
-        blank=True, default='', verbose_name='Traza de pila inicial'
-    )
-    sql = fields.Text(blank=True, default='', verbose_name='Sql')
-    sql_count = fields.Integer(
-        null=True, blank=True, verbose_name='Conteo de consultas'
-    )
-    traces_async = fields.Text(
-        blank=True, default='', verbose_name='Trazas asíncronas'
-    )
-    traces_sync = fields.Text(
-        blank=True, default='', verbose_name='Trazas síncronas'
-    )
-    others = fields.Text(blank=True, default='', verbose_name='Otros')
-    qweb = fields.Text(blank=True, default='', verbose_name='Qweb')
-    entry_count = fields.Integer(
-        null=True, blank=True, verbose_name='Conteo de entradas'
-    )
-
-    #: ≙ ``speedscope`` (``odoo19c: ir_profile.py:47``):
-    #: ``fields.Binary('Speedscope', compute='_compute_speedscope')``.
-    #: Sin columna, como allá: el documento se genera al leerlo.
-    speedscope = fields.Binary(
-        'Speedscope', compute='_compute_speedscope',
-    )
-    #: ≙ ``speedscope_url`` (``:48``): ``fields.Text('Open', compute=…)``.
-    speedscope_url = fields.Text(
-        'Open', compute='_compute_speedscope_url',
-    )
-    #: ≙ ``config_url`` (``:50``):
-    #: ``fields.Text('Open profiles config', compute=…)``.
-    config_url = fields.Text(
-        'Open profiles config', compute='_compute_config_url',
-    )
-
-    #: Difiere las trazas, como el ``prefetch=False`` de la referencia.
-    objects = IrProfileManager()
-    #: Trae todo, para cuando las trazas sí se necesitan.
-    objects_full = IrProfileQuerySet.as_manager()
-
-    class Meta:
-        db_table = 'ir_profile'
-        # La referencia ordena por ``session desc, id desc``.
-        ordering = ['-session', '-id']
-        verbose_name = 'Resultado de perfilado'
-        verbose_name_plural = 'Resultados de perfilado'
-
-    def __str__(self):
-        return self.name or f'perfil #{self.pk}'
-
-    def _profiles(self):
-        """Una fila se ve a sí misma como el conjunto de un elemento.
-
-        Es el singleton con el que la fuente llama desde
-        ``_compute_speedscope``
-        (``:100``): ``execution._generate_speedscope(params)``.
-        """
-        return [self]
-
-    @classmethod
-    @api.autovacuum
-    def _gc_profile(cls):
-        """Borra los perfiles de más de 30 días, por lotes.
-
-        Devuelve ``(hechos, restantes)`` igual que la referencia: si el lote
-        se llenó, quedan más y ``ir_autovacuum`` lo reencola.
-        """
-        cutoff = timezone.now() - datetime.timedelta(days=GC_RETENTION_DAYS)
-        ids = list(
-            cls.objects.filter(create_date__lt=cutoff).values_list(
-                'pk', flat=True
-            )[:GC_UNLINK_LIMIT]
-        )
-        if ids:
-            cls.objects.filter(pk__in=ids).delete()
-        return len(ids), len(ids) == GC_UNLINK_LIMIT
-
     def _compute_config_url(self):
         """≙ ``_compute_config_url`` (``odoo19c: ir_profile.py:90-92``)."""
-        self.config_url = value = f'/web/profile_config/{self.id}'
-        return value
+        for profile in self:
+            profile.config_url = f'/web/profile_config/{profile.id}'
 
     @api.depends('init_stack_trace')
     def _compute_speedscope(self):
@@ -500,15 +429,15 @@ class IrProfile(ProfileSetMixin, TimeStampedModel):
         interruptores de la vista; ``_parse_params`` es quien los acota.
         """
         params = self._parse_params(get_context())
-        self.speedscope = value = base64.b64encode(
-            self._generate_speedscope(params))
-        return value
+        for execution in self:
+            execution.speedscope = base64.b64encode(
+                execution._generate_speedscope(params))
 
     @api.depends('speedscope')
     def _compute_speedscope_url(self):
         """≙ ``_compute_speedscope_url`` (``:161-164``)."""
-        self.speedscope_url = value = f'/web/speedscope/{self.id}'
-        return value
+        for profile in self:
+            profile.speedscope_url = f'/web/speedscope/{profile.id}'
 
     @classmethod
     def _enabled_until(cls):
