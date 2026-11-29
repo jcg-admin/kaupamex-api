@@ -51,3 +51,13 @@ Prueba: `tests/unit/orm/test_environment_companies_from_context.py`.
 *Ciega a:* quién más escribe `allowed_company_ids` en un contexto con una
 empresa que el usuario no tiene; desde esta unidad eso levanta
 `AccessError`, como en la fuente. El gate completo es la medición.
+
+## Símbolos
+
+| Símbolo | Archivo | Fuente |
+|---|---|---|
+| `Environment._allowed_company_ids` (la comprobación que la fuente repite en las dos propiedades) | `src/orm/environments.py` | `odoo19c: odoo/orm/environments.py:236-241` |
+| `Environment.company`, `Environment.company_id` | ídem | `odoo19c: odoo/orm/environments.py:215-243` |
+| `Environment.companies` | ídem | `odoo19c: odoo/orm/environments.py:245-283` |
+
+Prueba: `tests/unit/orm/test_environment_companies_from_context.py`.
