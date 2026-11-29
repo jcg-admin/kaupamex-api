@@ -2352,6 +2352,13 @@
         "ir-module-button-family-0397"
       ],
       "writtenAt": "2026-11-29T15:46:55Z"
+    },
+    {
+      "planner": "conversational-session",
+      "items": [
+        "check-python-external-dependency-0397"
+      ],
+      "writtenAt": "2026-11-29T17:02:28Z"
     }
   ]
 }
