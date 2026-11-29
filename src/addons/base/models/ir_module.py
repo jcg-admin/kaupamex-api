@@ -34,7 +34,9 @@ from modules.module import (Manifest, adapt_version,
                             check_python_external_dependency)
 from modules.module_graph import ModuleGraph
 from orm.environments import is_system
+from orm.models import invalidate_model
 from tools.cache import ormcache
+from tools.parse_version import parse_version
 from tools.mail import html_sanitize
 from tools.misc import file_open, get_flag
 from tools.sql import SQL
@@ -344,9 +346,9 @@ class IrModule(models.BaseModel, TimeStampedModel):
                   'el autor del proyecto cuando el manifest calla, así que '
                   'ese literal guardaría un dato falso para un addon propio.',
     )
-    maintainer = fields.Char(blank=True, default='')
+    maintainer = fields.Char(blank=True, null=True, default='')
     contributors = fields.Text(
-        blank=True, default='',
+        blank=True, null=True, default='',
         help_text='Odoo contributors. La fuente la declara Text porque la '
                   'lista se aplana a una cadena separada por comas.',
     )
@@ -356,7 +358,7 @@ class IrModule(models.BaseModel, TimeStampedModel):
         help_text='Odoo url, con respaldo a live_test_url del manifest.',
     )
     icon = fields.Char(
-        blank=True, default='',
+        blank=True, null=True, default='',
         help_text='Odoo icon: la RUTA del icono, no el binario. El binario es '
                   'icon_image, computado.',
     )
@@ -744,6 +746,62 @@ class IrModule(models.BaseModel, TimeStampedModel):
         modules.env['ir.model.data'].create(module_metadata_list)
         return modules
 
+    @assert_log_admin_access
+    @api.model
+    def update_list(self):
+        """≙ ``update_list`` (``odoo19c: ir_module.py:785-821``).
+
+        Devuelve ``[actualizados, añadidos]``. El recorrido de
+        ``modules.Manifest.all_addon_manifests()`` es el de la fuente sobre
+        ``ADDONS_PATHS``, el sustituto de ``odoo.addons.__path__``.
+        """
+        res = [0, 0]    # [update, add]
+
+        default_version = adapt_version('1.0')
+        known_mods = self.with_context(lang=None).search([])
+        known_mods_names = {mod.name: mod for mod in known_mods}
+
+        # iterate through detected modules and update/create them in db
+        for manifest in Manifest.all_addon_manifests():
+            mod = known_mods_names.get(manifest.name)
+            terp = self.get_module_info(manifest)
+            values = self.get_values_from_terp(terp)
+
+            if mod:
+                updated_values = {}
+                for key in values:
+                    old = getattr(mod, key)
+                    if (old or values[key]) and values[key] != old:
+                        updated_values[key] = values[key]
+                if (terp.get('installable', True)
+                        and mod.state == 'uninstallable'):
+                    updated_values['state'] = 'uninstalled'
+                if parse_version(terp.get('version', default_version)) > \
+                        parse_version(mod.latest_version or default_version):
+                    res[0] += 1
+                if updated_values:
+                    mod.write(updated_values)
+            elif not manifest or not terp:
+                continue
+            else:
+                state = ("uninstalled" if terp.get('installable', True)
+                         else "uninstallable")
+                mod = self.create(
+                    dict(name=manifest.name, state=state, **values))
+                res[1] += 1
+
+            mod._update_from_terp(terp)
+
+        return res
+
+    def _update_from_terp(self, terp):
+        """≙ ``_update_from_terp`` (``odoo19c: ir_module.py:823-827``)."""
+        self._update_dependencies(
+            terp.get('depends', []), terp.get('auto_install'))
+        self._update_countries(terp.get('countries', []))
+        self._update_exclusions(terp.get('excludes', []))
+        self._update_category(terp.get('category', 'Uncategorized'))
+
     def _update_dependencies(self, depends=None, auto_install_requirements=()):
         """≙ ``_update_dependencies`` (``odoo19c: ir_module.py:829-840``).
 
@@ -779,6 +837,31 @@ class IrModule(models.BaseModel, TimeStampedModel):
         self.env['ir.module.module.dependency'].invalidate_model(
             ['auto_install_required'])
         self.invalidate_recordset(['dependencies_id'])
+
+    def _update_countries(self, countries=()):
+        """≙ ``_update_countries`` (``odoo19c: ir_module.py:842-850``).
+
+        Cada ``cr.execute`` pasa por ``env.execute_query``, como en
+        :meth:`_update_dependencies`. ``module_country`` es la tabla de un
+        Many2many: sin par de auditoría. ``res.company`` es un modelo de
+        Django, y su recordset vacío es la clase: ``invalidate_model`` se
+        llama con ella, como ``flush_model(AccountAccount, …)`` en
+        ``addons/account/models/digest.py:139``.
+        """
+        existing = set(self.country_ids.ids)
+        needed = set(self.env['res.country'].search(
+            [('code', 'in', [c.upper() for c in countries])]).ids)
+        for dep in (needed - existing):
+            self.env.execute_query(SQL(
+                'INSERT INTO module_country (module_id, country_id) '
+                'values (%s, %s)', self.id, dep))
+        for dep in (existing - needed):
+            self.env.execute_query(SQL(
+                'DELETE FROM module_country '
+                'WHERE module_id = %s and country_id = %s', self.id, dep))
+        self.invalidate_recordset(['country_ids'])
+        invalidate_model(self.env['res.company'],
+                         ['uninstalled_l10n_module_ids'])
 
     def _update_exclusions(self, excludes=None):
         """≙ ``_update_exclusions`` (``odoo19c: ir_module.py:852-860``).
