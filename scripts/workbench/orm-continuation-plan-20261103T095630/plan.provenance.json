@@ -2317,6 +2317,13 @@
         "address-fields-state-id-country-id-0397"
       ],
       "writtenAt": "2026-11-29T04:10:08Z"
+    },
+    {
+      "planner": "conversational-session",
+      "items": [
+        "res-company-uninstalled-l10n-module-ids-0397"
+      ],
+      "writtenAt": "2026-11-29T05:16:59Z"
     }
   ]
 }
