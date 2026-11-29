@@ -48,3 +48,47 @@ Mientras tanto se avanza en unidades de `ir.module.module` que no dependen de
 esta cadena: envolver `button_install`/`button_upgrade`/`button_uninstall` con
 `assert_log_admin_access`, y los campos que faltan (`description_html`,
 `icon_image`, `icon_flag` y los tres `*_by_module`).
+
+## Censo ampliado del renombre (subagente de solo lectura, 2026-11-29)
+
+Verificado por mí antes de escribirlo:
+
+- `ResPartner.state`/`country` (`res_partner.py:511-521`) son FK
+  almacenadas sin `db_column`, con `related_name='partners'`; sus columnas
+  ya se llaman `state_id`/`country_id`. Renombrar el campo exige
+  `db_column` (forma C, como `crm_lead.py:543-554`) y una migración sólo de
+  estado.
+- `ResCountryState.country` (`res_country.py:293-297`) es `country_id` en
+  la fuente (`odoo19c: odoo/addons/base/models/res_country.py:204`). Entra
+  en el mismo cambio: hoy `res_partner.py:1299-1300` compara
+  `self.country_id` (entero) con `self.state.country_id` (entero). Si sólo
+  se renombra el partner, la comparación mezcla registro y entero y deja de
+  funcionar sin error.
+- `scripts/fk_naming_baseline.txt:601,608,610` lista las tres FK; salen del
+  baseline al migrar.
+
+En nivel 3, hasta que la unidad lo mida al implementar:
+
+- 29 líneas de producción en 14 archivos de `addons/` y 26 accesos
+  `self.(country|state)(_id)` en modelos de partner y compañía. Los usos de
+  `country_id`/`state_id` como entero (`account_fiscal_position.py`,
+  `base_geolocalize`, `account_edi_xml_ubl_20.py:655`) pasan a
+  `country_id_id` o a comparar registros.
+- 7 `getattr(..., 'country')` que devolverían `None` en silencio si el
+  atributo desaparece.
+- `addons/portal/controllers/serializers.py:30-31` traduce
+  `state_id`→`state`; sobra tras el renombre.
+- Tests: 107 líneas en 45 archivos con ruido de otros modelos
+  (`ResCity`, estados de flujo); se clasifican a mano al implementar.
+- No se renombran: `res.bank` `state`/`country` (la fuente también los
+  llama así), `res_device.country` (Char), y los `state` de selección.
+
+Riesgo inferido, no medido: si `orm/fields.py` fuerza `copy=False` sólo
+para un campo llamado exactamente `state`, el partner lo perdería al pasar
+a `state_id`. Se mide al implementar.
+
+Orden revisado: renombrar a la vez `ResCountryState.country`,
+`ResPartner.state`/`country` y `ResCompany.state`/`country`, con sus
+consumidores y tests, en una unidad propia; después,
+`uninstalled_l10n_module_ids`; después, `_update_countries`,
+`_update_from_terp` y `update_list`.
