@@ -719,7 +719,8 @@
   "ir-module-description-html-0397",
   "address-fields-state-id-country-id-0397",
   "res-company-uninstalled-l10n-module-ids-0397",
-  "ir-module-update-list-0397"
+  "ir-module-update-list-0397",
+  "update-module-list-delegates-0397"
  ],
  "integration_ref": "origin/feature/codex-workspace-bootstrap"
 }
