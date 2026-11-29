@@ -191,9 +191,9 @@ def test_the_vat_label_comes_from_the_country():
     country = ResCountry.objects.get(code='MX')
     country.vat_label = 'RFC'
     country.save(update_fields=['vat_label'])
-    company = type('Empresa', (), {'country': country})()
+    company = type('Empresa', (), {'country_id': country})()
     assert FormatVatLabelMixin.vat_label_for(company) == 'RFC'
-    without_country = type('Empresa', (), {'country': None})()
+    without_country = type('Empresa', (), {'country_id': None})()
     assert FormatVatLabelMixin.vat_label_for(without_country) == ''
 
 

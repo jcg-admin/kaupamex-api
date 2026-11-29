@@ -293,7 +293,7 @@ class HrWorkEntry(models.BaseModel, TimeStampedModel):
         ``:50``). Su ``search=`` es ``_search_country_id`` — divergencia
         declarada en la cabecera."""
         if self.employee_id and self.employee.company_id:
-            return self.employee.company.country
+            return self.employee.company.country_id
         return None
 
     def _compute_display_name(self):

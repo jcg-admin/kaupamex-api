@@ -51,7 +51,7 @@ def _default_country():
     if company_id is None:
         return None
     company = ResCompany.objects.filter(pk=company_id).first()
-    return company.country if company is not None else None
+    return company.country_id if company is not None else None
 
 
 class HrDepartureReason(models.BaseModel, TimeStampedModel):

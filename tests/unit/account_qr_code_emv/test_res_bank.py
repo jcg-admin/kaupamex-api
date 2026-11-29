@@ -67,7 +67,7 @@ def partner(country_mx):
     return ResPartner(
         name='Panadería El Águila Dorado S.A. de C.V.',
         city='Ciudad de México',
-        country=country_mx,
+        country_id=country_mx,
     )
 
 
@@ -332,7 +332,7 @@ class TestGetQrCodeGenerationParams:
 
 class TestCheckForQrCodeErrors:
     def test_sin_ciudad(self, currency_mxn, country_mx, partner):
-        sin_ciudad = ResPartner(name='X', city='', country=country_mx)
+        sin_ciudad = ResPartner(name='X', city='', country_id=country_mx)
         b = ResPartnerBank(
             partner=sin_ciudad, proxy_type='none', proxy_value='5551234567'
         )

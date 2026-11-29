@@ -41,7 +41,7 @@ def company_in(db):
     def build(code, **country_fields):
         country = _country(code, **country_fields)
         partner = ResPartner.objects.create(
-            name=f'Titular {code}', country=country
+            name=f'Titular {code}', country_id=country
         )
         return ResCompany.objects.create(
             code=f'fmt-{code.lower()}', name=f'Empresa {code}', partner=partner

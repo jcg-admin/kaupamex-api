@@ -67,7 +67,7 @@ class TestTheDatabaseIdSubfield:
     """``.id`` — el id de base, con su guarda de existencia."""
 
     def test_an_existing_database_id_resolves(self, country, savepoint):
-        field = ResPartner._meta.get_field('country')
+        field = ResPartner._meta.get_field('country_id')
 
         resolved, warnings = IrFieldsConverter.db_id_for(
             ResPartner, field, '.id', str(country.pk), savepoint
@@ -77,7 +77,7 @@ class TestTheDatabaseIdSubfield:
         assert warnings == []
 
     def test_a_missing_database_id_is_refused(self, savepoint):
-        field = ResPartner._meta.get_field('country')
+        field = ResPartner._meta.get_field('country_id')
 
         with pytest.raises(ValueError):
             IrFieldsConverter.db_id_for(
@@ -85,7 +85,7 @@ class TestTheDatabaseIdSubfield:
             )
 
     def test_a_non_numeric_database_id_is_refused(self, savepoint):
-        field = ResPartner._meta.get_field('country')
+        field = ResPartner._meta.get_field('country_id')
 
         with pytest.raises(ValueError):
             IrFieldsConverter.db_id_for(
@@ -104,7 +104,7 @@ class TestTheExternalIdSubfield:
             model='res.country',
             res_id=country.pk,
         )
-        field = ResPartner._meta.get_field('country')
+        field = ResPartner._meta.get_field('country_id')
 
         resolved, _warnings = IrFieldsConverter.db_id_for(
             ResPartner, field, 'id', 'base.country_zy', savepoint
@@ -122,7 +122,7 @@ class TestTheExternalIdSubfield:
             model='res.country',
             res_id=country.pk,
         )
-        field = ResPartner._meta.get_field('country')
+        field = ResPartner._meta.get_field('country_id')
 
         with context_scope(_import_current_module='base'):
             resolved, _warnings = IrFieldsConverter.db_id_for(
@@ -141,7 +141,7 @@ class TestTheExternalIdSubfield:
             model='res.partner',
             res_id=country.pk,
         )
-        field = ResPartner._meta.get_field('country')
+        field = ResPartner._meta.get_field('country_id')
 
         with pytest.raises(ValueError):
             IrFieldsConverter.db_id_for(
@@ -149,7 +149,7 @@ class TestTheExternalIdSubfield:
             )
 
     def test_an_unknown_external_id_is_refused(self, savepoint):
-        field = ResPartner._meta.get_field('country')
+        field = ResPartner._meta.get_field('country_id')
 
         with pytest.raises(ValueError):
             IrFieldsConverter.db_id_for(
@@ -162,7 +162,7 @@ class TestTheNameSubfield:
     """``None`` — la búsqueda por etiqueta visible, vía ``name_search``."""
 
     def test_a_visible_name_resolves(self, country, savepoint):
-        field = ResPartner._meta.get_field('country')
+        field = ResPartner._meta.get_field('country_id')
 
         with sudo():
             resolved, _warnings = IrFieldsConverter.db_id_for(
@@ -173,7 +173,7 @@ class TestTheNameSubfield:
 
     def test_several_matches_warn_without_failing(self, country, savepoint):
         ResCountry.objects.create(name='Sinelandia', code='ZX')
-        field = ResPartner._meta.get_field('country')
+        field = ResPartner._meta.get_field('country_id')
 
         with sudo():
             _resolved, warnings = IrFieldsConverter.db_id_for(
@@ -183,7 +183,7 @@ class TestTheNameSubfield:
         assert any(isinstance(w, ImportWarning) for w in warnings)
 
     def test_an_empty_name_is_the_empty_value(self, savepoint):
-        field = ResPartner._meta.get_field('country')
+        field = ResPartner._meta.get_field('country_id')
 
         assert IrFieldsConverter.db_id_for(
             ResPartner, field, None, '', savepoint
@@ -195,7 +195,7 @@ class TestTheManyToOneConverter:
     """≙ ``_str_to_many2one`` — desempaqueta el registro y delega."""
 
     def test_it_resolves_through_the_subfield(self, country, savepoint):
-        field = ResPartner._meta.get_field('country')
+        field = ResPartner._meta.get_field('country_id')
 
         with sudo():
             resolved, _warnings = IrFieldsConverter._str_to_many2one(

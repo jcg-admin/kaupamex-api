@@ -43,14 +43,14 @@ def jp(db):
 @pytest.fixture
 def jalisco(mx):
     return ResCountryState.objects.get_or_create(
-        country=mx, code='JAL', defaults={'name': 'Jalisco'}
+        country_id=mx, code='JAL', defaults={'name': 'Jalisco'}
     )[0]
 
 
 @pytest.fixture
 def osaka(jp):
     return ResCountryState.objects.get_or_create(
-        country=jp, code='OSK', defaults={'name': 'Osaka'}
+        country_id=jp, code='OSK', defaults={'name': 'Osaka'}
     )[0]
 
 
@@ -102,10 +102,10 @@ class TestOnchangeCountry:
         self, mx, osaka
     ):
         """El eje: el estado de otro país deja de ser coherente."""
-        who = ResPartner(name='Mudanza', state=osaka)
-        who.country = mx
+        who = ResPartner(name='Mudanza', state_id=osaka)
+        who.country_id = mx
         who._onchange_country_id()
-        assert who.state is None
+        assert who.state_id is None
 
     def test_the_state_of_the_same_country_survives(self, mx, jalisco):
         """CONTROL — qué lo haría fallar: limpiar el estado sin comparar.
@@ -113,11 +113,11 @@ class TestOnchangeCountry:
         Sin este caso, un método que hiciera ``self.state = None`` a secas
         pasaría el anterior.
         """
-        who = ResPartner(name='Coherente', state=jalisco)
-        who.country = mx
+        who = ResPartner(name='Coherente', state_id=jalisco)
+        who.country_id = mx
         who._onchange_country_id()
-        assert who.state is not None
-        assert who.state.pk == jalisco.pk
+        assert who.state_id is not None
+        assert who.state_id.pk == jalisco.pk
 
     def test_without_a_country_nothing_is_cleared(self, osaka):
         """CONTROL de la guarda ``if self.country_id`` de la fuente.
@@ -125,9 +125,9 @@ class TestOnchangeCountry:
         Quitar el país no puede arrastrar al estado: el usuario que borra el
         país para reescribirlo perdería el estado que ya había puesto.
         """
-        who = ResPartner(name='Sin pais', state=osaka)
+        who = ResPartner(name='Sin pais', state_id=osaka)
         who._onchange_country_id()
-        assert who.state is not None
+        assert who.state_id is not None
 
 
 class TestOnchangeState:
@@ -136,10 +136,10 @@ class TestOnchangeState:
     def test_setting_a_state_brings_its_country(self, jalisco, mx):
         """El eje: el estado manda sobre el país, no al revés."""
         who = ResPartner(name='Desde el estado')
-        who.state = jalisco
+        who.state_id = jalisco
         who._onchange_state()
-        assert who.country is not None
-        assert who.country.pk == mx.pk
+        assert who.country_id is not None
+        assert who.country_id.pk == mx.pk
 
     def test_a_state_of_the_same_country_does_not_change_it(self, mx, jalisco):
         """CONTROL — qué lo haría fallar: asignar el país sin comparar.
@@ -148,9 +148,9 @@ class TestOnchangeState:
         que asignara siempre marcaría el campo como modificado y dispararía
         la sincronización del bloque de dirección sin motivo.
         """
-        who = ResPartner(name='Ya coherente', country=mx, state=jalisco)
+        who = ResPartner(name='Ya coherente', country_id=mx, state_id=jalisco)
         who._onchange_state()
-        assert who.country.pk == mx.pk
+        assert who.country_id.pk == mx.pk
 
     def test_without_a_state_the_country_survives(self, mx):
         """CONTROL de la guarda ``if self.state_id.country_id``.
@@ -160,9 +160,9 @@ class TestOnchangeState:
         levantaría ``AttributeError``: la traducción literal rompe, y este
         caso es lo que lo delata.
         """
-        who = ResPartner(name='Sin estado', country=mx)
+        who = ResPartner(name='Sin estado', country_id=mx)
         who._onchange_state()
-        assert who.country.pk == mx.pk
+        assert who.country_id.pk == mx.pk
 
 
 class TestOnchangeParent:
@@ -181,7 +181,7 @@ class TestOnchangeParent:
             is_company=True,
             street='Reforma 1',
             city='CDMX',
-            country=mx,
+            country_id=mx,
         )
         who = ResPartner.objects.create(
             name='Contacto', type=ResPartner.TYPE_CONTACT
@@ -226,7 +226,7 @@ class TestOnchangeParent:
         cómoda y la que ignora ``_origin``.
         """
         company = ResPartner.objects.create(
-            name='Matriz', is_company=True, street='Reforma 1', country=mx
+            name='Matriz', is_company=True, street='Reforma 1', country_id=mx
         )
         who = ResPartner.objects.create(
             name='Facturacion', type=ResPartner.TYPE_INVOICE
@@ -244,7 +244,7 @@ class TestOnchangeParent:
         registro nuevo, que es el caso más común del alta.
         """
         company = ResPartner.objects.create(
-            name='Matriz', is_company=True, street='Reforma 1', country=mx
+            name='Matriz', is_company=True, street='Reforma 1', country_id=mx
         )
         who = ResPartner(
             name='Nuevo', type=ResPartner.TYPE_CONTACT, parent=company

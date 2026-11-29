@@ -255,12 +255,13 @@ class AccountFiscalPosition(models.RecordLoaderMixin, models.Model):
             group = fpos.country_group
             if group is None:
                 return True
-            if partner.country_id not in set(
+            if partner.country_id_id not in set(
                     group.country_ids.values_list('pk', flat=True)):
                 return False
             excluded = set(
                 group.exclude_state_ids.values_list('pk', flat=True))
-            return not partner.state_id or partner.state_id not in excluded
+            return (not partner.state_id
+                    or partner.state_id_id not in excluded)
 
         return [
             lambda fpos: (not fpos.vat_required
@@ -270,9 +271,9 @@ class AccountFiscalPosition(models.RecordLoaderMixin, models.Model):
                               <= fpos.zip_to)),
             lambda fpos: (not fpos.state_ids.exists()
                           or fpos.state_ids.filter(
-                              pk=partner.state_id).exists()),
+                              pk=partner.state_id_id).exists()),
             lambda fpos: (fpos.country_id is None
-                          or partner.country_id == fpos.country_id),
+                          or partner.country_id_id == fpos.country_id),
             in_country_group,
         ]
 

@@ -80,7 +80,7 @@ def japon(db):
 def jalisco(mexico):
     """Un estado propio — el seed no trae ninguno (medido: 0 filas)."""
     state, _ = ResCountryState.objects.get_or_create(
-        country=mexico, code='JAL', defaults={'name': 'Jalisco'}
+        country_id=mexico, code='JAL', defaults={'name': 'Jalisco'}
     )
     return state
 
@@ -88,7 +88,7 @@ def jalisco(mexico):
 @pytest.fixture
 def osaka(japon):
     state, _ = ResCountryState.objects.get_or_create(
-        country=japon, code='27', defaults={'name': 'Osaka'}
+        country_id=japon, code='27', defaults={'name': 'Osaka'}
     )
     return state
 
@@ -140,7 +140,7 @@ class TestDisplayAddress:
         return ResPartner.objects.create(**data)
 
     def test_the_country_template_governs_the_order(self, jalisco, mexico):
-        who = self._partner(country=mexico, state=jalisco)
+        who = self._partner(country_id=mexico, state_id=jalisco)
         assert (
             who._display_address()
             == 'Av. Vallarta 1300\nPiso 4\n44100 Guadalajara, JAL\nMexico'
@@ -154,7 +154,7 @@ class TestDisplayAddress:
         —«calle, ciudad, CP»— pasa el caso mexicano y falla aquí; ése es el
         error que no se ve hasta que hay un cliente allá.
         """
-        who = self._partner(country=japon, state=osaka)
+        who = self._partner(country_id=japon, state_id=osaka)
         assert (
             who._display_address()
             == '44100\nOsaka Guadalajara\nAv. Vallarta 1300\nPiso 4\nJapan'
@@ -170,25 +170,25 @@ class TestDisplayAddress:
 
     def test_a_missing_field_becomes_an_empty_string(self, mexico):
         """La fuente usa ``defaultdict(str)``: nada revienta por ausencia."""
-        who = self._partner(country=mexico, street2='', city='')
+        who = self._partner(country_id=mexico, street2='', city='')
         assert 'None' not in who._display_address()
 
     def test_the_company_name_goes_on_top(self, mexico):
         parent = ResPartner.objects.create(name='Kaupamex SA', is_company=True)
-        who = self._partner(country=mexico, parent=parent)
+        who = self._partner(country_id=mexico, parent=parent)
         assert who._display_address().startswith('Kaupamex SA\n')
 
     def test_without_company_drops_it(self, mexico):
         """CONTROL del argumento — sin él la bandera sería decorativa."""
         parent = ResPartner.objects.create(name='Kaupamex SA', is_company=True)
-        who = self._partner(country=mexico, parent=parent)
+        who = self._partner(country_id=mexico, parent=parent)
         assert not who._display_address(without_company=True).startswith(
             'Kaupamex SA'
         )
 
     def test_the_dependency_list_names_the_address_fields(self, db):
         depends = ResPartner._display_address_depends()
-        assert 'country' in depends and 'state' in depends
+        assert 'country_id' in depends and 'state_id' in depends
         assert 'street' in depends
 
 
@@ -200,7 +200,7 @@ class TestCountryName:
         assert who._get_country_name() == ''
 
     def test_with_country_it_is_its_name(self, mexico):
-        who = ResPartner.objects.create(name='Con país', country=mexico)
+        who = ResPartner.objects.create(name='Con país', country_id=mexico)
         assert who._get_country_name() == 'Mexico'
 
 
@@ -213,7 +213,7 @@ class TestAllAddr:
             street='Av. Vallarta 1300',
             zip='44100',
             city='Guadalajara',
-            country=mexico,
+            country_id=mexico,
         )
         assert who._get_all_addr() == [
             {

@@ -97,7 +97,7 @@ class TestResCity:
             code='MX', defaults={'name': 'México'}
         )[0]
         jal = ResCountryState.objects.create(
-            country=mx, name='Jalisco', code='JAL'
+            country_id=mx, name='Jalisco', code='JAL'
         )
         c = ResCity.objects.create(name='Zapopan', country_id=mx, state_id=jal)
         assert c.state_id == jal
@@ -109,7 +109,7 @@ class TestResCity:
             code='MX', defaults={'name': 'México'}
         )[0]
         jal = ResCountryState.objects.create(
-            country=mx, name='Jalisco', code='JAL'
+            country_id=mx, name='Jalisco', code='JAL'
         )
         c = ResCity.objects.create(name='Zapopan', country_id=mx, state_id=jal)
         jal.delete()

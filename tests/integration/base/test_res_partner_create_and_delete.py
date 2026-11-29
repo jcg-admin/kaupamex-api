@@ -238,7 +238,7 @@ class TestCreateCompany:
             vat='XAXX010101000',
             street='Reforma 1',
             city='CDMX',
-            country=mx,
+            country_id=mx,
         )
         assert who.create_company() is True
         who.refresh_from_db()

@@ -60,7 +60,7 @@ Divergencias declaradas
    FK.** ``base/models/res_partner_bank.py`` (divergencia 3 de ESE archivo)
    ya declara que ``country_code`` es un ``related=`` de la referencia, no
    una columna aquí. Donde la referencia escribe ``self.country_code``, este
-   puerto escribe ``self.partner.country.code`` (con guardas ``None``) —
+   puerto escribe ``self.partner.country_id.code`` (con guardas ``None``) —
    exactamente la ruta que aquel docstring anticipa.
 
 3. **Los cinco métodos "hook" pliegan el terminal del ``super()`` ausente —
@@ -272,7 +272,7 @@ def _get_qr_code_vals_list(
     serializa después con ``_serialize``. La navegación ``self.partner.*``
     en vez de ``self.partner_id.*`` es sólo el nombre de campo de este ORM
     (sin sufijo ``_id`` — ``base/models/res_partner_bank.py``); el campo 58
-    (``country_code``) usa la ruta ``self.partner.country.code`` por la
+    (``country_code``) usa la ruta ``self.partner.country_id.code`` por la
     divergencia 2 de este archivo.
     """
     tag, merchant_account_info = self._get_merchant_account_info()
@@ -301,7 +301,7 @@ def _get_qr_code_vals_list(
     # referencia no necesita esto: un recordset vacío (``self.partner_id``
     # ahí) es falsy por sí solo, sin excepción que atrapar.
     partner = getattr(self, 'partner', None)
-    partner_country = getattr(partner, 'country', None) if partner else None
+    partner_country = getattr(partner, 'country_id', None) if partner else None
     merchant_name = (
         partner and partner.name and self._remove_accents(partner.name)[:25]
     ) or 'NA'

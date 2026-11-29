@@ -127,9 +127,9 @@ def parties(db):
         code='MX', defaults={'name': 'Mexico'})
     return {
         'supplier': ResPartner.objects.create(name='Proveedor',
-                                              country=from_country),
+                                              country_id=from_country),
         'customer': ResPartner.objects.create(name='Cliente',
-                                              country=from_country),
+                                              country_id=from_country),
     }
 
 

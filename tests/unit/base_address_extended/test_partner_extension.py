@@ -40,7 +40,7 @@ def mexico():
 @pytest.fixture
 def jalisco(mexico):
     return ResCountryState.objects.create(
-        country=mexico, name='Jalisco', code='JAL'
+        country_id=mexico, name='Jalisco', code='JAL'
     )
 
 
@@ -69,8 +69,8 @@ class TestAddressFields:
             'street2',
             'zip',
             'city',
-            'state',
-            'country',
+            'state_id',
+            'country_id',
         ):
             assert esperado in campos
 
@@ -121,7 +121,7 @@ class TestOnchangeCityId:
 
         assert partner.city == 'Guadalajara'
         assert partner.zip == '44100'
-        assert partner.state == guadalajara.state_id
+        assert partner.state_id == guadalajara.state_id
 
     def test_clearing_the_city_clears_the_three_on_a_saved_partner(
         self, guadalajara
@@ -136,7 +136,7 @@ class TestOnchangeCityId:
 
         assert partner.city == ''
         assert partner.zip == ''
-        assert partner.state is None
+        assert partner.state_id is None
 
 
 class TestOnchangeCountryId:
@@ -150,7 +150,7 @@ class TestOnchangeCountryId:
         )[0]
         partner = ResPartner.objects.create(name='Café La Ceiba')
         partner.city_id = guadalajara
-        partner.country = otro
+        partner.country_id = otro
 
         partner._onchange_country_id()
 
@@ -159,7 +159,7 @@ class TestOnchangeCountryId:
     def test_a_city_of_the_same_country_is_kept(self, mexico, guadalajara):
         partner = ResPartner.objects.create(name='Librería Sor Juana')
         partner.city_id = guadalajara
-        partner.country = mexico
+        partner.country_id = mexico
 
         partner._onchange_country_id()
 
@@ -175,12 +175,12 @@ class TestOnchangeCountryId:
             code='BZ', defaults={'name': 'Belice'}
         )[0]
         partner = ResPartner.objects.create(name='Hotel Río Hondo')
-        partner.state = jalisco
-        partner.country = otro
+        partner.state_id = jalisco
+        partner.country_id = otro
 
         partner._onchange_country_id()
 
-        assert partner.state is None
+        assert partner.state_id is None
 
 
 class TestGetResCityByName:

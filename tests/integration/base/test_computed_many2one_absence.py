@@ -31,14 +31,14 @@ def company():
 
 def test_empty_computed_relation_does_not_look_up_a_false_primary_key(company):
     with CaptureQueriesContext(connection) as queries:
-        assert company.country._name == 'res.country'
-        assert company.country.ids == []
+        assert company.country_id._name == 'res.country'
+        assert company.country_id.ids == []
     assert len(queries) == 0
 
 
 def test_computed_foreign_key_id_preserves_django_absence(company):
     with CaptureQueriesContext(connection) as queries:
-        assert company.country_id is None
+        assert company.country_id_id is None
     assert len(queries) == 0
 
 
@@ -61,28 +61,28 @@ def test_related_code_of_an_empty_country_returns_the_field_empty_value(
 def test_explicit_constructor_none_is_readable_without_another_field_access():
     record = ResCompany(
         code='computed-country-constructor',
-        country=None,
+        country_id=None,
     )
     with CaptureQueriesContext(connection) as queries:
-        assert record.country.ids == []
+        assert record.country_id.ids == []
     assert len(queries) == 0
 
 
 def test_valid_computed_reference_and_related_value_are_preserved(company):
     country = ResCountry.objects.create(code='XQ', name='Country contract')
-    company.country = country
+    company.country_id = country
 
     with CaptureQueriesContext(connection) as queries:
-        assert company.country is country
-        assert company.country_id == country.pk
+        assert company.country_id is country
+        assert company.country_id_id == country.pk
         assert company.country_code == 'XQ'
     assert len(queries) == 0
 
 
 def test_real_missing_reference_still_raises_the_target_error(company):
-    company.country_id = 2147483647
+    company.country_id_id = 2147483647
 
-    country = company.country
+    country = company.country_id
     assert country.ids == [2147483647]
     with sudo(), pytest.raises(MissingError):
         _ = country.name
@@ -91,12 +91,12 @@ def test_real_missing_reference_still_raises_the_target_error(company):
 def test_raw_computed_id_change_invalidates_the_cached_relation(company):
     first = ResCountry.objects.create(code='XQ', name='First country')
     second = ResCountry.objects.create(code='XR', name='Second country')
-    company.country = first
-    assert company.country is first
+    company.country_id = first
+    assert company.country_id is first
 
-    company.country_id = second.pk
+    company.country_id_id = second.pk
 
-    assert company.country.pk == second.pk
+    assert company.country_id.pk == second.pk
     assert company.country_code == 'XR'
 
 
@@ -111,4 +111,4 @@ def test_stored_required_relation_keeps_its_django_constraint():
 
 def test_wrong_comodel_assignment_is_not_suppressed(company):
     with pytest.raises(ValueError, match='ResCountry'):
-        company.country = ResPartner(name='Wrong relation target')
+        company.country_id = ResPartner(name='Wrong relation target')

@@ -87,14 +87,14 @@ def test_perform_vies_validation_skips_a_number_from_the_company_country(
     belgica = ResCountry.objects.get(code='BE')
     otro = ResCountry.objects.exclude(code='BE').first()
 
-    company.country = otro
+    company.country_id = otro
     company.save()
     with sudo():
         assert (
             partner.perform_vies_validation is True
         ), 'con la empresa en otro país, BE es intracomunitario y se pregunta'
 
-    company.country = belgica
+    company.country_id = belgica
     company.save()
     with sudo():
         assert (

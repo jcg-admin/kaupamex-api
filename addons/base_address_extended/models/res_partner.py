@@ -236,7 +236,7 @@ def _address_fields(cls):
     ACUMULA: la fuente escribe ``super()._address_fields() + ['city_id']``, así
     que se cuelga con ``combine=extend_list`` y el terminal de ``base``
     conserva los seis suyos (medido: ``['street', 'street2', 'zip', 'city',
-    'state', 'country']``).
+    'state_id', 'country_id']``).
     """
     return ['city_id']
 
@@ -258,11 +258,11 @@ def _onchange_city_id(self):
     if city:
         self.city = city.name
         self.zip = city.zipcode
-        self.state = city.state_id
+        self.state_id = city.state_id
     elif self.pk:
         self.city = ''
         self.zip = ''
-        self.state = None
+        self.state_id = None
 
 
 def _onchange_country_id(self, previous):
@@ -281,7 +281,8 @@ def _onchange_country_id(self, previous):
     city = self.city_id
     if not city:
         return
-    if self.country is not None and city.country_id_id != self.country.pk:
+    if (self.country_id is not None
+            and city.country_id_id != self.country_id.pk):
         self.city_id = None
 
 

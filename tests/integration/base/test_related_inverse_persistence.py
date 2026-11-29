@@ -20,7 +20,7 @@ def account():
         name='Original bank', bic='ORIGMXMM', country=country
     )
     partner = ResPartner.objects.create(
-        name='Related inverse account', country=country
+        name='Related inverse account', country_id=country
     )
     return ResPartnerBank.objects.create(
         acc_number='01234567891', bank=bank, partner=partner

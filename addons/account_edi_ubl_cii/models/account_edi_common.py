@@ -920,7 +920,7 @@ class AccountEdiCommon(object):
         if tax.ubl_cii_tax_category_code:
             return tax.ubl_cii_tax_category_code
 
-        if customer.country.code == 'ES' and customer.zip:
+        if customer.country_id.code == 'ES' and customer.zip:
             if customer.zip[:2] in ('35', '38'):  # Canary
                 # [BR-IG-10]-A VAT breakdown (BG-23) with VAT Category code
                 # (BT-118) "IGIC" shall not have a VAT
@@ -930,7 +930,7 @@ class AccountEdiCommon(object):
             if customer.zip[:2] in ('51', '52'):
                 return 'M'  # Ceuta & Mellila
 
-        if supplier.country == customer.country:
+        if supplier.country_id == customer.country_id:
             if not tax or tax.amount == 0:
                 # in theory, you should indicate the precise law article
                 return 'E'
@@ -951,7 +951,7 @@ class AccountEdiCommon(object):
             else:
                 return 'S'  # standard VAT
 
-        if (supplier.country.code in EUROPEAN_ECONOMIC_AREA_COUNTRY_CODES
+        if (supplier.country_id.code in EUROPEAN_ECONOMIC_AREA_COUNTRY_CODES
                 and supplier.vat):
             if tax.amount != 0 and not tax.has_negative_factor:
                 # Special case: Purchase reverse-charge taxes for self-billed
@@ -960,10 +960,11 @@ class AccountEdiCommon(object):
                 # In the XML we put the zero-percent tax with code 'G' or 'K'
                 # that the buyer would have used.
                 return 'S'
-            if (customer.country.code
+            if (customer.country_id.code
                     not in EUROPEAN_ECONOMIC_AREA_COUNTRY_CODES):
                 return 'G'
-            if customer.country.code in EUROPEAN_ECONOMIC_AREA_COUNTRY_CODES:
+            if (customer.country_id.code
+                    in EUROPEAN_ECONOMIC_AREA_COUNTRY_CODES):
                 return 'K'
 
         if tax.amount != 0:

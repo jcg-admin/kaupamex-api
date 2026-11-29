@@ -598,16 +598,13 @@ src/addons/base/models/res_company.py::ResCompany.parent
 src/addons/base/models/res_company.py::ResCompany.partner
 src/addons/base/models/res_company.py::ResCompanyUsersRel.cid
 src/addons/base/models/res_country.py::ResCountry.currency
-src/addons/base/models/res_country.py::ResCountryState.country
 src/addons/base/models/res_currency.py::ResCurrencyRate.company
 src/addons/base/models/res_currency.py::ResCurrencyRate.currency
 src/addons/base/models/res_device.py::ResDevice.user
 src/addons/base/models/res_device.py::ResDeviceLog.user
 src/addons/base/models/res_groups.py::ResGroups.privilege
 src/addons/base/models/res_groups_privilege.py::ResGroupsPrivilege.category
-src/addons/base/models/res_partner.py::ResPartner.country
 src/addons/base/models/res_partner.py::ResPartner.parent
-src/addons/base/models/res_partner.py::ResPartner.state
 src/addons/base/models/res_partner.py::ResPartner.user
 src/addons/base/models/res_partner.py::ResPartnerCategory.parent
 src/addons/base/models/res_users.py::ResUsers.company

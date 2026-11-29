@@ -310,8 +310,8 @@ class BaseDocumentLayout(TransientModel):
 
         ≙ referencia ``odoo19c: base/models/res_partner.py:1177-1194``.
         """
-        country = partner.country
-        state = partner.state
+        country = partner.country_id
+        state = partner.state_id
         args = defaultdict(
             str,
             {

@@ -545,7 +545,7 @@ class ChartTemplate:
         if company is None:
             return None
         template_code = template_code or cls.guess_chart_template(
-            getattr(company, 'country', None))
+            getattr(company, 'country_id', None))
         return cls.load(template_code, company, force_create=force_create)
 
     @classmethod

@@ -707,7 +707,8 @@ class IrFieldConverterContact(IrFieldConverter):
 
     #: Orden de las líneas de una dirección, de lo más específico a lo más
     #: general. Es el orden postal, no el de declaración del modelo.
-    ADDRESS_FIELDS = ('street', 'street2', 'zip', 'city', 'state', 'country')
+    ADDRESS_FIELDS = ('street', 'street2', 'zip', 'city', 'state_id',
+                      'country_id')
 
     @classmethod
     def address_lines(cls, record):

@@ -99,9 +99,10 @@ class TestResCountry:
         mx = ResCountry.objects.get_or_create(
             code='MX', defaults={'name': 'México'}
         )[0]
-        ResCountryState.objects.create(country=mx, name='Jalisco', code='JAL')
         ResCountryState.objects.create(
-            country=mx, name='Nuevo León', code='NLE'
+            country_id=mx, name='Jalisco', code='JAL')
+        ResCountryState.objects.create(
+            country_id=mx, name='Nuevo León', code='NLE'
         )
         assert len(mx.state_ids) == 2
 
@@ -111,9 +112,11 @@ class TestResCountryState:
         mx = ResCountry.objects.get_or_create(
             code='MX', defaults={'name': 'México'}
         )[0]
-        ResCountryState.objects.create(country=mx, name='Jalisco', code='JAL')
+        ResCountryState.objects.create(
+            country_id=mx, name='Jalisco', code='JAL')
         with transaction.atomic(), pytest.raises(IntegrityError):
-            ResCountryState.objects.create(country=mx, name='Otro', code='JAL')
+            ResCountryState.objects.create(
+                country_id=mx, name='Otro', code='JAL')
 
     def test_same_code_different_country_allowed(self):
         mx = ResCountry.objects.get_or_create(
@@ -123,10 +126,10 @@ class TestResCountryState:
             code='US', defaults={'name': 'USA'}
         )[0]
         s1 = ResCountryState.objects.create(
-            country=mx, name='Jalisco', code='JA'
+            country_id=mx, name='Jalisco', code='JA'
         )
         s2 = ResCountryState.objects.create(
-            country=us, name='Georgia', code='JA'
+            country_id=us, name='Georgia', code='JA'
         )
         assert s1.pk != s2.pk
 
@@ -138,7 +141,7 @@ class TestResCountryState:
         mx = ResCountry.objects.get_or_create(
             code='MX', defaults={'name': 'México'}
         )[0]
-        state = ResCountryState.objects.create(country=mx, name='Jalisco',
+        state = ResCountryState.objects.create(country_id=mx, name='Jalisco',
                                                code='JAL')
         with pytest.raises(ProtectedError):
             mx.delete()

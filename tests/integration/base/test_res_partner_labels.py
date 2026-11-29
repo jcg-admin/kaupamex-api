@@ -257,7 +257,7 @@ class TestVatLabel:
         """El eje — con una empresa mexicana activa, la etiqueta es «RFC»."""
         mexico = ResCountry.objects.get(code='MX')
         company = ResCompany.objects.create(code='kx', name='Kaupamex')
-        company.country = mexico
+        company.country_id = mexico
         company.save()
         set_current_company(company.pk)
         try:
@@ -275,7 +275,7 @@ class TestVatLabel:
         japon = ResCountry.objects.get(code='JP')
         assert japon.vat_label == '', 'la premisa del control: JP no declara'
         company = ResCompany.objects.create(code='kj', name='Kaupamex JP')
-        company.country = japon
+        company.country_id = japon
         company.save()
         set_current_company(company.pk)
         try:

@@ -216,8 +216,7 @@ class AccountEdiUBL(AccountEdiCommon):
         """ Give the values about the tax category for a given tax.
 
         ≙ ``_ubl_default_tax_category_grouping_key`` (odoo19c: :92-157).
-        Divergencias de pila: el país del tercero es ``country`` (aquí
-        ``country_id`` es la columna, un entero), y el
+        Divergencia de pila: el
         ``with_context(tax_exemption_reason_invoice=...)`` de la fuente es
         ``context_scope``, que suma la clave al contexto y lo restaura.
 
@@ -241,7 +240,7 @@ class AccountEdiUBL(AccountEdiCommon):
             return None
         else:
             commercial_customer = customer.commercial_partner_id
-            supplier_country = supplier.commercial_partner_id.country
+            supplier_country = supplier.commercial_partner_id.country_id
             supplier_country_code = (
                 supplier_country.code if supplier_country else False)
             if supplier_country_code in GST_COUNTRY_CODES:
@@ -1466,9 +1465,8 @@ class AccountEdiUBL(AccountEdiCommon):
 
     @classmethod
     def _ubl_get_partner_address_node(cls, vals, partner):
-        # La FK es ``state``/``country``: aquí ``*_id`` es la columna.
-        state = partner.state
-        country = partner.country
+        state = partner.state_id
+        country = partner.country_id
         return {
             'cbc:StreetName': {'_text': partner.street},
             'cbc:AdditionalStreetName': {'_text': partner.street2},
@@ -1500,7 +1498,7 @@ class AccountEdiUBL(AccountEdiCommon):
 
         if commercial_partner.vat and commercial_partner.vat != '/':
             vat = commercial_partner.vat
-            country_code = commercial_partner.country.code
+            country_code = commercial_partner.country_id.code
             if country_code in GST_COUNTRY_CODES:
                 tax_scheme_id = 'GST'
             else:

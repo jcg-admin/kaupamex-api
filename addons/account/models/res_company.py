@@ -422,15 +422,15 @@ def compute_account_tax_fiscal_country(self):
     patrón que ``validate_hard_lock_date_change`` en este archivo: lo llama
     quien crea o edita la empresa, no un hook de ``save()``.
 
-    La razón de no auto-engancharlo es medible: ``ResCompany.country`` NO es
-    una columna sino una **propiedad delegada al partner**
+    La razón de no auto-engancharlo es medible: ``ResCompany.country_id`` NO
+    es una columna sino una **propiedad delegada al partner**
     (``base/models/res_company.py:179`` lo declara entre los campos de
-    dirección que viven en el partner). Un ``save()`` que lea ``self.country``
-    dispararía una consulta al partner en cada guardado de empresa, incluidos
-    los que no tocan el país.
+    dirección que viven en el partner). Un ``save()`` que lea
+    ``self.country_id`` dispararía una consulta al partner en cada guardado
+    de empresa, incluidos los que no tocan el país.
     """
-    if not self.account_fiscal_country and self.country:
-        self.account_fiscal_country = self.country
+    if not self.account_fiscal_country and self.country_id:
+        self.account_fiscal_country = self.country_id
     return self.account_fiscal_country
 
 
@@ -542,7 +542,7 @@ def partner_fiscal_country_codes(self):
     determinista de su contrato.
     """
     codes = [c for c in record_fiscal_country_codes(self).split(',') if c]
-    own_code = self.country.code if self.country_id else None
+    own_code = self.country_id.code if self.country_id else None
     if own_code and own_code not in codes:
         codes.append(own_code)
     return ','.join(codes)
@@ -570,7 +570,7 @@ def _compute_template_fiscal_country_codes(self):
     self.fiscal_country_codes = record_fiscal_country_codes(self)
 
 
-@api.depends('country.code')
+@api.depends('country_id.code')
 @api.depends_context('company', 'allowed_company_ids')
 def _compute_partner_fiscal_country_codes(self):
     """Asigna los países activos y el país propio sin cambiar la

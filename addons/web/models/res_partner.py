@@ -115,9 +115,10 @@ def _build_vcard(self):
     lines.append(f'N:{_vcard_escape(name)};;;;')
     lines.append(f'FN:{_vcard_escape(name)}')
 
-    if self.street or self.city or self.zip or self.state or self.country:
-        region = self.state.name if self.state else ''
-        country = self.country.name if self.country else ''
+    if (self.street or self.city or self.zip or self.state_id
+            or self.country_id):
+        region = self.state_id.name if self.state_id else ''
+        country = self.country_id.name if self.country_id else ''
         lines.append(
             'ADR;TYPE=work:;;{};{};{};{};{}'.format(
                 _vcard_escape(self.street),

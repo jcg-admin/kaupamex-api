@@ -145,7 +145,7 @@ class PortalAccountView(APIView):
                  'detail': 'Sólo la entidad comercial puede editar el RFC.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        if 'country' in datos and not partner._can_edit_country():
+        if 'country_id' in datos and not partner._can_edit_country():
             return Response(
                 {'codigo_error': 'COUNTRY_NOT_EDITABLE',
                  'detail': 'No se puede cambiar el país de este contacto.'},
@@ -182,7 +182,7 @@ class PortalAddressListView(APIView):
             parent=partner, active=True,
             type__in=[ResPartner.TYPE_INVOICE, ResPartner.TYPE_DELIVERY,
                       ResPartner.TYPE_OTHER],
-        ).select_related('state', 'country').order_by('id')
+        ).select_related('state_id', 'country_id').order_by('id')
         datos = [PortalAddressSerializer(partner).data]
         datos += PortalAddressSerializer(addresses, many=True).data
         return Response(datos)

@@ -41,8 +41,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.django_db]
 def test_every_address_field_exists_in_the_model(db):
     """El gancho no puede nombrar un campo que no está.
 
-    La fuente los llama ``state_id``/``country_id``; aquí la convención los
-    llama ``state``/``country``, y ésa es la única divergencia de la lista.
+    La fuente los llama ``state_id``/``country_id``, y aquí se llaman igual.
 
     **Se mide contra ``_fields``, no contra ``_meta``** (tarea **#301**,
     :ref:`h-api-1025`). El registro del modelo es el de la fuente: entran los

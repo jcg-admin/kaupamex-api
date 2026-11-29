@@ -50,7 +50,7 @@ class TestAccountTaxGroup:
         mx = ResCountry.objects.get_or_create(
             code='MX', defaults={'name': 'México'}
         )[0]
-        company.country = mx
+        company.country_id = mx
         group = AccountTaxGroup.objects.create(name='IVA', company=company)
         assert group.country_id == mx.pk
 

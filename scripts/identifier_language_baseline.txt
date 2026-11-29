@@ -1268,12 +1268,19 @@ src/addons/base/models/ir_cron.py::procesados
 src/addons/base/models/ir_cron.py::registro
 src/addons/base/models/ir_cron.py::resultado
 src/addons/base/models/ir_cron.py::ultimo
+src/addons/base/models/ir_field_converters.py::hora
+src/addons/base/models/ir_field_converters.py::mes
+src/addons/base/models/ir_field_converters.py::minuto
 src/addons/base/models/ir_field_converters.py::nbsp
+src/addons/base/models/ir_field_converters.py::segundo
+src/addons/base/models/ir_field_converters.py::semana
 src/addons/base/models/ir_http.py::permitir
 src/addons/base/models/ir_logging.py::ahora
 src/addons/base/models/ir_logging.py::conteos
 src/addons/base/models/ir_logging.py::cuatro_xx
 src/addons/base/models/ir_model.py::nuevas
+src/addons/base/models/ir_module.py::Todos
+src/addons/base/models/ir_module.py::active_todo
 src/addons/base/models/ir_module.py::fila
 src/addons/base/models/ir_sequence.py::ahora
 src/addons/base/models/ir_sequence.py::anterior
@@ -1620,6 +1627,8 @@ tests/integration/base/test_report_engine.py::test_una_extension_xpath_agrega_su
 tests/integration/base/test_report_engine.py::test_una_orden_de_venta_no_lleva_seccion_de_pago
 tests/integration/base/test_report_engine.py::texto
 tests/integration/base/test_report_engine.py::texto_impreso
+tests/integration/base/test_res_bank.py::banorte
+tests/integration/base/test_res_bank.py::bbva
 tests/integration/base/test_res_bank.py::bretana
 tests/integration/base/test_res_bank.py::jalisco
 tests/integration/base/test_res_currency_engine.py::centimo
@@ -3536,5 +3545,3 @@ tests/unit/website/test_website_configurator.py::otro
 tests/unit/website/test_website_resolution.py::corto
 tests/unit/website/test_website_resolution.py::largo
 tests/unit/website/test_website_resolution.py::resultado
-src/addons/base/models/ir_module.py::Todos
-src/addons/base/models/ir_module.py::active_todo

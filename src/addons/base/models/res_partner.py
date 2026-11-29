@@ -508,15 +508,17 @@ class ResPartner(AvatarMixin, models.OriginMixin, models.DefaultGetMixin,
     street2 = fields.Char(max_length=255, blank=True, default='')
     zip = fields.Char(max_length=16, blank=True, default='', db_index=True)
     city = fields.Char(max_length=120, blank=True, default='')
-    state = fields.Many2one(
+    state_id = fields.Many2one(
         'base.ResCountryState', on_delete=models.SET_NULL, null=True,
         blank=True,
         related_name='partners',
+        db_column='state_id',
         help_text='Estado/provincia (Odoo state_id).',
     )
-    country = fields.Many2one(
+    country_id = fields.Many2one(
         'base.ResCountry', on_delete=models.SET_NULL, null=True, blank=True,
         related_name='partners',
+        db_column='country_id',
         help_text='País (Odoo country_id).',
     )
     #: ≙ ``country_code`` (``odoo19c: res_partner.py:269``), verbatim salvo el
@@ -524,7 +526,7 @@ class ResPartner(AvatarMixin, models.OriginMixin, models.DefaultGetMixin,
     #: que es el defecto de la fuente para un ``related``: se calcula al leer
     #: y no ocupa columna. Lo consume ``ResPartnerBank.country_code``, que lo
     #: encadena (``res_bank.py:102``).
-    country_code = fields.Char('Country Code', related='country.code')
+    country_code = fields.Char('Country Code', related='country_id.code')
 
     # Índice de color de la paleta del cliente. La referencia lo declara en
     # ``res.partner`` con ``default=0`` (``res_partner.py:286``) — no confundir
@@ -834,7 +836,7 @@ class ResPartner(AvatarMixin, models.OriginMixin, models.DefaultGetMixin,
         correspondencia es
         la única divergencia.
         """
-        return ['street', 'street2', 'zip', 'city', 'state', 'country']
+        return ['street', 'street2', 'zip', 'city', 'state_id', 'country_id']
 
     @classmethod
     def _formatting_address_fields(cls):
@@ -1297,8 +1299,9 @@ class ResPartner(AvatarMixin, models.OriginMixin, models.DefaultGetMixin,
         que ya habia puesto.
         """
         if self.country_id and self.country_id != (
-                self.state.country_id if self.state is not None else None):
-            self.state = None
+                self.state_id.country_id if self.state_id is not None
+                else None):
+            self.state_id = None
 
     def _onchange_state(self):
         """≙ ``_onchange_state`` (``odoo19c: res_partner.py:591-594``).
@@ -1309,13 +1312,14 @@ class ResPartner(AvatarMixin, models.OriginMixin, models.DefaultGetMixin,
         **Divergencia de stack, declarada.** La fuente escribe
         ``self.state_id.country_id`` sobre un Many2one que puede estar vacio;
         alla eso es un recordset vacio y el acceso devuelve falso. Aqui
-        ``self.state`` es ``None`` y el mismo acceso levantaria
+        ``self.state_id`` es ``None`` y el mismo acceso levantaria
         ``AttributeError``, asi que la guarda se hace explicita.
         """
-        if self.state is None:
+        if self.state_id is None:
             return
-        if self.state.country_id and self.country_id != self.state.country_id:
-            self.country = self.state.country
+        if (self.state_id.country_id
+                and self.country_id != self.state_id.country_id):
+            self.country_id = self.state_id.country_id
 
     def _fields_sync(self, values):
         """≙ ``_fields_sync`` (``odoo19c: res_partner.py:770-814``).
@@ -2341,7 +2345,7 @@ class ResPartner(AvatarMixin, models.OriginMixin, models.DefaultGetMixin,
         """
         return self.company_registry
 
-    @api.depends('country')
+    @api.depends('country_id')
     def _compute_company_registry_label(self):
         """Como se llama el registro mercantil en su pais.
 
@@ -2350,7 +2354,7 @@ class ResPartner(AvatarMixin, models.OriginMixin, models.DefaultGetMixin,
         pero itera sobre ``self``, que son partners).
         """
         label_by_country = self._get_company_registry_labels()
-        country_code = self.country.code if self.country_id else None
+        country_code = self.country_id.code if self.country_id else None
         self.company_registry_label = value = label_by_country.get(
             country_code, _('Company ID'))
         return value
@@ -2571,7 +2575,7 @@ class ResPartner(AvatarMixin, models.OriginMixin, models.DefaultGetMixin,
             return True
         return not any(not user.share for user in usuarios)
 
-    @api.depends('vat', 'company_registry', 'country')
+    @api.depends('vat', 'company_registry', 'country_id')
     def _compute_same_vat_partner_id(self):
         r"""BLOQUEADO por ``partner.company_id`` — otro partner con el mismo
         identificador fiscal.
@@ -2628,7 +2632,8 @@ class ResPartner(AvatarMixin, models.OriginMixin, models.DefaultGetMixin,
         El país manda; si no hay país —o su plantilla está vacía— cae al
         formato por defecto.
         """
-        country_format = self.country.address_format if self.country else ''
+        country_format = (
+            self.country_id.address_format if self.country_id else '')
         return country_format or self._get_default_address_format()
 
     def _prepare_display_address(self, without_company=False):
@@ -2643,9 +2648,10 @@ class ResPartner(AvatarMixin, models.OriginMixin, models.DefaultGetMixin,
         """
         address_format = self._get_address_format()
         args = defaultdict(str, {
-            'state_code': (self.state.code if self.state else '') or '',
-            'state_name': (self.state.name if self.state else '') or '',
-            'country_code': (self.country.code if self.country else '') or '',
+            'state_code': (self.state_id.code if self.state_id else '') or '',
+            'state_name': (self.state_id.name if self.state_id else '') or '',
+            'country_code': (
+                self.country_id.code if self.country_id else '') or '',
             'country_name': self._get_country_name(),
             'company_name': self.commercial_company_name or '',
         })
@@ -2685,7 +2691,7 @@ class ResPartner(AvatarMixin, models.OriginMixin, models.DefaultGetMixin,
         índice— sabrá qué mirar.
         """
         return cls._formatting_address_fields() + [
-            'country', 'company_name', 'state',
+            'country_id', 'company_name', 'state_id',
         ]
 
     def _get_country_name(self):
@@ -2694,7 +2700,7 @@ class ResPartner(AvatarMixin, models.OriginMixin, models.DefaultGetMixin,
         Cadena vacía, nunca ``None``: el valor entra en un ``%(…)s`` y un
         ``None`` se imprimiría literalmente como «None» en la dirección.
         """
-        return (self.country.name if self.country else '') or ''
+        return (self.country_id.name if self.country_id else '') or ''
 
     def _get_all_addr(self):
         """≙ ``_get_all_addr`` (``odoo19c: res_partner.py:1245-1254``).
@@ -2711,7 +2717,7 @@ class ResPartner(AvatarMixin, models.OriginMixin, models.DefaultGetMixin,
             'street': self.street,
             'zip': self.zip,
             'city': self.city,
-            'country': self.country.code if self.country else False,
+            'country': self.country_id.code if self.country_id else False,
         }]
 
     @classmethod
@@ -2844,7 +2850,7 @@ class FormatVatLabelMixin:
         (``:49``). Devuelve cadena vacia cuando el pais no
         declara tag, que es cuando la fuente no toca nada.
         """
-        country = getattr(company, 'country', None)
+        country = getattr(company, 'country_id', None)
         return getattr(country, 'vat_label', '') or ''
 
     @classmethod
@@ -3062,7 +3068,7 @@ class FormatAddressMixin:
             return {}
         if company is None:
             company = _company_in_context()
-        country = getattr(company, 'country', None)
+        country = getattr(company, 'country_id', None)
         if country is None:
             return {}
         order = cls._view_get_address(country)

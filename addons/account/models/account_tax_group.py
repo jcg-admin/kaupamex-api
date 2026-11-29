@@ -119,11 +119,11 @@ class AccountTaxGroup(models.RecordLoaderMixin, models.Model):
 
         La referencia usa ``company_id.account_fiscal_country_id``; ese campo
         no está portado (requiere ``res.company`` con distinción moneda vs.
-        país fiscal). Se usa ``company.country`` (propiedad ya portada en
+        país fiscal). Se usa ``company.country_id`` (propiedad ya portada en
         ``ResCompany``) como equivalente directo.
         """
         if self.company_id is not None:
-            self.country = self.company.country
+            self.country = self.company.country_id
 
     def save(self, *args, **kwargs):
         if self.country_id is None:

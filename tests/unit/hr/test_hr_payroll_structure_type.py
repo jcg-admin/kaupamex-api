@@ -21,8 +21,8 @@ def mexico():
 @pytest.fixture
 def company(mexico):
     company = ResCompany.objects.create(code='hr-payroll', name='HR Payroll')
-    company.partner.country = mexico
-    company.partner.save(update_fields=['country'])
+    company.partner.country_id = mexico
+    company.partner.save(update_fields=['country_id'])
     return company
 
 
@@ -35,7 +35,7 @@ class TestHrPayrollStructureTypeDefaultCountry:
             structure_type = HrPayrollStructureType.objects.create()
         finally:
             set_current_company(None)
-        assert structure_type.country_id == company.partner.country_id
+        assert structure_type.country_id == company.partner.country_id_id
 
     def test_without_an_active_company_country_stays_empty(self):
         set_current_company(None)

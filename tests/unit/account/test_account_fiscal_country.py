@@ -110,8 +110,8 @@ class TestAccountFiscalCountry:
         la empresa vive en su partner, así que se escribe ahí.
         """
         company = ResCompany.objects.create(code='sin-fiscal', name='Sin país')
-        company.partner.country = mexico
-        company.partner.save(update_fields=['country'])
+        company.partner.country_id = mexico
+        company.partner.save(update_fields=['country_id'])
         assert company.account_fiscal_country is None
         assert company.compute_account_tax_fiscal_country() == mexico
 
@@ -233,8 +233,8 @@ class TestFiscalCountryCodes:
         set_current_company(company.pk)
         try:
             partner = company.partner
-            partner.country = spain
-            partner.save(update_fields=['country'])
+            partner.country_id = spain
+            partner.save(update_fields=['country_id'])
             codes = partner.fiscal_country_codes.split(',')
             assert 'MX' in codes and 'ES' in codes
         finally:

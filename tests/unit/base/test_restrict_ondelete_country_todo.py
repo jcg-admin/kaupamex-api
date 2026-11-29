@@ -28,7 +28,7 @@ def _refuses_and_keeps(parent, child):
 
 def test_deleting_a_country_with_a_state_is_refused():
     country = ResCountry.objects.create(code='XS', name='Con estado')
-    state = ResCountryState.objects.create(country=country, code='S1',
+    state = ResCountryState.objects.create(country_id=country, code='S1',
                                            name='Estado')
     _refuses_and_keeps(country, state)
 

@@ -36,8 +36,7 @@ está portado en este árbol con los tres campos que la consulta necesita:
 - ``AccountFiscalPosition.foreign_vat``
   (``addons/account/models/account_fiscal_position.py:96``);
 - ``AccountFiscalPosition.country``  (``:75``) — la referencia lo llama
-  ``country_id``; aquí el nombre del campo es ``country`` (mismo criterio que
-  ``ResPartner.country``);
+  ``country_id``; aquí el nombre del campo es ``country``;
 - ``AccountFiscalPosition.company`` (``:55``), que es lo que hace resoluble
   el ``_check_company_domain`` de la fuente.
 

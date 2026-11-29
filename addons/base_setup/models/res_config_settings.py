@@ -192,10 +192,8 @@ class ResConfigSettings(BaseResConfigSettings):
       derivación del ``store`` es una sola para todo tipo (TASK-API-0417) se
       declara como la fuente, ``fields.Html(related=…, readonly=False)``
       (TASK-API-0418).
-    - **Los nombres de la cadena ``related``.** ``company_id.country_id.code``
-      de la fuente es aquí ``company_id.country.code``: la FK de la empresa al
-      país se llama ``country`` en este árbol (``res_company.py:553``), y la
-      cadena se escribe con el nombre que existe.
+    - **La cadena ``related``** ``company_id.country_id.code`` es la de la
+      fuente, verbatim.
     - **``group_multi_currency``** se declara verbatim con su
       ``implied_group``. Que hoy no resuelva es del motor, no de este campo:
       ``ResConfigSettings._group_is_implied`` resuelve los grupos **por
@@ -309,12 +307,12 @@ class ResConfigSettings(BaseResConfigSettings):
         related='company_id.display_name', verbose_name='Company Name'
     )
     company_country_code = fields.Char(
-        related='company_id.country.code',
+        related='company_id.country_id.code',
         readonly=True,
         verbose_name='Company Country Code',
     )
     company_country_group_codes = fields.Json(
-        related='company_id.country.country_group_codes'
+        related='company_id.country_id.country_group_codes'
     )
 
     # === Grupo implicado y parámetros de sistema ==========================
@@ -500,12 +498,14 @@ class ResConfigSettings(BaseResConfigSettings):
         informations += ' - ' if company.zip and company.city else ''
         informations += '%s\n' % company.city if company.city else ''
         informations += (
-            '%s\n' % company.state.display_name if company.state else ''
+            '%s\n' % company.state_id.display_name if company.state_id else ''
         )
         informations += (
-            '%s' % company.country.display_name if company.country else ''
+            '%s' % company.country_id.display_name
+            if company.country_id else ''
         )
-        vat_display = (company.country and company.country.vat_label) or 'VAT'
+        vat_display = (
+            company.country_id and company.country_id.vat_label) or 'VAT'
         vat_display = '\n' + vat_display + ': '
         informations += (
             '%s %s' % (vat_display, company.vat) if company.vat else ''

@@ -414,7 +414,7 @@ def _compute_perform_vies_validation(self):
     company_code = ''
     if company is not None:
         fiscal_country = getattr(company, 'account_fiscal_country', None)
-        country = getattr(company, 'country', None)
+        country = getattr(company, 'country_id', None)
         company_code = getattr(fiscal_country, 'code', None) or getattr(
             country, 'code', '') or ''
     return bool(
@@ -674,7 +674,7 @@ def _build_vat_error_message(self, country_code, wrong_vat, record_label):
     company = _current_company()
 
     vat_label = _("VAT")
-    country = (getattr(company, 'country', None)
+    country = (getattr(company, 'country_id', None)
                if company is not None else None)
     if (country_code and country is not None
             and country_code == country.code and country.vat_label):
@@ -841,13 +841,13 @@ def _get_vat_required_valid(self, previous, company=None):
     ``perform_vies_validation`` lee la empresa activa del contexto.
     """
     vat_required_valid = previous(company=company)
-    if company is None or company.country is None:
+    if company is None or company.country_id is None:
         return vat_required_valid
     with company_scope(company.pk):
         performs_vies = self.perform_vies_validation
-    country = self.country
+    country = self.country_id
     if performs_vies and (
-            'EU' in (company.country.country_group_codes or [])
+            'EU' in (company.country_id.country_group_codes or [])
             or (country is not None and country.has_foreign_fiscal_position)):
         vat_required_valid = vat_required_valid and self.vies_valid
     return vat_required_valid

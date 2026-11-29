@@ -18,32 +18,51 @@ el mismo contrato se expone como REST para el SPA. Lo que se conserva es la
 
 from rest_framework import serializers
 
+from addons.base.models.res_country import ResCountry, ResCountryState
 from addons.base.models.res_partner import ResPartner
 from addons.portal.models.res_partner import frontend_writable_fields
 
 #: Campos del allowlist de la referencia que existen en nuestro
 #: ``res.partner``. La intersección se calcula, no se escribe a mano: el
 #: allowlist es la única fuente y así no puede derivar del modelo.
-#: ``state_id``/``country_id``/``zipcode`` son la grafía Odoo de campos que
-#: aquí se llaman ``state``/``country``/``zip``; el mapa las traduce.
+#: ``zipcode`` es la grafía Odoo de un campo que aquí se llama ``zip``.
 _SOURCE_FIELD_ALIASES = {
+    'zipcode': 'zip',
+}
+
+#: Claves del contrato HTTP que difieren del nombre del campo. El modelo usa
+#: ``state_id``/``country_id`` como la fuente; la API conserva ``state`` y
+#: ``country``, que es el contrato que ya consume el SPA. Cada clave se
+#: declara abajo con ``source=`` hacia su campo.
+_API_KEYS = {
     'state_id': 'state',
     'country_id': 'country',
-    'zipcode': 'zip',
 }
 
 _NOMBRES_DE_MODELO = {f.name for f in ResPartner._meta.get_fields()}
 
 CAMPOS_EDITABLES = sorted(
-    {
+    _API_KEYS.get(nombre, nombre)
+    for nombre in {
         _SOURCE_FIELD_ALIASES.get(nombre, nombre)
         for nombre in frontend_writable_fields()
-    }
-    & _NOMBRES_DE_MODELO
+    } & _NOMBRES_DE_MODELO
 )
 
 
-class PortalAddressSerializer(serializers.ModelSerializer):
+class _AddressKeysMixin(serializers.Serializer):
+    """Las claves ``state``/``country`` del contrato, sobre ``state_id`` y
+    ``country_id`` del modelo."""
+
+    state = serializers.PrimaryKeyRelatedField(
+        source='state_id', queryset=ResCountryState.objects.all(),
+        allow_null=True, required=False)
+    country = serializers.PrimaryKeyRelatedField(
+        source='country_id', queryset=ResCountry.objects.all(),
+        allow_null=True, required=False)
+
+
+class PortalAddressSerializer(_AddressKeysMixin, serializers.ModelSerializer):
     """Una dirección del usuario — ≙ una fila de ``/my/addresses``."""
 
     class Meta:
@@ -65,7 +84,7 @@ class PortalAddressSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'active']
 
 
-class PortalAccountSerializer(serializers.ModelSerializer):
+class PortalAccountSerializer(_AddressKeysMixin, serializers.ModelSerializer):
     """El contacto del usuario — ≙ ``/my/account``.
 
     Sólo expone y acepta ``CAMPOS_EDITABLES``. Dos campos llevan además una

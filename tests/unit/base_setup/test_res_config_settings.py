@@ -128,7 +128,7 @@ class TestComputes:
             street='Av. Siempre Viva 742',
             city='CDMX',
             zip='03100',
-            country=country,
+            country_id=country,
         )
         # ``vat`` es una propiedad delegada al partner (``_inherits``), no una
         # columna de ``res.company``: se escribe donde vive.

@@ -6,10 +6,8 @@ addons/account_edi_ubl_cii/models/account_edi_ubl.py:92-157``, LGPL-3) y
 agrupación que leen todos los ``_ubl_add_*`` que agregan importes: hasta que
 ``account.tax`` portó su agregación estaba bloqueada.
 
-La segunda lee el país del tercero. En la fuente ``country_id`` es el
-registro; aquí el campo es ``country`` y ``country_id`` es la columna, un
-entero: leer ``.code`` sobre él falla. Los casos usan un tercero con país
-para que esa diferencia sea visible.
+La segunda lee el país del tercero, ``country_id``, como la fuente. Los
+casos usan un tercero con país.
 """
 
 from decimal import Decimal
@@ -50,8 +48,8 @@ def company(db, currency):
 
 @pytest.fixture
 def vals(mexico):
-    supplier = ResPartner.objects.create(name='Proveedor', country=mexico)
-    customer = ResPartner.objects.create(name='Cliente', country=mexico)
+    supplier = ResPartner.objects.create(name='Proveedor', country_id=mexico)
+    customer = ResPartner.objects.create(name='Cliente', country_id=mexico)
     return {'supplier': supplier, 'customer': customer}
 
 
@@ -158,8 +156,9 @@ def test_an_intra_community_delivery_reports_the_invoice_date(
     node = delivery_node({
         'invoice': Invoice(),
         'supplier': ResPartner.objects.create(name='Proveedor',
-                                              country=belgium),
-        'customer': ResPartner.objects.create(name='Cliente', country=other),
+                                              country_id=belgium),
+        'customer': ResPartner.objects.create(
+            name='Cliente', country_id=other),
     })
     assert node['cbc:ActualDeliveryDate']['_text'] == expected
 

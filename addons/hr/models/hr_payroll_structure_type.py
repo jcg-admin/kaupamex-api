@@ -51,7 +51,7 @@ def _current_company():
 def _default_country():
     """País de la compañía activa — ≙ ``env.company.country_id``."""
     company = _current_company()
-    return company.country if company is not None else None
+    return company.country_id if company is not None else None
 
 
 def _default_resource_calendar():

@@ -154,7 +154,7 @@ class TestTheFourDeclaredInResBank:
             name='Banco de prueba', bic='BDPMMXMM', country=country
         )
         partner = base('ResPartner').objects.create(
-            name='Titular de prueba', country=country
+            name='Titular de prueba', country_id=country
         )
         return base('ResPartnerBank').objects.create(
             acc_number='0123456789', partner=partner, bank=bank

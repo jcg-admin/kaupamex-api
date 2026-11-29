@@ -74,7 +74,8 @@ class ResCountry(models.BaseModel):
 
     Fiel a ``res_country.py`` (18:32-68 / 19 idéntico): ``name`` (requerido),
     ``code`` (ISO 3166-1 alpha-2, único), ``currency`` (FK res.currency),
-    ``phone_code``. ``state_ids`` es el reverso de ``ResCountryState.country``.
+    ``phone_code``. ``state_ids`` es el reverso de
+    ``ResCountryState.country_id``.
 
     Los cuatro atributos de clase son los que la fuente declara
     (``atributos-de-clase-de-modelo.md``); se completaron en la tarea **#132**,
@@ -274,9 +275,9 @@ class ResCountry(models.BaseModel):
 class ResCountryState(models.BaseModel):
     """``res.country.state`` — estado/provincia de un país (Odoo base).
 
-    Fiel a ``res_country.py`` (18:162-171 / 19 idéntico): ``country`` (FK,
-    requerido), ``name`` (requerido), ``code`` (requerido). Único (country,
-    code)
+    Fiel a ``res_country.py`` (18:162-171 / 19 idéntico): ``country_id`` (FK,
+    requerido), ``name`` (requerido), ``code`` (requerido). Único
+    (country_id, code)
     replica el ``_sql_constraints`` ``name_code_uniq`` de Odoo.
 
     Atributos de clase completados en la tarea **#132**, igual que en
@@ -290,10 +291,11 @@ class ResCountryState(models.BaseModel):
 
     #: Obligatorio sin ``ondelete`` en la fuente (``res_country.py:204``):
     #: su defecto es ``restrict``; borrar un país con estados falla.
-    country = fields.Many2one(
+    country_id = fields.Many2one(
         'base.ResCountry',
         null=False, on_delete=models.PROTECT,
         related_name='state_ids',
+        db_column='country_id',
         help_text='País (Odoo country_id).',
     )
     name = fields.Char(
@@ -309,13 +311,13 @@ class ResCountryState(models.BaseModel):
         db_table = 'res_country_state'
         constraints = [
             models.UniqueConstraint(
-                fields=['country', 'code'],
+                fields=['country_id', 'code'],
                 name='unique_state_country_code',
             ),
         ]
-        ordering = ['country', 'code']
+        ordering = ['country_id', 'code']
         verbose_name = 'Estado / provincia'
         verbose_name_plural = 'Estados / provincias'
 
     def __str__(self) -> str:
-        return f'{self.name} ({self.country.code})'
+        return f'{self.name} ({self.country_id.code})'

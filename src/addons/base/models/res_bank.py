@@ -227,7 +227,7 @@ class ResBank(models.DefaultGetMixin, models.RecordLoaderMixin, models.Model):
         un banco puede quedar con «Jalisco» y país «Francia».
         """
         if self.country_id and self.country_id != (
-            self.state.country_id if self.state is not None else None
+            self.state.country_id_id if self.state is not None else None
         ):
             self.state = None
 
@@ -238,7 +238,7 @@ class ResBank(models.DefaultGetMixin, models.RecordLoaderMixin, models.Model):
         hace sin condición sobre el país actual —el estado manda— y aquí igual.
         """
         if self.state is not None and self.state.country_id:
-            self.country = self.state.country
+            self.country = self.state.country_id
 
     def save(self, *args, **kwargs):
         """

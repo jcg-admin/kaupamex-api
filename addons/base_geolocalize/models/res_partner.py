@@ -36,14 +36,13 @@ from addons.base_geolocalize.models.base_geocoder import BaseGeocoder
 from orm.method_chain import chain_method, wrap_method
 
 # Campos de ``res.partner`` cuyo cambio dispara el reset de geolocalización.
-# Fiel a Odoo 19:15 ('street', 'zip', 'city', 'state_id', 'country_id') con la
-# convención de nombres del proyecto (sin sufijo ``_id`` en los Many2one).
+# Fiel a Odoo 19:15 ('street', 'zip', 'city', 'state_id', 'country_id').
 ADDRESS_FIELDS_TRIGGERING_RESET = (
     'street',
     'zip',
     'city',
-    'state',
-    'country',
+    'state_id',
+    'country_id',
 )
 # Campos de geolocalización propios (Odoo 19:16: 'latitude', 'longitude').
 GEOLOCATION_FIELDS = ('latitude', 'longitude')
@@ -171,9 +170,9 @@ class PartnerGeolocation(models.RecordLoaderMixin, models.Model):
         igual que la referencia (``odoo19c: 19:44-48`` →
         ``partner.state_id.name`` / ``partner.country_id.name``). La
         divergencia anterior —pasar el código ISO— existía porque
-        ``users.Address.country`` era un ``Char``; ``res.partner.country`` es
-        un
-        Many2one a ``res.country``, así que la fidelidad ya es alcanzable.
+        ``users.Address.country`` era un ``Char``; ``res.partner.country_id``
+        es un Many2one a ``res.country``, así que la fidelidad ya es
+        alcanzable.
 
         Devuelve ``True`` si hubo match (y persiste latitude/longitude/
         date_localization), ``False`` si no.
@@ -183,8 +182,8 @@ class PartnerGeolocation(models.RecordLoaderMixin, models.Model):
             street=partner.street,
             zip=partner.zip,
             city=partner.city,
-            state=partner.state.name if partner.state_id else '',
-            country=partner.country.name if partner.country_id else '',
+            state=partner.state_id.name if partner.state_id else '',
+            country=partner.country_id.name if partner.country_id else '',
         )
         if result is None:
             return False
@@ -266,9 +265,9 @@ def _partner_write(self, previous, values):
     Divergencias declaradas
     -----------------------
 
-    - **Los nombres del disparador.** ``state_id``/``country_id`` de la fuente
-      son aquí ``state``/``country`` (más su ``attname``), porque así los
-      declara ``base.ResPartner``.
+    - **El disparador acepta también el ``attname``** de las dos FK
+      (``state_id_id``/``country_id_id``), que es otra forma de escribir el
+      mismo campo en este stack.
     - **Las coordenadas se DESVÍAN a la fila RELATED.** La fuente las escribe
       en el mismo ``vals`` porque allá son columnas del contacto; aquí no lo
       son, así que ``previous`` las rechazaría. Se extraen antes de delegar y
@@ -288,7 +287,7 @@ def _partner_write(self, previous, values):
     touched = set(values)
     address_changed = touched & set(
         ADDRESS_FIELDS_TRIGGERING_RESET
-        + tuple(f'{name}_id' for name in ('state', 'country'))
+        + tuple(f'{name}_id' for name in ('state_id', 'country_id'))
     )
     if address_changed and not set(GEOLOCATION_FIELDS).issubset(touched):
         geolocation = {name: 0.0 for name in GEOLOCATION_FIELDS}

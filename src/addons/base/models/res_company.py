@@ -290,8 +290,8 @@ class ResCompany(TimeStampedModel):
         'street2',
         'city',
         'zip',
-        'state',
-        'country',
+        'state_id',
+        'country_id',
     )
 
     partner = fields.Many2one(
@@ -571,8 +571,8 @@ class ResCompany(TimeStampedModel):
     # que ninguna cadena ``related=`` puede navegarlo. Medido antes de
     # corregirlo: ``SiteConfigSettings.company_country_code`` y
     # ``company_country_group_codes`` —las dos cadenas que pasan por
-    # ``company.country``— rompían con *falta ResCompany.country*, con un solo
-    # eslabón ausente para las dos (TASK-API-0412).
+    # ``company.country_id``— rompían con *falta ResCompany.country*, con un
+    # solo eslabón ausente para las dos (TASK-API-0412).
     #
     # Los nombres **no llevan el sufijo** ``_id`` de la fuente: es la
     # convención de este árbol para un ``Many2one`` (``partner``, ``currency``,
@@ -588,8 +588,8 @@ class ResCompany(TimeStampedModel):
         'street2',
         'city',
         'zip',
-        'state',
-        'country',
+        'state_id',
+        'country_id',
     )
 
     street = fields.Char(
@@ -602,11 +602,6 @@ class ResCompany(TimeStampedModel):
         inverse='_inverse_street2',
         help_text='Odoo street2.',
     )
-    #: El ``if name == 'state'`` de ``orm/fields.py`` fija ``copy=False`` sobre
-    #: este campo porque su nombre es ``state``; allá la regla no lo toca
-    #: porque el campo se llama ``state_id``. El resultado es el mismo: un
-    #: calculado sin columna ya sale ``copy=False`` por el bloque de
-    #: ``compute``, así que la coincidencia de nombre no cambia nada.
     zip = fields.Char(
         compute='_compute_address',
         inverse='_inverse_zip',
@@ -617,14 +612,14 @@ class ResCompany(TimeStampedModel):
         inverse='_inverse_city',
         help_text='Odoo city.',
     )
-    state = fields.Many2one(
+    state_id = fields.Many2one(
         ResCountryState,
         compute='_compute_address',
         inverse='_inverse_state',
         verbose_name='Fed. State',
         help_text='Odoo state_id.',
     )
-    country = fields.Many2one(
+    country_id = fields.Many2one(
         ResCountry,
         compute='_compute_address',
         inverse='_inverse_country',
@@ -635,7 +630,8 @@ class ResCompany(TimeStampedModel):
     #: ``fields.Char(related='country_id.code', depends=['country_id'])``.
     #: Era un ``@property`` y por eso la cadena de ``SiteConfigSettings`` no
     #: podía navegarlo.
-    country_code = fields.Char(related='country.code', depends=['country'])
+    country_code = fields.Char(
+        related='country_id.code', depends=['country_id'])
 
     @classmethod
     def init(cls, using=None):
@@ -776,11 +772,11 @@ class ResCompany(TimeStampedModel):
 
     def _inverse_state(self):
         """≙ ``_inverse_state`` (``:159-161``)."""
-        self._write_address_to_partner('state')
+        self._write_address_to_partner('state_id')
 
     def _inverse_country(self):
         """≙ ``_inverse_country`` (``:163-165``)."""
-        self._write_address_to_partner('country')
+        self._write_address_to_partner('country_id')
 
     def _write_address_to_partner(self, fname):
         """
@@ -970,13 +966,13 @@ class ResCompany(TimeStampedModel):
 
     def onchange_state(self):
         """Fijar el estado fija el país — ``_onchange_state``."""
-        state = self.state
-        if state is not None and getattr(state, 'country_id', None):
-            self.country = state.country
+        state = self.state_id
+        if state is not None and state.country_id:
+            self.country_id = state.country_id
 
     def onchange_country(self):
         """Fijar el país fija la moneda — ``_onchange_country_id``."""
-        country = self.country
+        country = self.country_id
         if country is not None and getattr(country, 'currency_id', None):
             self.currency = country.currency
 

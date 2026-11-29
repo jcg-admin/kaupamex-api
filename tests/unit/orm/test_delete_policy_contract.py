@@ -34,7 +34,8 @@ CORRECTED = {
     'stock.StockQuant.product', 'stock.StockQuant.location',
     'stock.StockQuant.lot',
     # designs/country-and-todo-restrict-ondelete.md
-    'base.ResCountryState.country', 'base_address_extended.ResCity.country_id',
+    'base.ResCountryState.country_id',
+    'base_address_extended.ResCity.country_id',
     'base.IrActionsTodo.action',
     # designs/product-lot-bom-restrict-ondelete.md
     'stock.StockLot.product', 'mrp.MrpBom.product_tmpl_id',

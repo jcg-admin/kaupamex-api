@@ -28,5 +28,6 @@ def test_an_empty_country_filters_tax_tags_by_null():
     """El país vacío de una compañía es un recordset vacío; el dominio de la
     etiqueta lo filtra como país nulo, no como ese recordset."""
     company = ResCompany.objects.create(code='tag-null', name='Tag null')
-    domain = AccountAccountTag.get_tax_tags_domain('DIOT: X', company.country)
+    domain = AccountAccountTag.get_tax_tags_domain(
+        'DIOT: X', company.country_id)
     assert domain['country'] is None

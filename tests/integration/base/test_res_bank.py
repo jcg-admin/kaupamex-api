@@ -27,9 +27,9 @@ def geography(db):
     fr, _ = ResCountry.objects.get_or_create(
         code='FR', defaults={'name': 'Francia'})
     jalisco, _ = ResCountryState.objects.get_or_create(
-        country=mx, code='JAL', defaults={'name': 'Jalisco'})
+        country_id=mx, code='JAL', defaults={'name': 'Jalisco'})
     bretana, _ = ResCountryState.objects.get_or_create(
-        country=fr, code='BRE', defaults={'name': 'Bretaña'})
+        country_id=fr, code='BRE', defaults={'name': 'Bretaña'})
     return {'mx': mx, 'fr': fr, 'jalisco': jalisco, 'bretana': bretana}
 
 

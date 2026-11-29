@@ -57,10 +57,9 @@ class AccountEdiUBLPintEU(AccountEdiUBLPint, AccountEdiUBLCenEn16931):
             invoice = vals['invoice']
             customer = vals['customer']
             supplier = vals['supplier']
-            # El país es ``country``: aquí ``country_id`` es la columna.
             eea_codes = EUROPEAN_ECONOMIC_AREA_COUNTRY_CODES
-            customer_country = customer.country
-            supplier_country = supplier.country
+            customer_country = customer.country_id
+            supplier_country = supplier.country_id
             if (
                 customer_country
                 and customer_country.code in eea_codes

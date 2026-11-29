@@ -657,7 +657,7 @@ class HrVersion(models.BaseModel, MailThread, MailActivityMixin,
         ≙ ``company_country_id`` (``related='company_id.country_id'``,
         ``:182-183``).
         """
-        return self.company.country if self.company_id else None
+        return self.company.country_id if self.company_id else None
 
     @property
     def country_code(self):
@@ -789,7 +789,7 @@ class HrVersion(models.BaseModel, MailThread, MailActivityMixin,
         que la capa de servicio invoca con la compañía activa, no un
         ``default=`` de campo (familia b).
         """
-        country = getattr(company, 'country', None)
+        country = getattr(company, 'country_id', None)
         structure = HrPayrollStructureType.objects.filter(
             country=country
         ).first()

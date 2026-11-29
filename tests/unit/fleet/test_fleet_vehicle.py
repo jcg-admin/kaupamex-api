@@ -113,7 +113,7 @@ class TestFleetVehicleRelatedProperties:
         company = ResCompany.objects.create(code='acme-fleet', name='Acme')
         vehicle = FleetVehicle.objects.create(model=model, company=company)
         assert vehicle.currency == company.currency
-        assert vehicle.country == company.country
+        assert vehicle.country == company.country_id
 
     def test_currency_is_none_without_company(self, model):
         vehicle = FleetVehicle.objects.create(model=model)

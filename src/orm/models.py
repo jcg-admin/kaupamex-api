@@ -3401,8 +3401,8 @@ class RecordLoaderMixin(FieldSqlMixin):
         Por qué no vive en ``write``
         ============================
 
-        Porque la asignación directa —``company.country = mx``— nunca pasa por
-        ``write``. Allá sí: ``Field.__set__`` manda la fila persistida a
+        Porque la asignación directa —``company.country_id = mx``— nunca pasa
+        por ``write``. Allá sí: ``Field.__set__`` manda la fila persistida a
         ``records.write({name: value})`` (``:1841``), así que toda escritura
         desemboca en el mismo cuerpo. Aquí el descriptor **no** puede hacerlo
         —``write`` llama a ``save()`` y emitiría un UPDATE donde la asignación

@@ -431,7 +431,7 @@ class FleetVehicle(models.BaseModel, MailThread, TimeStampedModel):
     @property
     def country(self):
         """``related='company_id.country_id'``."""
-        return self.company.country if self.company_id else None
+        return self.company.country_id if self.company_id else None
 
     @property
     def country_code(self):
