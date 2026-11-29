@@ -45,6 +45,11 @@ dependencies = [
     "pyOpenSSL>=26.2.0",
     "urllib3>=2.7.0",
     "idna>=3.17",
+    # Especificaciones de dependencias externas de los manifiestos:
+    # check_python_external_dependency importa packaging.requirements, como la
+    # referencia (odoo19c: odoo/modules/module.py:18,588-612). Llegaba
+    # transitiva; se declara porque ahora hay un import propio.
+    "packaging>=26.2",
     # Pagos
     "mercadopago>=2.2.0",
     # CORS

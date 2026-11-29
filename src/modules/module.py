@@ -37,6 +37,8 @@ from __future__ import annotations
 import ast
 import copy
 import functools
+import importlib
+import importlib.metadata
 import importlib.util
 import logging
 import os
@@ -47,6 +49,7 @@ from os.path import join as opj
 from pathlib import Path
 
 from django.conf import settings
+from packaging.requirements import InvalidRequirement, Requirement
 
 import release
 import tools.misc
@@ -509,30 +512,49 @@ def check_version(version: str, should_raise: bool = True) -> bool:
 
 
 def check_python_external_dependency(pydep: str) -> None:
-    """
-    Verifica que una dependencia externa declarada esté instalada. ≙
-    referencia.
+    """≙ ``check_python_external_dependency``
+    (``odoo19c: odoo/modules/module.py:588-612``), con su cuerpo.
 
-    Levanta ``MissingDependency`` si falta. Se usa con
-    ``manifest['external_dependencies']['python']`` — p. ej. ``authz_ldap``
-    declara ``python-ldap``, que es un extra opcional porque compila contra
-    libldap del sistema (igual que su ``__manifest__`` en la referencia, que lo
-    declara con fallback apt).
+    Verifica una dependencia de ``manifest['external_dependencies']
+    ['python']``: la especificación se lee con ``Requirement``, un marcador
+    que no aplica la descarta, y la distribución se busca por su nombre en
+    ``importlib.metadata``; sólo si falta se intenta importar por el nombre
+    dado. Levanta ``MissingDependency`` si falta o si su versión no cumple
+    el especificador, y ``ValueError`` si la especificación es inválida.
     """
-    # El nombre de distribución puede diferir del importable (``python-ldap`` →
-    # ``ldap``); la referencia hace el mismo mapeo por casos conocidos.
-    module_name = {'python-ldap': 'ldap', 'python-magic': 'magic'}.get(
-        pydep, pydep
-    )
-    module_name = module_name.replace('-', '_')
     try:
-        spec = importlib.util.find_spec(module_name)
-    except (ImportError, ValueError):
-        spec = None
-    if spec is None:
-        raise MissingDependency(
-            'Falta la dependencia externa {dependency!r} '
-            f'(import {module_name!r})', pydep)
+        requirement = Requirement(pydep)
+    except InvalidRequirement as e:
+        msg = f"{pydep} is an invalid external dependency specification: {e}"
+        raise ValueError(msg) from e
+    if requirement.marker and not requirement.marker.evaluate():
+        _logger.debug(
+            "Ignored external dependency %s because environment markers do "
+            "not match",
+            pydep
+        )
+        return
+    try:
+        version = importlib.metadata.version(requirement.name)
+    except importlib.metadata.PackageNotFoundError as e:
+        try:
+            # keep compatibility with module name but log a warning instead
+            # of info
+            importlib.import_module(pydep)
+            _logger.warning(
+                "python external dependency on '%s' does not appear o be a "
+                "valid PyPI package. Using a PyPI package name is "
+                "recommended.", pydep)
+            return
+        except ImportError:
+            # silent OK because the fall-through raises MissingDependency below
+            pass
+        msg = "External dependency {dependency!r} not installed: %s" % (e,)
+        raise MissingDependency(msg, pydep) from e
+    if requirement.specifier and not requirement.specifier.contains(version):
+        msg = (f"External dependency version mismatch: {{dependency}} "
+               f"(installed: {version})")
+        raise MissingDependency(msg, pydep)
 
 
 def installed_addon_names():
