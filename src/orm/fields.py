@@ -1843,45 +1843,14 @@ class FieldDescriptor(DeferredAttribute):
                     field.convert_to_cache(
                         False, instance, validate=False))
             else:
-                # ``:1741-1748`` — se calcula sobre la ventana de prelectura,
-                # o sobre la fila sola si el campo es recursivo; ante
-                # ``AccessError``/``MissingError`` del lote, sobre la fila.
-                # Sólo un recordset de ``BaseModel`` con id real tiene
-                # ventana: una fila de Django o una ``NewId`` se calcula sola.
-                recs = instance
-                if (getattr(instance, '_ids', None) is not None
-                        and record_id
-                        and not isinstance(record_id, NewId)
-                        and not getattr(field, 'recursive', False)):
-                    recs = field._to_prefetch(instance)
-                try:
-                    field.compute_value(recs)
-                    fallback_single = False
-                except (AccessError, MissingError):
-                    if recs is instance:
-                        raise
-                    fallback_single = True
-                if fallback_single:
-                    field.compute_value(instance)
-                    recs = instance
-                if recs is not instance:
-                    # ``:1750-1757`` para el resto del lote: lo que el
-                    # cómputo no asignó recibe el valor nulo. La fila pedida
-                    # sigue por la rama de abajo, que conserva sus casos.
-                    others = tuple(
-                        id_ for id_ in field._cache_missing_ids(recs)
-                        if id_ != record_id)
-                    if others:
-                        if (getattr(field, 'readonly', False)
-                                and not field.store):
-                            raise ValueError(
-                                f'Compute method failed to assign '
-                                f'{instance._meta.label}{others!r}.'
-                                f'{field.name}')
-                        field._update_cache(
-                            others,
-                            field.convert_to_cache(
-                                False, instance, validate=False))
+                # **Divergencia declarada** de ``:1741-1757``: la fuente
+                # calcula sobre ``self._to_prefetch(record)`` —el lote— y aquí
+                # sobre la fila pedida. Los cuerpos de cómputo del puerto que
+                # no iteran ``self`` (``_compute_display_name``, el código de
+                # ``account.account``…) fallan con un lote: medido en el gate
+                # f2-00626917. Sucesor:
+                # ``designs/compute-over-prefetch-window.md``.
+                field.compute_value(instance)
                 cache_missing = (
                     record_id not in field._get_cache(environment)
                     if isinstance(record_id, NewId)
