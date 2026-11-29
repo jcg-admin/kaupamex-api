@@ -251,9 +251,9 @@
  ],
  "obligations": {
   "satisfied": 980,
-  "absent": 355,
+  "absent": 334,
   "divergent": 0,
-  "not_verified": 1177,
+  "not_verified": 1198,
   "applicable": 2512,
   "pending": 1532,
   "source": {
@@ -723,7 +723,8 @@
   "update-module-list-delegates-0397",
   "ir-module-dependency-computed-fields-0397",
   "ir-module-button-family-0397",
-  "check-python-external-dependency-0397"
+  "check-python-external-dependency-0397",
+  "ir-module-check-and-uninstall-wizard-0397"
  ],
  "integration_ref": "origin/feature/codex-workspace-bootstrap"
 }
