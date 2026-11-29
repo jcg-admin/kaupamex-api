@@ -9,7 +9,7 @@ import base64
 import functools
 import logging
 import os
-import shutil
+import platform
 import typing
 from textwrap import dedent
 
@@ -18,8 +18,7 @@ import fields
 import lxml.html
 import models
 from django.apps import apps
-from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import router, transaction
+from django.core.exceptions import ValidationError
 from docutils import nodes
 from docutils.core import publish_string
 from docutils.transforms import Transform, writer_aux
@@ -30,11 +29,9 @@ from addons.base.models.ir_http import get_current_request
 from addons.base.models.timestamped_mixin import TimeStampedModel
 from exceptions import AccessDenied, UserError
 from modules.db import create_categories
-from modules.module import (Manifest, adapt_version,
-                            check_python_external_dependency)
-from modules.module_graph import ModuleGraph
-from orm.environments import is_system
+from modules.module import Manifest, MissingDependency, adapt_version
 from orm.models import invalidate_model
+from tools import config
 from tools.cache import ormcache
 from tools.parse_version import parse_version
 from tools.mail import html_sanitize
@@ -43,6 +40,15 @@ from tools.sql import SQL
 
 T = typing.TypeVar('T')
 _logger = logging.getLogger(__name__)
+
+#: ≙ ``ACTION_DICT`` (``odoo19c: ir_module.py:35-40``): la acción que
+#: devuelven los botones de instalación, actualización y desinstalación.
+ACTION_DICT = {
+    'view_mode': 'form',
+    'res_model': 'base.module.upgrade',
+    'target': 'new',
+    'type': 'ir.actions.act_window',
+}
 
 
 def assert_log_admin_access(method: T, /) -> T:
@@ -448,115 +454,256 @@ class IrModule(models.BaseModel, TimeStampedModel):
         """
         return getattr(self, self._rec_name, '') or self.name
 
+    def check_external_dependencies(self, module_name, newstate='to install'):
+        """≙ ``check_external_dependencies``
+        (``odoo19c: ir_module.py:351-376``)."""
+        manifest = Manifest.for_addon(module_name)
+        if not manifest:
+            # unavailable module, there is no point in checking dependencies
+            return
+        try:
+            manifest.check_manifest_dependencies()
+        except MissingDependency as e:
+            if newstate == 'to install':
+                msg = self.env._(
+                    'Unable to install module "%(module)s" because an '
+                    'external dependency is not met: %(dependency)s',
+                    module=module_name, dependency=e.dependency)
+            elif newstate == 'to upgrade':
+                msg = self.env._(
+                    'Unable to upgrade module "%(module)s" because an '
+                    'external dependency is not met: %(dependency)s',
+                    module=module_name, dependency=e.dependency)
+            else:
+                msg = self.env._(
+                    'Unable to process module "%(module)s" because an '
+                    'external dependency is not met: %(dependency)s',
+                    module=module_name, dependency=e.dependency)
+
+            install_package = None
+            if platform.system() == 'Linux':
+                distro = platform.freedesktop_os_release()
+                id_likes = {distro['ID'], *distro.get('ID_LIKE', '').split()}
+                if 'debian' in id_likes or 'ubuntu' in id_likes:
+                    apt = manifest['external_dependencies'].get('apt', {})
+                    if package := apt.get(e.dependency):
+                        install_package = f'apt install {package}'
+
+            if install_package:
+                msg += self.env._(
+                    "\nIt can be installed running: %s", install_package)
+
+            raise UserError(msg) from e
+
+    def _state_update(self, newstate, states_to_update, level=100):
+        """≙ ``_state_update`` (``odoo19c: ir_module.py:378-405``)."""
+        if level < 1:
+            raise UserError(
+                self.env._('Recursion error in modules dependencies!'))
+
+        for module in self:
+            if module.state not in states_to_update:
+                continue
+
+            # determine dependency modules to update/others
+            update_mods, ready_mods = self.browse(), self.browse()
+            for dep in module.dependencies_id:
+                if dep.state == 'unknown':
+                    raise UserError(self.env._(
+                        'You try to install module "%(module)s" that depends '
+                        'on module "%(dependency)s".\nBut the latter module '
+                        'is not available in your system.',
+                        module=module.name, dependency=dep.name,
+                    ))
+                if dep.depend_id.state == newstate:
+                    ready_mods += dep.depend_id
+                else:
+                    update_mods += dep.depend_id
+
+            # update dependency modules that require it
+            update_mods._state_update(
+                newstate, states_to_update, level=level - 1)
+
+            if module.state in states_to_update:
+                # check dependencies and update module itself
+                self.check_external_dependencies(module.name, newstate)
+                module.write({'state': newstate})
+
+    @assert_log_admin_access
     def button_install(self):
-        """Programa instalación y dependencias; no declara ejecutado el
-        loader."""
-        return self._request_module_change('install')
+        """≙ ``button_install`` (``odoo19c: ir_module.py:407-474``).
 
-    def button_upgrade(self):
-        """Programa actualización y dependientes instalados de esta base."""
-        return self._request_module_change('upgrade')
+        **Divergencia de mecanismo, declarada:** ``res.company`` es aquí un
+        modelo de Django y no un ``BaseModel``, así que
+        ``self.env['res.company'].search([]).country_id`` (``:409``) recorre
+        las compañías de la base del entorno (``env.db_alias``) y lee su
+        ``country_id`` por el campo —calculado desde la dirección del
+        partner, como allá—; el resultado se entrega como recordset de
+        ``res.country``, que sí es ``BaseModel``. A diferencia del
+        ``search`` de la fuente, el recorrido no aplica las reglas de
+        compañía: el botón exige administrador.
+        """
+        companies = apps.get_model('base', 'ResCompany').objects.using(
+            self.env.db_alias)
+        company_countries = self.env['res.country'].browse(
+            {company.country_id.id for company in companies
+             if company.country_id})
+        # domain to select auto-installable (but not yet installed) modules
+        auto_domain = [('state', '=', 'uninstalled'),
+                       ('auto_install', '=', True)]
 
+        # determine whether an auto-install module must be installed:
+        #  - all its dependencies are installed or to be installed,
+        #  - at least one dependency is 'to install'
+        #  - if the module is country specific, at least one company is in
+        #    one of the countries
+        install_states = frozenset(('installed', 'to install', 'to upgrade'))
+
+        def must_install(module):
+            states = {dep.state for dep in module.dependencies_id
+                      if dep.auto_install_required}
+            return states <= install_states and 'to install' in states and (
+                not module.country_ids
+                or module.country_ids & company_countries
+            )
+
+        modules = self
+        while modules:
+            # Mark the given modules and their dependencies to be installed.
+            modules._state_update('to install', ['uninstalled'])
+
+            # Determine which auto-installable modules must be installed.
+
+            if config.skip_auto_install():
+                modules = None
+            else:
+                modules = self.search(auto_domain).filtered(must_install)
+
+        # the modules that are installed/to install/to upgrade
+        install_mods = self.search([('state', 'in', list(install_states))])
+
+        # check individual exclusions
+        install_names = {module.name for module in install_mods}
+        for module in install_mods:
+            for exclusion in module.exclusion_ids:
+                if exclusion.name in install_names:
+                    raise UserError(self.env._(
+                        'Modules "%(module)s" and "%(incompatible_module)s" '
+                        'are incompatible.',
+                        module=module.shortdesc,
+                        incompatible_module=exclusion.exclusion_id.shortdesc,
+                    ))
+
+        # check category exclusions
+        def closure(module):
+            todo = result = module
+            while todo:
+                result |= todo
+                todo = todo.dependencies_id.depend_id
+            return result
+
+        exclusives = self.env['ir.module.category'].search(
+            [('exclusive', '=', True)])
+        for category in exclusives:
+            # retrieve installed modules in category and sub-categories
+            categories = category.search([('id', 'child_of', category.ids)])
+            modules = install_mods.filtered(
+                lambda mod: mod.category_id in categories)
+            # the installation is valid if all installed modules in categories
+            # belong to the transitive dependencies of one of them
+            if modules and not any(
+                    modules <= closure(module) for module in modules):
+                labels = dict(
+                    self.fields_get(['state'])['state']['selection'])
+                raise UserError(
+                    self.env._(
+                        'You are trying to install incompatible modules in '
+                        'category "%(category)s":%(module_list)s',
+                        category=category.name, module_list=''.join(
+                            f"\n- {module.shortdesc} "
+                            f"({labels[module.state]})"
+                            for module in modules
+                        ))
+                )
+
+        return dict(ACTION_DICT, name=self.env._('Install'))
+
+    @assert_log_admin_access
     def button_uninstall(self):
-        """Programa retirada de dependientes sin borrar datos ni esquema
-        aún."""
-        return self._request_module_change('uninstall')
+        """≙ ``button_uninstall`` (``odoo19c: ir_module.py:668-681``)."""
+        un_installable_modules = (set(config.server_wide_modules())
+                                  & set(self.mapped('name')))
+        if un_installable_modules:
+            raise UserError(self.env._(
+                "Those modules cannot be uninstalled: %s",
+                ', '.join(un_installable_modules)))
+        if any(state not in ('installed', 'to upgrade')
+               for state in self.mapped('state')):
+            raise UserError(self.env._(
+                "One or more of the selected modules have already been "
+                "uninstalled, if you believe this to be an error, you may "
+                "try again later or contact support."
+            ))
+        deps = self.downstream_dependencies()
+        (self + deps).write({'state': 'to remove'})
+        return dict(ACTION_DICT, name=self.env._('Uninstall'))
 
-    def _request_module_change(self, operation):
-        if not is_system():
-            raise PermissionDenied(
-                'Module changes require system administration')
-        if self.pk is None:
-            raise ValidationError('A persisted module is required')
-        using = self._state.db or router.db_for_write(
-            type(self), instance=self)
-        with transaction.atomic(using=using):
-            # Orden estable y mismo cerrojo para operaciones incompatibles.
-            rows = {row.name: row for row in type(self).objects.using(using)
-                    .select_for_update().order_by('pk')}
-            current = rows.get(self.name)
-            if current is None or current.pk != self.pk:
-                raise ValidationError(
-                    'Module does not exist in the selected database')
-            active_states = {self.STATE_INSTALLED, self.STATE_TO_UPGRADE}
-            requested = {self.name}
-            if operation != 'install':
-                if current.state not in active_states:
-                    raise ValidationError(
-                        f'Module {self.name} is not installed')
-                if operation == 'uninstall' and self.name == 'base':
-                    raise ValidationError(
-                        'The base module cannot be uninstalled')
-                requested.update(self.downstream_dependencies(
-                    exclude_states=(self.STATE_UNINSTALLED,
-                                    self.STATE_UNINSTALLABLE,
-                                    self.STATE_TO_INSTALL,
-                                    self.STATE_TO_REMOVE)
-                ).mapped('name'))
-                if operation == 'uninstall':
-                    if 'base' in requested:
-                        raise ValidationError(
-                            'The base module cannot be uninstalled')
-                    type(self).objects.using(using).filter(
-                        name__in=requested).update(state=self.STATE_TO_REMOVE)
-                    self.state = self.STATE_TO_REMOVE
-                    return sorted(requested)
+    @assert_log_admin_access
+    def button_upgrade(self):
+        """≙ ``button_upgrade`` (``odoo19c: ir_module.py:703-751``)."""
+        if not self:
+            return
+        Dependency = self.env['ir.module.module.dependency']
+        self.update_list()
 
-                if self.name == 'base':
-                    requested.update(name for name, row in rows.items()
-                                     if row.state in active_states)
-            graph = ModuleGraph()
-            available = ModuleGraph()
-            available.extend(tuple(rows))
-            active = {name for name, row in rows.items() if row.state in
-                      active_states | {self.STATE_TO_INSTALL}}
-            while True:
-                graph.extend(tuple(requested))
-                # Rechaza ciclos antes de escribir estados.
-                ordered = list(graph)
-                for node in ordered:
-                    row = rows.get(node.name)
-                    if row is None or not node.manifest:
-                        raise ValidationError(
-                            f'Missing module dependency: {node.name}')
-                    if not node.manifest.get('installable', True):
-                        raise ValidationError(
-                            f'Module is not installable: {node.name}')
-                    if row.state in {self.STATE_UNINSTALLABLE,
-                                     self.STATE_TO_REMOVE}:
-                        raise ValidationError(
-                            f'Invalid module state: {node.name}: {row.state}')
-                    self._check_module_dependencies(node.manifest)
-                active.update(node.name for node in ordered)
-                automatic = set(available.auto_installable(active)) - requested
-                if not automatic:
-                    break
-                requested |= automatic
-            selected = {node.name for node in ordered}
-            exclusions = IrModuleExclusion.objects.using(using).filter(
-                module_id__name__in=active, name__in=active)
-            if exclusions.exists():
-                raise ValidationError(
-                    'Incompatible modules in the selected database')
-            if operation == 'upgrade':
-                type(self).objects.using(using).filter(
-                    name__in=requested, state__in=active_states,
-                ).update(state=self.STATE_TO_UPGRADE)
-            type(self).objects.using(using).filter(
-                name__in=selected, state=self.STATE_UNINSTALLED,
-            ).update(state=self.STATE_TO_INSTALL)
-            self.state = type(self).objects.using(using).get(pk=self.pk).state
-            return [node.name for node in ordered]
+        todo = list(self)
+        if 'base' in self.mapped('name'):
+            # If an installed module is only present in the dependency graph
+            # through a new, uninstalled dependency, it will not have been
+            # selected yet. An update of 'base' should also update these
+            # modules, and as a consequence, install the new dependency.
+            todo.extend(self.search([
+                ('state', '=', 'installed'),
+                ('name', '!=', 'studio_customization'),
+                ('id', 'not in', self.ids),
+            ]))
+        i = 0
+        while i < len(todo):
+            module = todo[i]
+            i += 1
+            if module.state not in ('installed', 'to upgrade'):
+                raise UserError(self.env._(
+                    "Cannot upgrade module “%s”. It is not installed.",
+                    module.name))
+            if self.get_module_info(module.name).get("installable", True):
+                self.check_external_dependencies(module.name, 'to upgrade')
+            for dep in Dependency.search([('name', '=', module.name)]):
+                if (
+                    dep.module_id.state == 'installed'
+                    and dep.module_id not in todo
+                    and dep.module_id.name != 'studio_customization'
+                ):
+                    todo.append(dep.module_id)
 
-    @staticmethod
-    def _check_module_dependencies(manifest):
-        external = manifest.get('external_dependencies', {})
-        for dependency in external.get('python', ()):
-            check_python_external_dependency(dependency)
-        for dependency in external.get('bin', ()):
-            if shutil.which(dependency) is None:
-                raise ValidationError(
-                    f'Missing executable dependency: {dependency}')
+        self.browse(module.id for module in todo).write(
+            {'state': 'to upgrade'})
+
+        to_install = []
+        for module in todo:
+            if not self.get_module_info(module.name).get("installable", True):
+                continue
+            for dep in module.dependencies_id:
+                if dep.state == 'unknown':
+                    raise UserError(self.env._(
+                        'You try to upgrade the module %(module)s that '
+                        'depends on the module: %(dependency)s.\nBut this '
+                        'module is not available in your system.',
+                        module=module.name, dependency=dep.name))
+                if dep.state == 'uninstalled':
+                    to_install += self.search([('name', '=', dep.name)]).ids
+
+        self.browse(to_install).button_install()
+        return dict(ACTION_DICT, name=self.env._('Apply Schedule Upgrade'))
 
     @classmethod
     def get_module_info(cls, name):

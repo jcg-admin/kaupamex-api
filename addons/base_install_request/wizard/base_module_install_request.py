@@ -134,11 +134,9 @@ import models
 from exceptions import UserError
 
 from addons.base.models.ir_model import IrModelData
-from addons.base.models.ir_module import IrModule
 from addons.base_install_request.data import (
     INSTALL_REQUEST_TEMPLATE_MODULE, INSTALL_REQUEST_TEMPLATE_XMLID)
 from addons.mail.models.email_executor import dispatch_email
-from orm.environments import get_current_user, sudo
 from orm.models_transient import TransientModel
 from tools import config
 from tools.translate import _
@@ -372,32 +370,22 @@ class BaseModuleInstallReview(TransientModel):
             'árbol (tarea #452).')
 
 
-#: Las apps de productividad que la fuente programa, en su orden
-#: (``odoo19c: base_install_request/__init__.py:13-18``). Las de Enterprise
-#: no existen aquí y la búsqueda simplemente no las encuentra, como allá en
-#: una base Community.
-PRODUCTIVITY_APPS = (
-    # Community
-    'hr', 'mass_mailing', 'project', 'survey',
-    # Enterprise
-    'appointment', 'knowledge', 'planning', 'sign',
-)
-
-
-def _auto_install_apps():
+def _auto_install_apps(env):
     """≙ ``_auto_install_apps`` (``odoo19c: base_install_request/
-    __init__.py:9-21``).
+    __init__.py:9-21``), con su cuerpo.
 
     Con la opción encendida, programa la instalación de las apps de
-    productividad que sigan desinstaladas, con privilegios elevados como el
-    ``sudo()`` de la fuente. Divergencia de mecanismo: allá ``button_install``
-    se llama sobre el recordset entero; aquí el método es de fila, así que se
-    llama por fila, en el orden de la búsqueda.
+    productividad que sigan desinstaladas. Recibe el entorno del gancho, como
+    allá, y llama ``button_install`` sobre el recordset entero.
     """
     if not config.default_productivity_apps():
         return
-    with sudo():
-        modules = IrModule.objects.filter(
-            name__in=PRODUCTIVITY_APPS, state='uninstalled')
-        for module in modules:
-            module.button_install()
+    env['ir.module.module'].sudo().search([
+        ('name', 'in', [
+            # Community
+            'hr', 'mass_mailing', 'project', 'survey',
+            # Enterprise
+            'appointment', 'knowledge', 'planning', 'sign',
+        ]),
+        ('state', '=', 'uninstalled')
+    ]).button_install()

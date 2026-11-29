@@ -1282,6 +1282,7 @@ src/addons/base/models/ir_model.py::nuevas
 src/addons/base/models/ir_module.py::Todos
 src/addons/base/models/ir_module.py::active_todo
 src/addons/base/models/ir_module.py::fila
+src/addons/base/models/ir_module.py::todo
 src/addons/base/models/ir_sequence.py::ahora
 src/addons/base/models/ir_sequence.py::anterior
 src/addons/base/models/ir_sequence.py::campos

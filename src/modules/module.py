@@ -119,9 +119,16 @@ _MANDATORY = ('name', 'license')
 class MissingDependency(Exception):
     """Dependencia externa declarada que no está instalada.
 
-    Fiel a la de la referencia. La levanta
-    ``check_python_external_dependency``.
+    ≙ ``MissingDependency`` (``odoo19c: odoo/modules/module.py:582-585``):
+    guarda la dependencia en ``dependency`` —la lee
+    ``ir.module.module.check_external_dependencies``— y formatea el mensaje
+    con ella. La levantan ``check_python_external_dependency`` y
+    ``Manifest.check_manifest_dependencies``.
     """
+
+    def __init__(self, msg_template: str, dependency: str):
+        self.dependency = dependency
+        super().__init__(msg_template.format(dependency=dependency))
 
 
 class Manifest(Mapping[str, typing.Any]):
@@ -524,8 +531,8 @@ def check_python_external_dependency(pydep: str) -> None:
         spec = None
     if spec is None:
         raise MissingDependency(
-            f'Falta la dependencia externa {pydep!r} (import {module_name!r})'
-        )
+            'Falta la dependencia externa {dependency!r} '
+            f'(import {module_name!r})', pydep)
 
 
 def installed_addon_names():

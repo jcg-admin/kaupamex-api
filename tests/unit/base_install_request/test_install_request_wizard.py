@@ -24,7 +24,7 @@ from addons.base_install_request.wizard.base_module_install_request import (
 )
 from exceptions import UserError
 from modules import module_graph
-from orm.environments import user_scope
+from orm.environments import Environment, user_scope
 from orm.utils import SUPERUSER_ID
 
 pytestmark = pytest.mark.django_db
@@ -297,13 +297,13 @@ class TestAutoInstallApps:
 
     def test_with_the_option_off_nothing_is_scheduled(self, apps, settings):
         settings.DEFAULT_PRODUCTIVITY_APPS = False
-        _auto_install_apps()
+        _auto_install_apps(Environment(uid=SUPERUSER_ID))
         assert set(self.states().values()) == {'uninstalled'}
 
     def test_with_the_option_on_only_the_listed_apps_are_scheduled(
             self, apps, settings):
         settings.DEFAULT_PRODUCTIVITY_APPS = True
-        _auto_install_apps()
+        _auto_install_apps(Environment(uid=SUPERUSER_ID))
         assert self.states() == {
             'project': 'to install', 'survey': 'to install',
             'sale': 'uninstalled'}

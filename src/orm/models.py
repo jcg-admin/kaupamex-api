@@ -5080,8 +5080,18 @@ def _records_pointing_at(model, field, rows):
     real_ids = [row.pk for row in rows if row.pk is not None]
     found = []
     if real_ids:
-        found = list(model.objects.filter(
-            **{f'{field.name}__in': real_ids}).order_by('pk'))
+        if getattr(field, 'store', True) or not issubclass(model, BaseModel):
+            found = list(model.objects.filter(
+                **{f'{field.name}__in': real_ids}).order_by('pk'))
+        else:
+            # Un campo sin columna no se filtra por SQL: la fuente lo busca
+            # por dominio (``model.search([(field.name, 'in', ids)],
+            # order='id')``, ``:6910``), que pasa por su ``search=``. Con
+            # privilegios y ``active_test=False``, como el recorrido entero
+            # (``_modified``, ``:6859``).
+            with elevate_privileges(), context_scope(active_test=False):
+                found = list(model.search(
+                    [(field.name, 'in', real_ids)], order='id'))
     if new_rows:
         cached_ids = field._get_cache(env())
         new_keys = {id(row) for row in new_rows}

@@ -44,10 +44,16 @@ ACTION = {
 
 @pytest.fixture
 def catalog(monkeypatch, tmp_path, empty_module_catalog):
-    """``state_root`` ← ``state_leaf`` ← ``state_bridge`` (auto_install)."""
+    """``state_root`` ← ``state_leaf`` ← ``state_bridge`` (auto_install).
+
+    ``base`` va instalado, como en una base de la fuente: un manifiesto sin
+    ``depends`` depende de ``base`` (``Manifest``), y sin su fila la arista
+    sería ``unknown``.
+    """
     monkeypatch.setattr(modules.module, 'ADDONS_PATHS', (tmp_path,))
     Manifest._get_manifest_from_addons.cache_clear()
     manifests = {
+        'base': {'depends': []},
         'state_root': {},
         'state_leaf': {'depends': ['state_root']},
         'state_bridge': {'depends': ['state_leaf'], 'auto_install': True},
@@ -67,6 +73,7 @@ def catalog(monkeypatch, tmp_path, empty_module_catalog):
                 _modules().update_list()
 
     refresh()
+    module('base').write({'state': 'installed'})
     yield refresh
     Manifest._get_manifest_from_addons.cache_clear()
 
@@ -168,10 +175,11 @@ class TestButtonInstall:
                 UserError, match='Unable to install module "state_leaf"'):
             module('state_leaf').button_install()
 
-    def test_it_requires_an_administrator(self, catalog):
-        """``@assert_log_admin_access`` (``:57-74``)."""
+    def test_it_requires_an_administrator(self, catalog, user):
+        """``@assert_log_admin_access`` (``:57-74``): un usuario sin el
+        grupo de ajustes no programa nada."""
         with pytest.raises(AccessDenied):
-            module('state_leaf').button_install()
+            module('state_leaf').with_user(user.pk).button_install()
         assert set(states().values()) == {'uninstalled'}
 
 

@@ -216,3 +216,36 @@ def smtp_ssl_certificate_filename():
 def smtp_ssl_private_key_filename():
     """≙ ``config['smtp_ssl_private_key_filename']``. Default ``''``."""
     return getattr(settings, 'EMAIL_SSL_KEYFILE', '') or ''
+
+
+#: ≙ ``DEFAULT_SERVER_WIDE_MODULES`` (``odoo19c: odoo/tools/config.py:30``).
+DEFAULT_SERVER_WIDE_MODULES = ['base', 'rpc', 'web']
+#: ≙ ``REQUIRED_SERVER_WIDE_MODULES`` (``odoo19c: odoo/tools/config.py:31``).
+REQUIRED_SERVER_WIDE_MODULES = ['base', 'web']
+
+
+def skip_auto_install():
+    """≙ ``config['skip_auto_install']`` — no instalar los ``auto_install``.
+
+    La fuente lo declara opción de línea de comandos, apagada por defecto
+    (``odoo19c: odoo/tools/config.py:237``). Aquí el archivo de
+    configuración son las settings: ``SKIP_AUTO_INSTALL``, ausente equivale
+    a ``False``.
+    """
+    return bool(getattr(settings, 'SKIP_AUTO_INSTALL', False))
+
+
+def server_wide_modules():
+    """≙ ``config['server_wide_modules']`` — los módulos de todo el servidor.
+
+    La fuente la puebla desde ``--load`` (``:249``); vacía, toma
+    ``DEFAULT_SERVER_WIDE_MODULES``, y antepone uno a uno los requeridos que
+    falten (``:663-668``). Aquí la lista viene de ``SERVER_WIDE_MODULES``.
+    """
+    modules = list(getattr(settings, 'SERVER_WIDE_MODULES', None) or ())
+    if not modules:
+        modules = list(DEFAULT_SERVER_WIDE_MODULES)
+    for module in REQUIRED_SERVER_WIDE_MODULES:
+        if module not in modules:
+            modules = [module] + modules
+    return modules
