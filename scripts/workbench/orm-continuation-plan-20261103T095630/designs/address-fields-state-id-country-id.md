@@ -146,3 +146,34 @@ el subconjunto derivado (`tests/integration/base/test_res_partner_address.py`,
 `tests/unit/account/test_account_fiscal_position_resolution.py`,
 `tests/unit/account_edi_ubl_cii/test_ubl_tax_category_grouping_key.py` y el
 resto de los 139 archivos).
+
+## Un verde que escondía la regresión, medido en F2
+
+El primer F2 sobre `a8b0067e` dio 15173 passed y **9** xfailed, uno más
+que la base (8). El nuevo era
+`test_the_django_policy_matches_the_source_ondelete[base.ResCountryState.country]`:
+la matriz `outputs/fk_reference_ondelete.tsv` nombra el campo con el nombre
+medido entonces (`country`), el caso no encontraba el campo, y como la
+lista `CORRECTED` ya no contenía esa identidad el caso llevaba un `xfail`
+estricto que la excepción satisfacía. La política `PROTECT` dejó de
+verificarse sin que nada fallara.
+
+Corrección, sin tocar la matriz (es evidencia medida):
+
+- `CORRECTED` vuelve a la identidad de la matriz, y `RENAMED` traduce las
+  tres filas renombradas a su campo actual (`country_id`, `state_id`,
+  `country_id`), como ya hacía con `IrActionsTodo.action`;
+- `test_every_row_of_the_matrix_names_an_existing_field` exige que cada fila
+  parametrizada resuelva a un campo que existe, para que un renombre no
+  vuelva a esconderse en un `xfail`.
+
+Anulación: retirada la entrada de `RENAMED` del estado, caen exactamente
+`test_the_django_policy_matches_the_source_ondelete[base.ResCountryState.country]`
+y `test_every_row_of_the_matrix_names_an_existing_field` (2 failed, 94
+passed). Restauración comprobada con `cmp`.
+
+Sucesor: la matriz conserva filas de modelos que ya no existen (por
+ejemplo `base_automation.BaseAutomationAction`); el control nuevo se acota
+a las filas parametrizadas, y la limpieza de las demás queda pendiente.
+
+Prueba: `tests/unit/orm/test_delete_policy_contract.py`.

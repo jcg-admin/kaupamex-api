@@ -34,8 +34,7 @@ CORRECTED = {
     'stock.StockQuant.product', 'stock.StockQuant.location',
     'stock.StockQuant.lot',
     # designs/country-and-todo-restrict-ondelete.md
-    'base.ResCountryState.country_id',
-    'base_address_extended.ResCity.country_id',
+    'base.ResCountryState.country', 'base_address_extended.ResCity.country_id',
     'base.IrActionsTodo.action',
     # designs/product-lot-bom-restrict-ondelete.md
     'stock.StockLot.product', 'mrp.MrpBom.product_tmpl_id',
@@ -238,4 +237,24 @@ RENAMED = {
     # 0154_ir_actions_todo_action_id (designs/ir-actions-todo-action-id-
     # launch.md)
     'base.IrActionsTodo.action': 'action_id',
+    # 0160_address_fields_state_id_country_id
+    # (designs/address-fields-state-id-country-id.md)
+    'base.ResCountryState.country': 'country_id',
+    'base.ResPartner.state': 'state_id',
+    'base.ResPartner.country': 'country_id',
 }
+
+
+def test_every_row_of_the_matrix_names_an_existing_field():
+    """Una fila cuyo campo ya no existe no puede medir nada: el caso de
+    arriba levantaría ``FieldDoesNotExist``, y un ``xfail`` estricto lo
+    daría por cumplido. Un renombre se declara en ``RENAMED``."""
+    missing = []
+    for param in _ROWS:
+        row = param.values[0]
+        ident = f"{row['django_field']}.{row['field']}"
+        model = apps.get_model(row['django_field'])
+        names = {f.name for f in model._meta.get_fields()}
+        if RENAMED.get(ident, row['field']) not in names:
+            missing.append(ident)
+    assert missing == []
