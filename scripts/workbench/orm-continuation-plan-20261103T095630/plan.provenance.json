@@ -2373,6 +2373,15 @@
         "basemodel-adoption-ir-profile-0397"
       ],
       "writtenAt": "2026-11-29T19:29:26Z"
+    },
+    {
+      "planner": "conversational-session",
+      "items": [
+        "basemodel-adoption-ir-model-relation-0397",
+        "ir-model-data-uninstall-steps-0397",
+        "many2many-reflect-relation-0397"
+      ],
+      "writtenAt": "2026-11-29T21:19:41Z"
     }
   ]
 }
