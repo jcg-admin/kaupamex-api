@@ -72,3 +72,39 @@ En `tests/integration/base/test_ir_module_dependencies.py`:
 | `IrModuleExclusion._compute_state` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:1098-1102` |
 
 Prueba: `tests/integration/base/test_ir_module_dependencies.py`.
+
+## Medido al implementar: el cómputo no recibía su lote
+
+Con los campos declarados, `edges.mapped('depend_id')` sobre dos aristas
+emitió 6 consultas: por cada arista, la relectura de su fila, un `search`
+de un solo nombre y la lectura del módulo. El cómputo corría **una vez por
+registro**.
+
+La causa no es de esta unidad. La fuente, en la rama de fallo de caché de
+`Field.__get__`, calcula sobre la ventana de prelectura
+(`odoo19c: odoo/orm/fields.py:1741`,
+`recs = record if self.recursive else self._to_prefetch(record)`), con
+caída al registro solo ante `AccessError`/`MissingError` (`:1742-1748`) y el
+valor nulo para todo registro del lote que el cómputo no asignó
+(`:1750-1757`). El puerto (`src/orm/fields.py`, rama `elif field.compute`)
+llamaba `field.compute_value(instance)` sobre la fila sola, sin divergencia
+declarada; `_to_prefetch` ya estaba portado (`fields.py:4944`) y nadie lo
+usaba en esta rama.
+
+La prueba de «una consulta» sobreespecificaba: la fuente tampoco hace una
+sola, porque leer `name` de las aristas y de los módulos son lecturas de
+columna, y en el puerto la lectura de columna va por fila (divergencia
+declarada, sucesor #306). Lo que la fuente garantiza es que **el método de
+cómputo corre una vez sobre el lote**; eso es lo que la prueba mide ahora,
+contando invocaciones y el tamaño de `self` en cada una.
+
+Cambio en el núcleo, dentro de esta unidad porque sin él el campo no tiene
+la forma de la fuente: la rama `compute` de `__get__` calcula sobre
+`_to_prefetch(instance)` (o la fila sola si el campo es `recursive`) cuando
+`instance` es un recordset de `BaseModel` con id real, con la misma caída
+y el mismo nulo para los no asignados. Es transversal: exige el gate
+completo.
+
+Anulación prevista: devolver la rama a `compute_value(instance)` → cae
+exactamente el caso de lote (dos invocaciones de un registro); los demás
+siguen en verde.
