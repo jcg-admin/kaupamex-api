@@ -716,7 +716,8 @@
   "modules-manifest-class-0397",
   "ir-module-icon-image-0397",
   "manifest-consumers-kpi-webmanifest-0397",
-  "ir-module-description-html-0397"
+  "ir-module-description-html-0397",
+  "address-fields-state-id-country-id-0397"
  ],
  "integration_ref": "origin/feature/codex-workspace-bootstrap"
 }
