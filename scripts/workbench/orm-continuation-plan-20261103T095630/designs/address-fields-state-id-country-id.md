@@ -133,6 +133,7 @@ Cada uno cambia sólo el nombre del campo de dirección que lee o escribe.
 | `AccountEdiUBLPintEU._ubl_get_delivery_node_from_delivery_address` | `addons/account_edi_ubl_cii/models/account_edi_ubl_pint_eu.py` | `odoo19c: addons/account_edi_ubl_cii/models/account_edi_ubl.py:1656-1670` |
 | `_get_qr_code_vals_list` | `addons/account_qr_code_emv/models/res_bank.py` | `odoo19c: addons/account_qr_code_emv/models/res_bank.py:60-70` |
 | `PartnerGeolocation.geo_localize` | `addons/base_geolocalize/models/res_partner.py` | `odoo19c: addons/base_geolocalize/models/res_partner.py:33-50` |
+| `_partner_write` y `ADDRESS_FIELDS_TRIGGERING_RESET` | `addons/base_geolocalize/models/res_partner.py` | `odoo19c: addons/base_geolocalize/models/res_partner.py:12-21` |
 | `ResConfigSettings._compute_company_informations` | `addons/base_setup/models/res_config_settings.py` | `odoo19c: addons/base_setup/models/res_config_settings.py:117-135` |
 | `_build_vat_error_message`, `_compute_perform_vies_validation`, `_get_vat_required_valid` | `addons/base_vat/models/res_partner.py` | `odoo19c: addons/base_vat/models/res_partner.py:186-200`, `:349-360` y `:952-960` |
 | `_default_country` (dos) | `addons/hr/models/hr_departure_reason.py`, `addons/hr/models/hr_payroll_structure_type.py` | `odoo19c: addons/hr/models/hr_departure_reason.py:14` y `odoo19c: addons/hr/models/hr_payroll_structure_type.py:12-15` |
