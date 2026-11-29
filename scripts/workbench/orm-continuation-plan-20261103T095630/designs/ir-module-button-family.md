@@ -151,8 +151,8 @@ restaurado y comprobado con `cmp`:
 | `IrModule.check_external_dependencies` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:351-376` |
 | `IrModule._state_update` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:378-405` |
 | `IrModule.button_install` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:407-474` |
-| `IrModule.button_install.must_install` (anidada) | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:420-424` |
-| `IrModule.button_install.closure` (anidada) | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:454-459` |
+| `IrModule.button_install.must_install` (anidada) | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:418-422` |
+| `IrModule.button_install.closure` (anidada) | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:451-456` |
 | `IrModule.button_uninstall` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:668-681` |
 | `IrModule.button_upgrade` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:703-751` |
 
