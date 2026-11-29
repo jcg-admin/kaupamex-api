@@ -46,11 +46,16 @@ from addons.base.models.ir_model import (
 )
 from addons.base.models.ir_module import IrModule
 from exceptions import AccessError, UserError
-from orm.environments import sudo
+from orm.environments import Environment, sudo
+from orm.utils import SUPERUSER_ID
 
 pytestmark = pytest.mark.integration
 
 MODEL_LABEL = 'base.IrModelData'
+
+
+def _constraints():
+    return Environment(uid=SUPERUSER_ID)['ir.model.constraint']
 
 
 def _module(name):
@@ -159,7 +164,7 @@ class TestReflectConstraint:
     def test_it_records_the_constraint_with_its_definition(self, db):
         _module('prueba_cons_a')
         _model_row()
-        row = IrModelConstraint._reflect_constraint(
+        row = _constraints()._reflect_constraint(
             IrModelData, 'x_prueba_uniq', 'u', 'UNIQUE (name)', 'prueba_cons_a'
         )
         assert row.name == 'x_prueba_uniq'
@@ -169,10 +174,10 @@ class TestReflectConstraint:
     def test_reflecting_an_unchanged_constraint_returns_none(self, db):
         _module('prueba_cons_b')
         _model_row()
-        IrModelConstraint._reflect_constraint(
+        _constraints()._reflect_constraint(
             IrModelData, 'x_prueba_uniq', 'u', 'UNIQUE (name)', 'prueba_cons_b'
         )
-        again = IrModelConstraint._reflect_constraint(
+        again = _constraints()._reflect_constraint(
             IrModelData, 'x_prueba_uniq', 'u', 'UNIQUE (name)', 'prueba_cons_b'
         )
         assert again is None
@@ -180,10 +185,10 @@ class TestReflectConstraint:
     def test_a_changed_definition_returns_the_row(self, db):
         _module('prueba_cons_c')
         _model_row()
-        IrModelConstraint._reflect_constraint(
+        _constraints()._reflect_constraint(
             IrModelData, 'x_prueba_uniq', 'u', 'UNIQUE (name)', 'prueba_cons_c'
         )
-        changed = IrModelConstraint._reflect_constraint(
+        changed = _constraints()._reflect_constraint(
             IrModelData,
             'x_prueba_uniq',
             'u',
@@ -196,7 +201,7 @@ class TestReflectConstraint:
     def test_without_a_module_nothing_is_recorded(self, db):
         _model_row()
         assert (
-            IrModelConstraint._reflect_constraint(
+            _constraints()._reflect_constraint(
                 IrModelData, 'x_prueba_uniq', 'u', 'UNIQUE (name)', ''
             )
             is None
@@ -212,42 +217,45 @@ class TestReflectModel:
     def test_it_reads_the_table_objects_from_meta(self, empty_module_catalog):
         _module('base')
         _model_row()
-        rows = IrModelConstraint._reflect_model(IrModelData)
-        by_name = {row.name: row for row in rows}
+        _constraints()._reflect_model(IrModelData)
+        by_name = {
+            row.name: row for row in IrModelConstraint.objects.filter(
+                module__name='base', model__model='ir.model.data')}
         assert 'ir_model_data_module_name_uniq' in by_name
         assert by_name['ir_model_data_module_name_uniq'].type == 'u'
         assert 'UNIQUE' in by_name['ir_model_data_module_name_uniq'].definition
         assert by_name['ir_model_data_model_res'].type == 'i'
 
 
-class TestModuleDataUninstall:
-    """≙ la mitad de datos de ``unlink`` (``odoo19c: :1873-1923``)."""
+class TestUnlink:
+    """≙ ``unlink`` (``odoo19c: :1873-1924``), sin el DDL."""
 
-    def test_it_needs_administrator_access(self, db):
+    def test_it_checks_access(self, user):
         with pytest.raises(AccessError):
-            IrModelConstraint._module_data_uninstall([])
+            _constraints().with_user(user).browse().unlink()
 
     def test_a_constraint_owned_by_another_module_survives(self, db):
-        mine = _module('prueba_cons_d')
+        _module('prueba_cons_d')
         _module('prueba_cons_e')
         _model_row()
         with sudo():
-            IrModelConstraint._reflect_constraint(
+            mine_record = _constraints()._reflect_constraint(
                 IrModelData,
                 'x_compartida',
                 'u',
                 'UNIQUE (name)',
                 'prueba_cons_d',
             )
-            IrModelConstraint._reflect_constraint(
+            _constraints()._reflect_constraint(
                 IrModelData,
                 'x_compartida',
                 'u',
                 'UNIQUE (name)',
                 'prueba_cons_e',
             )
-            dropped = IrModelConstraint._module_data_uninstall([mine])
-        assert dropped == []
-        assert (
-            IrModelConstraint.objects.filter(name='x_compartida').count() == 2
-        )
+            mine_record.unlink()
+        # ``super().unlink()`` (``:1924``) borra el recordset; la guarda
+        # sólo protege el objeto de esquema.
+        assert list(IrModelConstraint.objects.filter(
+            name='x_compartida').values_list('module__name', flat=True)) == [
+            'prueba_cons_e']

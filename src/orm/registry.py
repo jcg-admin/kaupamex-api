@@ -2464,9 +2464,14 @@ class Registry(Mapping):
         selection = self.models.get('ir.model.fields.selection')
         if selection is not None:
             selection._reflect_selections(model_classes, using=using)
-        constraint = self.models.get('ir.model.constraint')
-        if constraint is not None:
-            constraint._reflect_constraints(model_classes, using=using)
+        # ≙ ``env['ir.model.constraint']._reflect_constraints(model_names)``
+        # (``odoo19c: odoo/orm/registry.py:741,757``): por nombre y a través
+        # del entorno de la base que se refleja.
+        if 'ir.model.constraint' in self.models:
+            with orm.environments.Environment(using, SUPERUSER_ID, context):
+                orm.environments.env()['ir.model.constraint'] \
+                    ._reflect_constraints(
+                        [name for name in model_names if name in self.models])
 
     # -- El eje de senalizacion entre procesos --------------------------------
     #
@@ -2959,12 +2964,13 @@ class Registry(Mapping):
         —durante el arranque, antes de que ``ir.model.constraint`` se registre—
         y esa condicion se comprueba una vez y no dos.
         """
-        constraint_model = self.models.get('ir.model.constraint')
-        if constraint_model is None or model is None:
+        if 'ir.model.constraint' not in self.models or model is None:
             _schema.info("Foreign key %r not reflected: ir.model.constraint "
                          "is not in the registry yet", conname)
             return
-        constraint_model._reflect_constraint(model, conname, 'f', None, module)
+        with orm.environments.Environment(self._alias(), SUPERUSER_ID, {}):
+            orm.environments.env()['ir.model.constraint']._reflect_constraint(
+                model, conname, 'f', None, module)
 
     def check_tables_exist(self, cr):
         """Verifica que todas las tablas estan presentes — ≙ ``:945-...``.

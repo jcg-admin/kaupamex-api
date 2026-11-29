@@ -2268,14 +2268,15 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
         return super().delete(*args, **kwargs)
 
 
-class IrModelConstraint(models.CopyMixin, TimeStampedModel):
+class IrModelConstraint(models.BaseModel, TimeStampedModel):
     """``ir.model.constraint`` — restricción o índice SQL rastreado.
+
+    ≙ ``odoo19c: odoo/addons/base/models/ir_model.py:1850-2003``. Docstring
+    de la fuente, verbatim: *"This model tracks PostgreSQL indexes, foreign
+    keys and constraints used by Odoo models."*
 
     Registro, no ejecutor: ver el docstring del módulo sobre por qué no se
     porta el ``DROP CONSTRAINT`` de la desinstalación.
-
-    ``models.CopyMixin`` entra por :meth:`copy_data`, que la fuente declara
-    aquí para dar a la copia un nombre distinto.
     """
 
     _name = 'ir.model.constraint'
@@ -2314,193 +2315,188 @@ class IrModelConstraint(models.CopyMixin, TimeStampedModel):
     def __str__(self):
         return self.name
 
-    def copy_data(self, default=None, seen=None):
-        """≙ ``copy_data`` (``odoo19c: ir_model.py:1925-1927``).
+    def unlink(self):
+        """≙ ``unlink`` (``odoo19c: ir_model.py:1873-1924``).
+
+        La guarda de propiedad es la de la fuente, con su comentario
+        verbatim: *"double-check we are really going to delete all the owners
+        of this schema element"*. Un nombre que otro módulo también declara
+        conserva su objeto de esquema; el recordset entero se borra igual con
+        ``super().unlink()``, como allá.
+
+        DIVERGENCIA DE MECANISMO, la de la cabecera del módulo y la misma que
+        ``IrModelRelation`` declara: la fuente emite ``ALTER TABLE ... DROP
+        CONSTRAINT`` o ``DROP INDEX`` sobre el esquema vivo tras consultar
+        ``pg_constraint``; aquí el esquema lo gobiernan las migraciones de
+        Django, así que lo que la fuente habría soltado queda en el log para
+        que quien desinstale escriba la migración.
+        """
+        self.check_access('unlink')
+        ids_set = set(self.ids)
+        for data in self.sorted(key='id', reverse=True):
+            name = data.name
+
+            # double-check we are really going to delete all the owners of
+            # this schema element
+            external_ids = {
+                id_ for [id_] in self.env.execute_query(SQL(
+                    'SELECT id from ir_model_constraint where name=%s', name,
+                ))
+            }
+            if external_ids - ids_set:
+                # as installed modules have defined this element we must not
+                # delete it!
+                continue
+
+            if data.type in ('f', 'u', 'i'):
+                _logger.info(
+                    'La restricción %s@%s queda huérfana; su borrado es una '
+                    'migración, no DDL desde el modelo.',
+                    name, data.model.model)
+
+        return super().unlink()
+
+    def copy_data(self, default=None):
+        """≙ ``copy_data`` (``odoo19c: ir_model.py:1926-1928``).
 
         El nombre es único por ``(name, module)``, así que una copia no puede
-        llevar el mismo: la fuente le añade el sufijo ``_copy`` y aquí se hace
-        igual.
+        llevar el mismo: la fuente le añade el sufijo ``_copy``.
         """
-        values = super().copy_data(default, seen=seen)
-        if values is None:
-            return None
-        values['name'] = self.name + '_copy'
-        return values
+        vals_list = super().copy_data(default=default)
+        return [dict(vals, name=constraint.name + '_copy')
+                for constraint, vals in zip(self, vals_list)]
 
-    @classmethod
-    def _reflect_constraint(cls, model_cls, conname, constraint_type,
-                            definition, module, message=None,
-                            using=DEFAULT_DB_ALIAS):
-        """Registra una restricción — ``_reflect_constraint``.
+    def _reflect_constraint(self, model, conname, type, definition, module,
+                            message=None):
+        """≙ ``_reflect_constraint`` (``odoo19c: ir_model.py:1930-1976``).
 
         Docstring de la fuente, verbatim: *"Reflect the given constraint, and
         return its corresponding record if a record is created or modified;
         returns ``None`` otherwise. The reflection makes it possible to remove
         a constraint when its corresponding module is uninstalled. ``type`` is
-        either 'f', 'i', or 'u' depending on the constraint being a foreign key
-        or not"* (``odoo19c: ir_model.py:1929-1985``).
+        either 'f', 'i', or 'u' depending on the constraint being a foreign
+        key or not."*
 
-        Las tres decisiones de la fuente se conservan: sin módulo no se
-        registra nada —*"no need to save constraints for custom models as
-        they're not part of any module"*—; el tipo se acota a los tres valores;
-        y una fila que ya dice lo mismo **no se toca**, que es lo que hace
-        distinguible «cambió» de «ya estaba».
-
-        **Escribe por debajo del ORM, como la fuente.** Allá son
-        ``execute_query(SQL(...))`` con ``INSERT ... RETURNING`` y ``UPDATE``
-        (``:1948`` y ``:1966``): ni ``create`` ni ``write``, así que el reflejo
-        no dispara el camino interactivo. Aquí el equivalente son
-        ``bulk_create`` y ``QuerySet.update()``, los dos escritores de Django
-        que no llaman a :meth:`save` — la misma elección que ya documentan
-        :meth:`IrModel._reflect_models` y
-        :meth:`IrModelFields._reflect_fields`.
-
-        El ``message`` de allá es un ``jsonb`` por idioma porque su campo es
-        traducible; aquí es un ``Char`` y guarda el texto — el eje de
-        traducción del ORM es la tarea **#184**.
+        El ``SELECT``, el ``INSERT ... RETURNING`` y el ``UPDATE`` son los de
+        la fuente, por debajo del ORM. ``message`` es aquí texto, no un
+        ``jsonb`` por idioma (el eje de traducción es la tarea **#184**), y
+        ``definition``/``message`` vacíos se guardan como cadena vacía porque
+        las columnas no admiten nulo. Un módulo o un modelo ausentes se
+        rechazan nombrándolos en vez de dejar que el ``INSERT`` falle por
+        ``NOT NULL``.
         """
         if not module:
+            # no need to save constraints for custom models as they're not
+            # part of any module
             return None
-        assert constraint_type in ('f', 'u', 'i')
-        module_row = IrModule.objects.using(using).filter(name=module).first()
-        if module_row is None:
-            raise ValueError(
-                'No se puede registrar la restricción %s: el módulo %s no '
-                'está en ir_module_module' % (conname, module))
-        label = registry.identity_of(model_cls)
-        model_row = IrModel.objects.using(using).filter(model=label).first()
-        if model_row is None:
-            raise ValueError(
-                'No se puede registrar la restricción %s: el modelo %s no '
-                'está en ir_model' % (conname, label))
+        assert type in ('f', 'u', 'i')
+        definition = definition or ''
+        message = message or ''
+        rows = self.env.execute_query_dict(SQL(
+            'SELECT c.id, type, definition, message '
+            'FROM ir_model_constraint c, ir_module_module m '
+            'WHERE c.module_id = m.id AND c.name = %s AND m.name = %s',
+            conname, module,
+        ))
+        if not rows:
+            label = registry.identity_of(model)
+            if not self.env.execute_query(SQL(
+                    'SELECT 1 FROM ir_module_module WHERE name=%s', module)):
+                raise ValueError(
+                    'No se puede registrar la restricción %s: el módulo %s '
+                    'no está en ir_module_module' % (conname, module))
+            if not self.env.execute_query(SQL(
+                    'SELECT 1 FROM ir_model WHERE model=%s', label)):
+                raise ValueError(
+                    'No se puede registrar la restricción %s: el modelo %s '
+                    'no está en ir_model' % (conname, label))
+            [[cons_id]] = self.env.execute_query(SQL(
+                'INSERT INTO ir_model_constraint '
+                '(name, create_date, write_date, create_uid, write_uid, '
+                'module_id, model_id, type, definition, message) '
+                "VALUES (%s, now() AT TIME ZONE 'UTC', "
+                "now() AT TIME ZONE 'UTC', %s, %s, "
+                '(SELECT id FROM ir_module_module WHERE name=%s), '
+                '(SELECT id FROM ir_model WHERE model=%s), %s, %s, %s) '
+                'RETURNING id',
+                conname, self.env.uid, self.env.uid, module, label, type,
+                definition, message,
+            ))
+            return self.browse(cons_id)
+        [cons] = rows
+        cons_id = cons.pop('id')
+        if cons != dict(type=type, definition=definition, message=message):
+            self.env.execute_query(SQL(
+                'UPDATE ir_model_constraint '
+                "SET write_date=now() AT TIME ZONE 'UTC', "
+                'write_uid = %s, type = %s, definition = %s, message = %s '
+                'WHERE id = %s',
+                self.env.uid, type, definition, message, cons_id,
+            ))
+            self.invalidate_model(['type', 'definition', 'message'])
+            return self.browse(cons_id)
+        return None
 
-        values = {
-            'type': constraint_type,
-            'definition': definition or '',
-            'message': message or '',
-        }
-        row = cls.objects.using(using).filter(
-            name=conname, module=module_row).first()
-        if row is None:
-            [created] = cls.objects.using(using).bulk_create([
-                cls(name=conname, module=module_row, model=model_row,
-                    **values)])
-            return created
-        if (row.type, row.definition, row.message) == (
-                values['type'], values['definition'], values['message']):
-            return None
-        # ``write_date`` explícito: ``QuerySet.update()`` no dispara el
-        # ``auto_now`` del campo, y la fuente sí refresca la marca —su
-        # ``UPDATE`` abre con ``SET write_date=now() AT TIME ZONE 'UTC'``
-        # (``odoo19c: :1968``). Omitirlo dejaría la fila con la fecha del alta.
-        cls.objects.using(using).filter(pk=row.pk).update(
-            write_date=timezone.now(), **values)
-        for name, value in values.items():
-            setattr(row, name, value)
-        return row
-
-    @classmethod
-    def _reflect_constraints(cls, model_classes, using=DEFAULT_DB_ALIAS):
-        """≙ ``_reflect_constraints`` (``odoo19c: :1987-1990``).
+    def _reflect_constraints(self, model_names):
+        """≙ ``_reflect_constraints`` (``odoo19c: ir_model.py:1978-1981``).
 
         Docstring de la fuente, verbatim: *"Reflect the table objects of the
-        given models"*. Recibe las clases directamente porque aquí no hay un
-        registro que resuelva un nombre punteado a un modelo vivo.
+        given models."*
         """
-        for model_cls in model_classes:
-            cls._reflect_model(model_cls, using=using)
+        for model_name in model_names:
+            self._reflect_model(self.env[model_name])
 
-    @classmethod
-    def _reflect_model(cls, model_cls, using=DEFAULT_DB_ALIAS):
-        """Refleja los objetos de tabla de un modelo — ``_reflect_model``.
+    def _reflect_model(self, model):
+        """≙ ``_reflect_model`` (``odoo19c: ir_model.py:1983-2003``).
 
         Docstring de la fuente, verbatim: *"Reflect the _table_objects of the
-        given model"* (``odoo19c: :1992-2003``).
+        given model."*
 
-        **Dónde viven los objetos de tabla es la única divergencia**, y ya está
-        declarada por ``atributos-de-clase-de-modelo.md``: la fuente los guarda
-        en ``model._table_objects``, un diccionario que su metaclase llena con
-        los atributos de clase ``models.Constraint`` y ``models.Index``; aquí
-        su hogar es ``Meta.constraints`` y ``Meta.indexes``, con el nombre
-        conservado. De ahí sale todo lo que la fuente lee: el nombre, el tipo
-        —``i`` para un índice, ``u`` para el resto, su misma regla— y la
-        definición, que Django emite con ``constraint_sql``/``create_sql``
-        sobre un editor de esquema que **no ejecuta nada** (``collect_sql``).
-
-        El módulo es el ``app_label`` del modelo, que es lo que aquí cumple el
-        papel del ``cons._module`` de allá.
+        **Dónde viven los objetos de tabla es la única divergencia**, ya
+        declarada por ``atributos-de-clase-de-modelo.md``: la fuente los lee
+        de ``model._table_objects``; aquí su hogar es ``Meta.constraints`` y
+        ``Meta.indexes``, con el nombre conservado. La definición la emite
+        Django con ``constraint_sql``/``create_sql`` sobre un editor de
+        esquema que no ejecuta nada (``collect_sql``), y el módulo es el
+        ``app_label`` del modelo, que cumple el papel de ``cons._module``.
+        ``self.env[model_name]`` devuelve el recordset vacío de un
+        ``BaseModel`` o la clase de un modelo de Django; los dos llevan
+        ``_meta``.
         """
+        model_cls = model if isinstance(model, type) else type(model)
         module = model_cls._meta.app_label
-        registered = []
-        with connections[using].schema_editor(collect_sql=True) as editor:
-            objects = [
-                (obj.name, 'u', obj.constraint_sql(model_cls, editor))
+        with connections[self.env.db_alias].schema_editor(
+                collect_sql=True) as editor:
+            table_objects = [
+                (obj.name, 'u', obj.constraint_sql(model_cls, editor), obj)
                 for obj in model_cls._meta.constraints
             ] + [
-                (obj.name, 'i', str(obj.create_sql(model_cls, editor)))
+                (obj.name, 'i', str(obj.create_sql(model_cls, editor)), obj)
                 for obj in model_cls._meta.indexes
             ]
-        for conname, constraint_type, definition in objects:
-            if not conname:
+        data_list = []
+        for conname, typ, definition, cons in table_objects:
+            if not conname or not module:
                 _logger.warning(
-                    'Objeto de tabla sin nombre en %s', model_cls._meta.label)
+                    'Missing module or constraint name for %s', cons)
                 continue
-            row = cls._reflect_constraint(
-                model_cls, conname, constraint_type, definition, module,
-                using=using)
-            if row is not None:
-                registered.append(row)
-        return registered
-
-    @classmethod
-    def _module_data_uninstall(cls, modules_to_remove, using=DEFAULT_DB_ALIAS):
-        """≙ ``unlink`` (``odoo19c: :1873-1923``), su mitad de datos.
-
-        La guarda de propiedad es la de la fuente, con su comentario verbatim:
-        *"double-check we are really going to delete all the owners of this
-        schema element"* — una restricción que **otro** módulo también declara
-        no se toca.
-
-        DIVERGENCIA DE MECANISMO, la de la cabecera del módulo y la misma que
-        ``IrModelRelation`` declara: la fuente cierra emitiendo ``ALTER TABLE
-        ... DROP CONSTRAINT`` y ``DROP INDEX`` sobre el esquema vivo, tras
-        consultar ``pg_constraint`` para no soltar lo que no existe. Aquí el
-        esquema lo gobiernan las migraciones de Django. Se porta el borrado de
-        las filas de registro y se devuelven los nombres que la fuente habría
-        soltado, para que quien desinstale sepa qué migración le falta.
-
-        El nombre es ``_module_data_uninstall`` y no ``unlink`` porque **no es
-        el borrado de un registro**: es el paso de desinstalación de un módulo,
-        el mismo que ``IrModelData`` e ``IrModelRelation`` nombran así. La
-        fuente lo cuelga de ``unlink`` porque allá la desinstalación borra el
-        conjunto; aquí ``delete`` es el enganche de Django sobre una fila y
-        colgarle este cuerpo le daría a un borrado corriente el efecto de una
-        desinstalación.
-        """
-        if not is_system():
-            raise AccessError(
-                'Administrator access is required to uninstall a module')
-
-        rows = list(cls.objects.using(using).filter(
-            module__in=list(modules_to_remove)).order_by('-id'))
-        own_ids = {row.pk for row in rows}
-        to_drop = OrderedSet()
-        deletable_ids = []
-        for row in rows:
-            owners = set(cls.objects.using(using).filter(
-                name=row.name).values_list('pk', flat=True))
-            if owners - own_ids:
-                continue
-            to_drop.add(row.name)
-            deletable_ids.append(row.pk)
-
-        if deletable_ids:
-            cls.objects.using(using).filter(pk__in=deletable_ids).delete()
-        for name in to_drop:
-            _logger.info(
-                'La restricción %s queda huérfana al desinstalar el módulo; '
-                'su borrado es una migración, no DDL desde el modelo.', name)
-        return list(to_drop)
+            # ≙ ``cons.message``. Sin mensaje declarado, Django pone el suyo
+            # por defecto como traducción perezosa, no como ``str``: la misma
+            # guarda de la fuente lo descarta.
+            message = getattr(cons, 'violation_error_message', None)
+            if not isinstance(message, str) or not message:
+                message = None
+            record = self._reflect_constraint(
+                model, conname, typ, definition, module, message)
+            xml_id = '%s.constraint_%s' % (module, conname)
+            if record:
+                data_list.append(dict(xml_id=xml_id, record=record))
+            else:
+                self.env['ir.model.data']._load_xmlid(
+                    xml_id, using=self.env.db_alias)
+        if data_list:
+            self.env['ir.model.data']._update_xmlids(
+                data_list, using=self.env.db_alias)
 
 
 class IrModelRelation(models.BaseModel, TimeStampedModel):

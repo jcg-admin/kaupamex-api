@@ -36,9 +36,11 @@ Qué haría fallar a cada control
 
 ``test_updating_a_changed_row_refreshes_updated_at``
     ``QuerySet.update()`` **no** dispara ``auto_now``. La fuente sí fija
-    ``write_date=now()`` en su ``UPDATE`` crudo (``:1968``), así que omitirlo
+    ``write_date=now()`` en su ``UPDATE`` crudo (``:1970``), así que omitirlo
     dejaría la marca de tiempo congelada — divergencia silenciosa.
 """
+
+import datetime
 
 import pytest
 from django.db.models.signals import post_save
@@ -79,6 +81,10 @@ class SaveHookProbe:
 
 def _relations():
     return Environment(uid=SUPERUSER_ID)['ir.model.relation']
+
+
+def _constraints():
+    return Environment(uid=SUPERUSER_ID)['ir.model.constraint']
 
 
 def _module(name):
@@ -143,7 +149,7 @@ class TestReflectConstraintWritesBelowTheOrm:
         _module('prueba_camino_con')
         _anchor_model()
         with SaveHookProbe(IrModelConstraint) as probe:
-            row = IrModelConstraint._reflect_constraint(
+            row = _constraints()._reflect_constraint(
                 ResDeviceLog,
                 'con_camino_a',
                 'u',
@@ -152,13 +158,13 @@ class TestReflectConstraintWritesBelowTheOrm:
                 message='dup',
             )
         assert probe.calls == 0
-        assert row.pk is not None
+        assert row.id
         assert row.definition == 'unique(name)'
 
     def test_updating_does_not_fire_the_save_hook(self, db):
         _module('prueba_camino_con2')
         _anchor_model()
-        IrModelConstraint._reflect_constraint(
+        _constraints()._reflect_constraint(
             ResDeviceLog,
             'con_camino_b',
             'u',
@@ -166,7 +172,7 @@ class TestReflectConstraintWritesBelowTheOrm:
             'prueba_camino_con2',
         )
         with SaveHookProbe(IrModelConstraint) as probe:
-            row = IrModelConstraint._reflect_constraint(
+            row = _constraints()._reflect_constraint(
                 ResDeviceLog,
                 'con_camino_b',
                 'u',
@@ -176,20 +182,20 @@ class TestReflectConstraintWritesBelowTheOrm:
         assert probe.calls == 0
         assert row is not None
         assert row.definition == 'unique(other)'
-        stored = IrModelConstraint.objects.get(pk=row.pk)
+        stored = IrModelConstraint.objects.get(pk=row.id)
         assert stored.definition == 'unique(other)'
 
     def test_an_unchanged_row_is_not_touched(self, db):
         _module('prueba_camino_con3')
         _anchor_model()
-        IrModelConstraint._reflect_constraint(
+        _constraints()._reflect_constraint(
             ResDeviceLog,
             'con_camino_c',
             'u',
             'unique(name)',
             'prueba_camino_con3',
         )
-        again = IrModelConstraint._reflect_constraint(
+        again = _constraints()._reflect_constraint(
             ResDeviceLog,
             'con_camino_c',
             'u',
@@ -201,23 +207,28 @@ class TestReflectConstraintWritesBelowTheOrm:
     def test_updating_a_changed_row_refreshes_updated_at(self, db):
         _module('prueba_camino_con4')
         _anchor_model()
-        created = IrModelConstraint._reflect_constraint(
+        created = _constraints()._reflect_constraint(
             ResDeviceLog,
             'con_camino_d',
             'u',
             'unique(name)',
             'prueba_camino_con4',
         )
-        before = IrModelConstraint.objects.get(pk=created.pk).write_date
-        IrModelConstraint._reflect_constraint(
+        # El ``UPDATE`` de la fuente fija ``write_date=now() AT TIME ZONE
+        # 'UTC'`` (``odoo19c: ir_model.py:1970``), y ``now()`` es el inicio de
+        # la transacción: dentro de una prueba el alta y la modificación
+        # comparten instante. Se envejece la fila para que el refresco se vea.
+        old = datetime.datetime(2000, 1, 1, tzinfo=datetime.timezone.utc)
+        IrModelConstraint.objects.filter(pk=created.id).update(write_date=old)
+        _constraints()._reflect_constraint(
             ResDeviceLog,
             'con_camino_d',
             'u',
             'unique(other)',
             'prueba_camino_con4',
         )
-        after = IrModelConstraint.objects.get(pk=created.pk).write_date
-        assert after > before
+        after = IrModelConstraint.objects.get(pk=created.id).write_date
+        assert after > old
 
 
 class TestReflectInheritsWritesBelowTheOrm:
