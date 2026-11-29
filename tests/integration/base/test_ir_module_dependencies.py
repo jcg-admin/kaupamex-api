@@ -66,18 +66,32 @@ class TestComputeDepend:
         edge = _edges(DEP).search([('name', '=', 'addon_que_no_esta')])
         assert not edge.depend_id
 
-    def test_the_batch_resolves_every_edge_in_one_query(
-        self, catalogue, django_assert_num_queries
+    def test_the_compute_runs_once_over_the_batch(
+        self, catalogue, monkeypatch
     ):
-        """La forma de lote de la fuente, medida.
+        """La forma de lote de la fuente, medida por invocaciones.
 
-        Sin ella, resolver N aristas cuesta N consultas. Si el cómputo se
-        reescribiera por registro, el conteo sube y el caso cae.
+        ``Field.__get__`` calcula sobre la ventana de prelectura
+        (``odoo19c: odoo/orm/fields.py:1741``), y ``_compute_depend`` hace un
+        solo ``search`` para todos los nombres. Qué lo haría fallar: calcular
+        sobre la fila pedida, que invoca el método una vez por arista.
+
+        No se cuentan consultas: leer ``name`` es lectura de columna, que en
+        este puerto va por fila (divergencia declarada, #306); contarlas
+        mediría eso y no el lote.
         """
+        calls = []
+        original = IrModuleDependency._compute_depend
+
+        def spy(self):
+            calls.append(len(self))
+            return original(self)
+
+        monkeypatch.setattr(IrModuleDependency, '_compute_depend', spy)
         edges = _edges(DEP).search([])
         assert len(edges) == 2
-        with django_assert_num_queries(1):
-            resolved = edges.mapped('depend_id')
+        resolved = edges.mapped('depend_id')
+        assert calls == [2]
         assert set(resolved.ids) == {catalogue['base'].pk,
                                      catalogue['product'].pk}
 

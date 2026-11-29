@@ -1069,6 +1069,16 @@ class IrModuleDependency(models.BaseModel, TimeStampedModel):
     #: que añadir un estado al módulo no deje esta lista atrás.
     DEP_STATES = IrModule.STATES + [('unknown', 'Desconocido')]
 
+    #: ≙ depend_id (odoo19c: ir_module.py:1012-1013): el módulo que
+    #: corresponde a la dependencia, sin columna.
+    depend_id = fields.Many2one(
+        IrModule, string='Dependency', store=False,
+        compute='_compute_depend', search='_search_depend',
+        on_delete=models.DO_NOTHING, related_name='+')
+    #: ≙ state (odoo19c: ir_module.py:1014).
+    state = fields.Selection(
+        DEP_STATES, string='Status', store=False, compute='_compute_state')
+
     auto_install_required = fields.Boolean(
         default=True,
         help_text='Odoo auto_install_required: si esta dependencia bloquea la '
@@ -1085,75 +1095,44 @@ class IrModuleDependency(models.BaseModel, TimeStampedModel):
     def __str__(self):
         return f'{self.module.name} → {self.name}'
 
+    @api.depends('name')
     def _compute_depend(self):
         """≙ ``_compute_depend`` (``odoo19c: ir_module.py:1021-1030``).
 
-        Resuelve el nombre de la dependencia contra el catálogo. Devuelve
-        ``None`` cuando el addon nombrado no está en él — que es el caso que
-        justifica que esta tabla guarde un nombre y no una FK: la arista existe
-        aunque su destino todavía no.
-
-        **Divergencia de mecanismo, declarada:** la fuente lo declara campo
-        computado (``depend_id``) y aquí es un método. Un campo computado no
-        almacenado resuelve aquí **por registro**; la fuente resuelve **el
-        lote entero con una consulta** e indexa por nombre, que es justo lo
-        que evita el N+1. Se conserva la forma de la fuente: el lote se
-        resuelve con ``_compute_depend_batch``,
-        y este método es su caso de un elemento.
+        Resuelve el lote entero con una consulta e indexa por nombre: sin esa
+        forma, resolver N aristas costaría N consultas. Una arista cuyo nombre
+        no está en el catálogo queda vacía — el caso que justifica que la
+        tabla guarde un nombre y no una FK.
         """
-        return type(self)._compute_depend_batch([self])[self.pk]
+        # retrieve all modules corresponding to the dependency names
+        names = {dep.name for dep in self}
+        mods = self.env['ir.module.module'].search([('name', 'in', names)])
 
-    @classmethod
-    def _compute_depend_batch(cls, dependencies):
-        """El lote de ``_compute_depend``, con una sola consulta.
+        # index modules by name, and assign dependencies
+        name_mod = {mod.name: mod for mod in mods}
+        for dep in self:
+            dep.depend_id = name_mod.get(dep.name)
 
-        Es la forma de la fuente —``search`` de todos los nombres, índice por
-        nombre, asignación en bucle— y la razón de portarla es medible: sin
-        ella, resolver N aristas cuesta N consultas.
+    def _search_depend(self, operator, value):
+        """≙ ``_search_depend`` (``odoo19c: ir_module.py:1032-1036``).
+
+        Traduce una búsqueda por módulo destino a una por nombre, que es la
+        columna que esta tabla sí tiene.
         """
-        dependencies = list(dependencies)
-        if not dependencies:
-            return {}
-        aliases = {dependency._state.db
-                   or router.db_for_read(IrModule, instance=dependency)
-                   for dependency in dependencies}
-        if len(aliases) != 1:
-            raise ValidationError(
-                'A dependency batch must belong to one database')
-        using = aliases.pop()
-        names = {dependency.name for dependency in dependencies}
-        modules = IrModule.objects.using(using).filter(name__in=names)
-        by_name = {module.name: module for module in modules}
-        return {dependency.pk: by_name.get(dependency.name)
-                for dependency in dependencies}
+        if operator not in ('in', 'any'):
+            return NotImplemented
+        modules = self.env['ir.module.module'].browse(value)
+        return [('name', 'in', modules.mapped('name'))]
 
-    @classmethod
-    def _search_depend(cls, value):
-        """≙ ``_search_depend`` (``odoo19c: ir_module.py:1032-1037``).
-
-        Traduce una búsqueda por módulo destino a una búsqueda por nombre, que
-        es la columna que esta tabla sí tiene.
-
-        La fuente recibe además un ``operator`` y devuelve ``NotImplemented``
-        para todo lo que no sea ``in``/``any``. Aquí el operador no es
-        parámetro: el único que este stack construye es la pertenencia, y
-        aceptar uno para rechazarlo declararía una superficie que no existe.
-        """
-        names = list(IrModule.objects.filter(
-            pk__in=[getattr(module, 'pk', module) for module in value]
-        ).values_list('name', flat=True))
-        return cls.objects.filter(name__in=names)
-
+    @api.depends('depend_id.state')
     def _compute_state(self):
         """≙ ``_compute_state`` (``odoo19c: ir_module.py:1038-1041``).
 
-        El estado de la dependencia **es** el del módulo al que apunta; si no
-        apunta a ninguno, es ``unknown``. Sin esta caída, una arista huérfana
-        heredaría el default del campo y se leería como "no instalado", que es
-        un estado distinto de "no sé si existe".
+        Una arista huérfana es ``unknown``, no ``uninstalled``: "no sé si
+        existe" es un hecho distinto de "está y no se instaló".
         """
-        depend = self._compute_depend()
-        return depend.state if depend is not None else 'unknown'
+        for dependency in self:
+            dependency.state = dependency.depend_id.state or 'unknown'
 
     @classmethod
     def all_dependencies(cls, module_names):
@@ -1215,6 +1194,16 @@ class IrModuleExclusion(models.BaseModel, TimeStampedModel):
         help_text='Nombre técnico del addon excluido.',
     )
 
+    #: ≙ exclusion_id (odoo19c: ir_module.py:1077-1078).
+    exclusion_id = fields.Many2one(
+        IrModule, string='Exclusion Module', store=False,
+        compute='_compute_exclusion', search='_search_exclusion',
+        on_delete=models.DO_NOTHING, related_name='+')
+    #: ≙ state (odoo19c: ir_module.py:1079).
+    state = fields.Selection(
+        IrModuleDependency.DEP_STATES, string='Status', store=False,
+        compute='_compute_state')
+
     class Meta:
         db_table = 'ir_module_module_exclusion'
         unique_together = [('module_id', 'name')]
@@ -1222,6 +1211,7 @@ class IrModuleExclusion(models.BaseModel, TimeStampedModel):
         verbose_name = 'Exclusión de módulo'
         verbose_name_plural = 'Exclusiones de módulo'
 
+    @api.depends('name')
     def _compute_exclusion(self):
         """≙ ``_compute_exclusion`` (``odoo19c: ir_module.py:1082-1090``).
 
@@ -1229,21 +1219,27 @@ class IrModuleExclusion(models.BaseModel, TimeStampedModel):
         arista. La fuente las declara por separado y no las factoriza; se
         conserva esa separación en vez de inventar un mixin que allá no existe.
         """
-        using = self._state.db or router.db_for_read(IrModule, instance=self)
-        return IrModule.objects.using(using).filter(name=self.name).first()
+        # retrieve all modules corresponding to the exclusion names
+        names = {excl.name for excl in self}
+        mods = self.env['ir.module.module'].search([('name', 'in', names)])
 
-    @classmethod
-    def _search_exclusion(cls, value):
+        # index modules by name, and assign dependencies
+        name_mod = {mod.name: mod for mod in mods}
+        for excl in self:
+            excl.exclusion_id = name_mod.get(excl.name)
+
+    def _search_exclusion(self, operator, value):
         """≙ ``_search_exclusion`` (``odoo19c: ir_module.py:1092-1096``)."""
-        names = list(IrModule.objects.filter(
-            pk__in=[getattr(module, 'pk', module) for module in value]
-        ).values_list('name', flat=True))
-        return cls.objects.filter(name__in=names)
+        if operator not in ('in', 'any'):
+            return NotImplemented
+        modules = self.env['ir.module.module'].browse(value)
+        return [('name', 'in', modules.mapped('name'))]
 
+    @api.depends('exclusion_id.state')
     def _compute_state(self):
         """≙ ``_compute_state`` (``odoo19c: ir_module.py:1098-1102``)."""
-        excluded = self._compute_exclusion()
-        return excluded.state if excluded is not None else 'unknown'
+        for exclusion in self:
+            exclusion.state = exclusion.exclusion_id.state or 'unknown'
 
     def __str__(self):
         return f'{self.module.name} ⊥ {self.name}'

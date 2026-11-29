@@ -1843,7 +1843,45 @@ class FieldDescriptor(DeferredAttribute):
                     field.convert_to_cache(
                         False, instance, validate=False))
             else:
-                field.compute_value(instance)
+                # ``:1741-1748`` — se calcula sobre la ventana de prelectura,
+                # o sobre la fila sola si el campo es recursivo; ante
+                # ``AccessError``/``MissingError`` del lote, sobre la fila.
+                # Sólo un recordset de ``BaseModel`` con id real tiene
+                # ventana: una fila de Django o una ``NewId`` se calcula sola.
+                recs = instance
+                if (getattr(instance, '_ids', None) is not None
+                        and record_id
+                        and not isinstance(record_id, NewId)
+                        and not getattr(field, 'recursive', False)):
+                    recs = field._to_prefetch(instance)
+                try:
+                    field.compute_value(recs)
+                    fallback_single = False
+                except (AccessError, MissingError):
+                    if recs is instance:
+                        raise
+                    fallback_single = True
+                if fallback_single:
+                    field.compute_value(instance)
+                    recs = instance
+                if recs is not instance:
+                    # ``:1750-1757`` para el resto del lote: lo que el
+                    # cómputo no asignó recibe el valor nulo. La fila pedida
+                    # sigue por la rama de abajo, que conserva sus casos.
+                    others = tuple(
+                        id_ for id_ in field._cache_missing_ids(recs)
+                        if id_ != record_id)
+                    if others:
+                        if (getattr(field, 'readonly', False)
+                                and not field.store):
+                            raise ValueError(
+                                f'Compute method failed to assign '
+                                f'{instance._meta.label}{others!r}.'
+                                f'{field.name}')
+                        field._update_cache(
+                            others,
+                            field.convert_to_cache(
+                                False, instance, validate=False))
                 cache_missing = (
                     record_id not in field._get_cache(environment)
                     if isinstance(record_id, NewId)
@@ -4951,12 +4989,19 @@ def _field_to_prefetch(self, record):
     ya en la caché del campo, acotadas a ``PREFETCH_MAX``. Que la fila pedida
     vaya primero es del contrato: ``expand_ids`` la emite antes que ninguna,
     así que el recorte por el tope nunca la deja fuera.
+
+    Un recordset de ``BaseModel`` recibe un recordset, como el
+    ``record.browse(...)`` de la fuente, para que el cómputo que lo recibe
+    (``Field.__get__``, ``:1741``) vea el lote entero. Una fila de Django,
+    que no tiene recordset, recibe el ``QuerySet`` de esas filas.
     """
     ids = expand_ids(record.pk, getattr(record, '_prefetch_ids', ()) or ())
     field_cache = self._get_cache(get_environment())
     pending = (id_ for id_ in ids if id_ not in field_cache)
-    return browse(model_of(record),
-                  list(itertools.islice(pending, PREFETCH_MAX)))
+    window = list(itertools.islice(pending, PREFETCH_MAX))
+    if getattr(record, '_ids', None) is not None:
+        return record.browse(window)
+    return browse(model_of(record), window)
 
 
 def _field_determine_group_expand(self, records, values, domain):
