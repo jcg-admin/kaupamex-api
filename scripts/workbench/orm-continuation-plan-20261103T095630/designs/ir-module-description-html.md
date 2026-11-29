@@ -70,3 +70,27 @@ medida en `odoo-tools@abe4040ec1`.
 | dependencia `docutils==0.20.1` | `pyproject.toml` | `odoo19c: requirements.txt:16` |
 
 Prueba: `tests/unit/base/test_ir_module_description_html.py`.
+
+## Anulaciones, medidas
+
+Sobre `tests/unit/base/test_ir_module_description_html.py` (4 casos), con
+`annul-desc.py`. La restauración, comprobada con `cmp`, dio `True`.
+
+| Retirado | Casos que caen |
+|---|---|
+| `MyFilterMessages` de `get_transforms` | `test_rest_description_becomes_html_without_system_messages`, `test_writer_transforms_are_the_source_ones` |
+| lectura de `static/description/index.html` | `test_static_index_wins_and_relative_src_is_rewritten` |
+| reescritura del `src` relativo | `test_static_index_wins_and_relative_src_is_rewritten` |
+
+`test_a_module_without_index_or_description_gives_no_text` es control: fija
+que un módulo vacío no produce mensajes de sistema, y ninguna anulación lo
+tumba.
+
+El `# noqa: BLE001` que la fuente lleva en `except Exception` no se copia:
+la regla BLE no está activa aquí y el pragma sería inerte (precedente
+`8c92c13d`).
+
+## Dependencia, medida al instalar
+
+`uv lock` resolvió `docutils v0.20.1` y `uv sync` lo instaló; la fuente
+importa `writer_aux.Admonitions`, que existe en esa versión.

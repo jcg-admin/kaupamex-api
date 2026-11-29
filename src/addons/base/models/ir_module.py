@@ -8,16 +8,23 @@ la preparación del esquema, los hooks ni la composición efectiva del registro.
 import base64
 import functools
 import logging
+import os
 import shutil
 import typing
 from textwrap import dedent
 
 import api
 import fields
+import lxml.html
 import models
 from django.apps import apps
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import router, transaction
+from docutils import nodes
+from docutils.core import publish_string
+from docutils.transforms import Transform, writer_aux
+from docutils.writers.html4css1 import Writer
+from markupsafe import Markup
 
 from addons.base.models.ir_http import get_current_request
 from addons.base.models.timestamped_mixin import TimeStampedModel
@@ -28,6 +35,7 @@ from modules.module import (Manifest, adapt_version,
 from modules.module_graph import ModuleGraph
 from orm.environments import is_system
 from tools.cache import ormcache
+from tools.mail import html_sanitize
 from tools.misc import file_open, get_flag
 from tools.sql import SQL
 
@@ -179,6 +187,44 @@ class IrModuleCategory(models.BaseModel, TimeStampedModel):
         return self.name
 
 
+class MyFilterMessages(Transform):
+    """
+    Custom docutils transform to remove `system message` for a document and
+    generate warnings.
+
+    (The standard filter removes them based on some `report_level` passed in
+    the `settings_override` dictionary, but if we use it, we can't see them
+    and generate warnings.)
+
+    ≙ ``odoo19c: odoo/addons/base/models/ir_module.py:107-128``.
+    """
+    default_priority = 870
+
+    def apply(self):
+        # Use `findall()` if available (docutils >= 0.20), otherwise fallback
+        # to `traverse()`. This ensures compatibility across environments
+        # with different docutils versions.
+        if hasattr(self.document, 'findall'):
+            nodes_iter = self.document.findall(nodes.system_message)
+        else:
+            nodes_iter = self.document.traverse(nodes.system_message)
+
+        for node in nodes_iter:
+            _logger.debug("docutils' system message present: %s", str(node))
+            node.parent.remove(node)
+
+
+class MyWriter(Writer):
+    """
+    Custom docutils html4ccs1 writer that doesn't add the warnings to the
+    output document.
+
+    ≙ ``odoo19c: odoo/addons/base/models/ir_module.py:131-137``.
+    """
+    def get_transforms(self):
+        return [MyFilterMessages, writer_aux.Admonitions]
+
+
 class IrModule(models.BaseModel, TimeStampedModel):
     """Un addon del árbol, con la metadata que declara su ``__manifest__.py``.
 
@@ -210,7 +256,7 @@ class IrModule(models.BaseModel, TimeStampedModel):
 
     La ruta fuente de categoría también se conserva sin un tope arbitrario.
 
-    Cobertura de campos — 27 de 31, medida
+    Cobertura de campos — 28 de 31, medida
     ======================================
 
     ``odoo19c: odoo/addons/base/models/ir_module.py:158-330`` declara **31**
@@ -221,10 +267,11 @@ class IrModule(models.BaseModel, TimeStampedModel):
     con los nombres «incorrectos» que la fuente declara a propósito; el valor
     histórico desconocido permanece NULL: no se infiere del catálogo.
 
-    Faltan **4**: ``description_html`` (QWeb) y los tres ``*_by_module``
-    (introspección de menús, vistas e informes). Su porte cuelga de
-    TASK-API-0397. ``icon_image`` e ``icon_flag`` se portaron con
-    ``_get_icon_image`` (``designs/ir-module-icon-image.md``).
+    Faltan **3**: los tres ``*_by_module`` (introspección de menús, vistas
+    e informes). Su porte cuelga de TASK-API-0397. ``icon_image`` e
+    ``icon_flag`` se portaron con ``_get_icon_image``
+    (``designs/ir-module-icon-image.md``), y ``description_html`` con
+    ``_get_desc`` (``designs/ir-module-description-html.md``).
 
     .. note:: Este párrafo decía «9 de 31» y «``exclusion_ids`` sin portar».
        Las dos cosas quedaron atrás: el modelo de exclusiones se portó, y
@@ -313,6 +360,8 @@ class IrModule(models.BaseModel, TimeStampedModel):
         help_text='Odoo icon: la RUTA del icono, no el binario. El binario es '
                   'icon_image, computado.',
     )
+    description_html = fields.Html(
+        string='Description HTML', compute='_get_desc')
     icon_image = fields.Binary(string='Icon', compute='_get_icon_image')
     icon_flag = fields.Char(string='Flag', compute='_get_icon_image')
     to_buy = fields.Boolean(
@@ -518,6 +567,51 @@ class IrModule(models.BaseModel, TimeStampedModel):
         if isinstance(name, Manifest):
             return name
         return {}
+
+    @api.depends('name', 'description')
+    def _get_desc(self):
+        """≙ ``_get_desc`` (``odoo19c: ir_module.py:175-209``)."""
+        def _apply_description_images(doc):
+            html = lxml.html.document_fromstring(doc)
+            for element, _attribute, _link, _pos in html.iterlinks():
+                if (element.get('src') and '//' not in element.get('src')
+                        and 'static/' not in element.get('src')):
+                    element.set('src', "/%s/static/description/%s" % (
+                        module.name, element.get('src')))
+            return html_sanitize(
+                lxml.html.tostring(html, encoding='unicode'))
+
+        for module in self:
+            if not module.name:
+                module.description_html = False
+                continue
+            path = os.path.join(module.name, 'static/description/index.html')
+            try:
+                with file_open(path, 'rb') as desc_file:
+                    doc = desc_file.read().decode()
+                    module.description_html = _apply_description_images(doc)
+            except FileNotFoundError:
+                overrides = {
+                    'embed_stylesheet': False,
+                    'doctitle_xform': False,
+                    'output_encoding': 'unicode',
+                    'xml_declaration': False,
+                    'file_insertion_enabled': False,
+                }
+                raw_description = module.description or ''
+
+                try:
+                    output = publish_string(
+                        source=raw_description, settings_overrides=overrides,
+                        writer=MyWriter())
+                except Exception as e:
+                    _logger.warning(
+                        "Failed to render module description for %s: %s. "
+                        "Falling back to raw description.", module.name, e)
+                    output = (Markup('<pre><code>%s</code></pre>')
+                              % raw_description)
+
+                module.description_html = _apply_description_images(output)
 
     @api.depends('icon')
     def _get_icon_image(self):

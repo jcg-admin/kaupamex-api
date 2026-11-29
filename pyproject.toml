@@ -61,6 +61,10 @@ dependencies = [
     # lxml.html.clean (odoo19c: odoo/tools/mail.py:21-29), que desde
     # lxml 5.2 es el paquete aparte lxml_html_clean.
     "lxml-html-clean>=0.4.6",
+    # Descripcion de modulo en HTML: ir.module.module convierte su reST con
+    # docutils (odoo19c: odoo/addons/base/models/ir_module.py:12-15), en la
+    # version que la referencia fija (odoo19c: requirements.txt:16).
+    "docutils==0.20.1",
     # Aritmetica de calendario para el cargador de datos XML: el contexto de
     # evaluacion de `tools/convert.py` expone `relativedelta` a las expresiones
     # de un archivo de datos, tal cual la referencia
