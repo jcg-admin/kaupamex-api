@@ -1,0 +1,94 @@
+# El comando `update_module_list` delega en `IrModule.update_list`
+
+Sucesora de `designs/ir-module-update-list.md` (unidad
+`update-module-list-delegates-0397`, TASK-API-0397). Referencia medida en
+`odoo-tools@abe4040ec1`.
+
+## Contrato de la referencia
+
+`odoo19c: odoo/addons/base/models/ir_module.py:785-821`: el recorrido del
+catálogo es `update_list`, y nada más lo reimplementa. En la fuente lo
+invocan la carga de módulos y el botón de la vista; no existe un segundo
+recorrido con lectores de manifiesto propios.
+
+## Estado del puerto, medido
+
+`src/addons/base/management/commands/update_module_list.py` reimplementa
+el recorrido con `read_manifest` y `values_from_manifest`
+(`addons/authz/declaration.py`) y `Command._sync_dependencies`. Son tres
+piezas que duplican `Manifest.all_addon_manifests`, `get_values_from_terp`
+y `_update_dependencies`, ya portadas. Divergencias medidas de esa
+reimplementación frente a la fuente:
+
+| Comportamiento | Comando | Fuente |
+|---|---|---|
+| qué cuenta como «actualizado» | cualquier valor cambiado | versión del manifiesto mayor que `latest_version` (`:808`) |
+| `maintainer`/`contributors` ausentes | `''` | `False` (`:752-768`) |
+| países y exclusiones | no se sincronizan | `_update_from_terp` (`:823-827`) |
+
+Lo que el comando tiene y la fuente no, y que se conserva porque es
+superficie de operación del Consumer, no recorrido:
+
+- `--database` y la transacción sobre ese alias;
+- `--dry-run`;
+- el informe con denominador (`h-api-649`) y el de `auto_install`;
+- `validate_category_paths` antes de escribir;
+- dos columnas que la fuente no almacena y que sirve el contrato HTTP de
+  `controllers/module_catalogue.py:24`: `version` (la del manifiesto, que
+  en la fuente es el calculado `installed_version`, `:212-215`) y
+  `category_path` (la ruta cruda del manifiesto).
+
+## Cómo se vincula al alias — medido
+
+`Environment(using, SUPERUSER_ID, {})` como gestor fija `_cr` al alias
+(`orm/environments.py:1087-1089`); el router lee `get_current_cr()` antes
+que la empresa (`orm/routers.py:205-207`), y `Environment.execute_query`
+usa `db_alias` (`:1640-1646`). La carga de módulos ya opera así
+(`modules/loading.py:261`). Bajo ese entorno, `create`, `search`,
+`execute_query` y la invalidación de `update_list` caen en el alias.
+
+## Lo que esta unidad hace
+
+1. `Command._refresh` abre `Environment(using, SUPERUSER_ID, {})` dentro de
+   `transaction.atomic(using=using)`, bloquea las filas como hoy, valida
+   las rutas de categoría y llama a `env['ir.module.module'].update_list()`;
+   el informe publica `[actualizados, añadidos]` de su retorno.
+2. Después escribe `version` y `category_path` (las dos columnas propias
+   del contrato HTTP) desde el manifiesto, por nombre, en ese alias.
+3. `--dry-run` ejecuta lo mismo y revierte con
+   `transaction.set_rollback(True, using=using)`: los conteos son los
+   reales y no queda escritura.
+4. Se retiran `Command._sync_dependencies` y el uso de `read_manifest` y
+   `values_from_manifest` en el comando. `values_from_manifest` sigue
+   vivo para `tests/integration/base/test_ir_module_manifest.py`; su
+   destino es decisión aparte (no tiene otro consumidor de producción).
+
+## Pruebas
+
+Las pruebas del comando que fijan la reimplementación se ajustan al
+contrato de la fuente, y se declara cada ajuste:
+
+- el fixture `manifests` de
+  `tests/integration/base/test_module_catalog_database.py` sustituía
+  `read_manifest`, `get_modules` y `get_module_path` del comando; pasa a
+  escribir los manifiestos en una raíz temporal con
+  `modules.module.ADDONS_PATHS` y limpiar la caché de
+  `Manifest._get_manifest_from_addons`, como
+  `tests/unit/base/test_ir_module_update_list.py`;
+- `test_catalog_refresh_is_atomic_on_dependency_failure` parcheaba
+  `Command._sync_dependencies`; pasa a parchear
+  `IrModule._update_dependencies`, que es donde vive la escritura de
+  dependencias en la fuente;
+- se añade una prueba con un segundo alias registrado que comprueba que la
+  delegación escribe en él y no en `default`.
+
+## Medido
+
+| Símbolo | Archivo | Fuente |
+|---|---|---|
+| `Command._refresh` | `src/addons/base/management/commands/update_module_list.py` | `odoo19c: odoo/addons/base/models/ir_module.py:785-821` |
+| `Command._sync_dependencies` (retirado) | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:829-840` |
+
+Pruebas: `tests/integration/base/test_module_catalog_database.py`,
+`tests/unit/base/test_update_module_list_roots.py`,
+`tests/unit/base/test_update_module_list_auto_install.py`.
