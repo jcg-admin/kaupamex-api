@@ -1154,17 +1154,46 @@ class Environment(abc.Mapping):
 
     # --- empresa, idioma, zona --------------------------------------------
 
+    def _allowed_company_ids(self):
+        """Los ids de ``allowed_company_ids`` del contexto, validados.
+
+        ≙ la comprobación que la fuente repite en ``company`` y
+        ``companies`` (``odoo19c: odoo/orm/environments.py:236-241`` y
+        ``:266-271``): fuera de ``sudo``, cada id tiene que estar entre las
+        empresas del usuario. Sin la clave devuelve ``None`` y quien llama
+        cae al canal de empresa activa, que aquí cumple el papel del
+        respaldo ``self.user.company_id`` de la fuente.
+        """
+        company_ids = self.context.get('allowed_company_ids', [])
+        if not company_ids:
+            return None
+        if not self.su:
+            user = self.user
+            user_company_ids = user._get_company_ids() if user else ()
+            if set(company_ids) - set(user_company_ids):
+                raise AccessError(
+                    'Access to unauthorized or invalid companies.')
+        return list(company_ids)
+
     @property
     def company_id(self):
         """La PK de la empresa activa — el eje que la fuente resuelve en
         ``env.company.id``. Se expone aparte porque aquí el canal guarda la
         PK y materializar el registro cuesta una consulta."""
+        company_ids = self._allowed_company_ids()
+        if company_ids:
+            return company_ids[0]
         return get_current_company()
 
     @property
     def company(self):
-        """≙ ``env.company`` (``:236``) — el registro de la empresa activa."""
-        company_id = get_current_company()
+        """≙ ``env.company`` (``odoo19c: odoo/orm/environments.py:215-243``).
+
+        Docstring de la fuente: *"Return the current company (as an
+        instance). If not specified in the context (`allowed_company_ids`),
+        fallback on current user main company."*
+        """
+        company_id = self.company_id
         if company_id is None:
             return None
         model = registry.MODELS_BY_NAME.get('res.company')
@@ -1174,8 +1203,13 @@ class Environment(abc.Mapping):
 
     @property
     def companies(self):
-        """≙ ``env.companies`` (``:262``) — las empresas activas."""
-        ids = get_current_companies()
+        """≙ ``env.companies`` (``odoo19c: odoo/orm/environments.py:245-283``).
+
+        Docstring de la fuente: *"Return a recordset of the enabled companies
+        by the user. If not specified in the context(`allowed_company_ids`),
+        fallback on current user companies."*
+        """
+        ids = self._allowed_company_ids() or get_current_companies()
         model = registry.MODELS_BY_NAME.get('res.company')
         if model is None or not ids:
             return []
