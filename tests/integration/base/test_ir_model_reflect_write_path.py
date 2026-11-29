@@ -52,6 +52,8 @@ from addons.base.models.ir_model import (
 from addons.base.models.ir_module import IrModule
 from addons.base.models.res_device import ResDeviceLog
 from orm import registry
+from orm.environments import Environment
+from orm.utils import SUPERUSER_ID
 
 pytestmark = pytest.mark.integration
 
@@ -73,6 +75,10 @@ class SaveHookProbe:
 
     def _count(self, **_kwargs):
         self.calls += 1
+
+
+def _relations():
+    return Environment(uid=SUPERUSER_ID)['ir.model.relation']
 
 
 def _module(name):
@@ -109,22 +115,22 @@ class TestReflectRelationWritesBelowTheOrm:
         _module('prueba_camino_rel')
         _anchor_model()
         with SaveHookProbe(IrModelRelation) as probe:
-            row = IrModelRelation._reflect_relation(
+            _relations()._reflect_relation(
                 ResDeviceLog, 'tabla_camino_rel', 'prueba_camino_rel'
             )
         assert probe.calls == 0
-        assert row.pk is not None
+        assert IrModelRelation.objects.filter(
+            name='tabla_camino_rel').exists()
 
     def test_reflecting_twice_still_leaves_one_row(self, db):
         _module('prueba_camino_rel2')
         _anchor_model()
-        first = IrModelRelation._reflect_relation(
+        _relations()._reflect_relation(
             ResDeviceLog, 'tabla_camino_rel2', 'prueba_camino_rel2'
         )
-        second = IrModelRelation._reflect_relation(
+        _relations()._reflect_relation(
             ResDeviceLog, 'tabla_camino_rel2', 'prueba_camino_rel2'
         )
-        assert first.pk == second.pk
         assert (
             IrModelRelation.objects.filter(name='tabla_camino_rel2').count()
             == 1

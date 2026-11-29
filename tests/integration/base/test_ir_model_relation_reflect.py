@@ -41,12 +41,19 @@ from addons.base.models.ir_model import IrModel, IrModelRelation
 from addons.base.models.ir_module import IrModule
 from addons.base.models.res_device import ResDeviceLog
 from exceptions import AccessError
-from orm.environments import sudo
+from orm.environments import Environment, sudo
+from orm.utils import SUPERUSER_ID
 from orm import registry
 
 pytestmark = pytest.mark.integration
 
-TABLE = 'res_device_log_prueba_rel'
+#: Tabla intermedia real: sólo una tabla que existe cuenta como soltable
+#: (``table_exists``, ``:2041-2042``); el puerto no emite el ``DROP``.
+TABLE = 'ir_ui_view_group_rel'
+
+
+def _relations():
+    return Environment(uid=SUPERUSER_ID)['ir.model.relation']
 
 
 def _module(name):
@@ -74,30 +81,30 @@ class TestReflectRelation:
     """≙ ``_reflect_relation`` — el registro, no el DDL."""
 
     def test_it_records_the_table_with_its_model_and_module(self, db):
-        _module('prueba_rel_a')
+        module = _module('prueba_rel_a')
         _reflected_model()
-        row = IrModelRelation._reflect_relation(
+        _relations()._reflect_relation(
             ResDeviceLog, TABLE, 'prueba_rel_a'
         )
+        row = IrModelRelation.objects.get(name=TABLE)
         assert row.name == TABLE
-        assert row.module.name == 'prueba_rel_a'
+        assert row.module_id == module.pk
         assert row.model.model == registry.identity_of(ResDeviceLog)
 
     def test_reflecting_twice_leaves_one_row(self, db):
         _module('prueba_rel_b')
         _reflected_model()
-        first = IrModelRelation._reflect_relation(
+        _relations()._reflect_relation(
             ResDeviceLog, TABLE, 'prueba_rel_b'
         )
-        second = IrModelRelation._reflect_relation(
+        _relations()._reflect_relation(
             ResDeviceLog, TABLE, 'prueba_rel_b'
         )
-        assert first.pk == second.pk
         assert IrModelRelation.objects.filter(name=TABLE).count() == 1
 
     def test_an_unknown_module_is_refused_by_name(self, db):
         with pytest.raises(ValueError, match='prueba_rel_inexistente'):
-            IrModelRelation._reflect_relation(
+            _relations()._reflect_relation(
                 ResDeviceLog, TABLE, 'prueba_rel_inexistente'
             )
 
@@ -106,7 +113,7 @@ class TestReflectRelation:
         identity = registry.identity_of(ResDeviceLog)
         IrModel.objects.filter(model=identity).delete()
         with pytest.raises(ValueError, match=identity):
-            IrModelRelation._reflect_relation(
+            _relations()._reflect_relation(
                 ResDeviceLog, TABLE, 'prueba_rel_c'
             )
 
@@ -114,18 +121,19 @@ class TestReflectRelation:
 class TestModuleDataUninstall:
     """≙ ``_module_data_uninstall`` — su mitad de datos."""
 
-    def test_it_needs_administrator_access(self, db):
+    def test_it_needs_administrator_access(self, user):
         with pytest.raises(AccessError):
-            IrModelRelation._module_data_uninstall([])
+            _relations().with_user(user).browse()._module_data_uninstall()
 
     def test_a_table_of_the_batch_is_dropped_from_the_registry(self, db):
         module = _module('prueba_rel_d')
         _reflected_model()
         with sudo():
-            IrModelRelation._reflect_relation(
+            _relations()._reflect_relation(
                 ResDeviceLog, TABLE, 'prueba_rel_d'
             )
-            dropped = IrModelRelation._module_data_uninstall([module])
+            dropped = _relations().search(
+                [('module', 'in', [module.id])])._module_data_uninstall()
         assert dropped == [TABLE]
         assert not IrModelRelation.objects.filter(name=TABLE).exists()
 
@@ -134,13 +142,16 @@ class TestModuleDataUninstall:
         other = _module('prueba_rel_f')
         _reflected_model()
         with sudo():
-            IrModelRelation._reflect_relation(
+            _relations()._reflect_relation(
                 ResDeviceLog, TABLE, 'prueba_rel_e'
             )
-            IrModelRelation._reflect_relation(
+            _relations()._reflect_relation(
                 ResDeviceLog, TABLE, 'prueba_rel_f'
             )
-            dropped = IrModelRelation._module_data_uninstall([mine])
+            dropped = _relations().search(
+                [('module', 'in', [mine.id])])._module_data_uninstall()
         assert dropped == []
-        assert IrModelRelation.objects.filter(name=TABLE).count() == 2
-        assert other.pk is not None
+        # ``self.unlink()`` (``:2044``) borra el recordset entero; la guarda
+        # sólo protege la tabla.
+        assert list(IrModelRelation.objects.filter(name=TABLE).values_list(
+            'module_id', flat=True)) == [other.pk]

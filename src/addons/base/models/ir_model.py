@@ -230,6 +230,7 @@ from orm.utils import check_object_name, check_pg_name
 from tools.safe_eval import safe_eval
 from tools.cache import ormcache
 from tools.misc import OrderedSet, split_every
+from tools.sql import SQL, table_exists
 
 #: Tope de elementos por sentencia, ≙ ``cr.IN_MAX`` de la fuente. Acota
 #: el número de marcadores de un ``INSERT`` en lote: PostgreSQL admite
@@ -250,7 +251,8 @@ def _type_key(exported_name):
 
 #: Derivado del registro de campos, igual que ``fields.Field._by_type__`` en la
 #: referencia. Ver el docstring del módulo para el delta medido (``image``).
-FIELD_TYPES = sorted((_type_key(name), _type_key(name)) for name in _FIELD_NAMES)
+FIELD_TYPES = sorted(
+    (_type_key(name), _type_key(name)) for name in _FIELD_NAMES)
 
 #: Tipo interno de Django → clave de tipo Odoo. El dueño es
 #: :data:`orm.fields.DJANGO_TYPE_TO_TTYPE`, que consume ``type_for``; el
@@ -304,8 +306,8 @@ ACCESS_MODES = ('read', 'write', 'create', 'unlink')
 ACCESS_ERROR_HEADER = {
     'read': 'No tiene permiso para consultar registros de «%(document_kind)s» '
             '(%(document_model)s).',
-    'write': 'No tiene permiso para modificar registros de «%(document_kind)s» '
-             '(%(document_model)s).',
+    'write': 'No tiene permiso para modificar registros de '
+             '«%(document_kind)s» (%(document_model)s).',
     'create': 'No tiene permiso para crear registros de «%(document_kind)s» '
               '(%(document_model)s).',
     'unlink': 'No tiene permiso para borrar registros de «%(document_kind)s» '
@@ -333,7 +335,8 @@ class Base(models.Model):
 
 
 class Unknown(models.Model):
-    """``_unknown`` — sustituto de un campo relacional sin comodelo conocido."""
+    """``_unknown`` — sustituto de un campo relacional sin comodelo
+    conocido."""
 
     _name = '_unknown'
     _description = 'Unknown'
@@ -372,7 +375,8 @@ class IrModel(models.OriginMixin, TimeStampedModel):
     )
     order = fields.Char(
         max_length=255, default='id', verbose_name='Orden',
-        help_text='Expresión de ordenamiento; p. ej. "x_sequence asc, id desc".',
+        help_text='Expresión de ordenamiento; p. ej. "x_sequence asc, id '
+                  'desc".',
     )
     info = fields.Text(blank=True, default='', verbose_name='Información')
     state = fields.Selection(
@@ -380,9 +384,11 @@ class IrModel(models.OriginMixin, TimeStampedModel):
         verbose_name='Tipo',
     )
     abstract = fields.Boolean(default=False, verbose_name='Modelo abstracto')
-    transient = fields.Boolean(default=False, verbose_name='Modelo transitorio')
+    transient = fields.Boolean(
+        default=False, verbose_name='Modelo transitorio')
     fold_name = fields.Char(
-        max_length=120, blank=True, default='', verbose_name='Campo de plegado',
+        max_length=120, blank=True, default='',
+        verbose_name='Campo de plegado',
         help_text='En una vista Kanban por columnas de este modelo, el campo '
                   'booleano que decide qué columna se pliega por defecto.',
     )
@@ -495,7 +501,8 @@ class IrModel(models.OriginMixin, TimeStampedModel):
 
     @classmethod
     def _check_manual_name(cls, name):
-        """Rechaza un nombre personalizado sin el prefijo — ``_check_manual_name``.
+        """Rechaza un nombre personalizado sin el prefijo —
+        ``_check_manual_name``.
 
         ≙ ``odoo19c: ir_model.py:499-501``, con su mensaje: *"The model name
         must start with 'x_'."*
@@ -505,7 +512,8 @@ class IrModel(models.OriginMixin, TimeStampedModel):
                 "El nombre del modelo debe empezar con 'x_'.")
 
     def _check_model_name(self):
-        """El nombre del modelo — ``_check_model_name`` (``odoo19c: :270-275``).
+        """El nombre del modelo — ``_check_model_name`` (``odoo19c:
+        :270-275``).
 
         Dos comprobaciones, las de la fuente y en su orden: si la fila es
         personalizada, el prefijo; y siempre, que el nombre esté en el
@@ -622,7 +630,8 @@ class IrModel(models.OriginMixin, TimeStampedModel):
         return record.pk, record.display_name
 
     def save(self, *args, **kwargs):
-        """Enganche de Django — ≙ ``create`` (``:400-413``) y ``write`` (``:483-497``).
+        """Enganche de Django — ≙ ``create`` (``:400-413``) y ``write``
+        (``:483-497``).
 
         De ``write`` se porta la guarda que importa: **cuatro campos no se
         modifican** una vez escrita la fila —``model``, ``state``, ``abstract``
@@ -648,7 +657,8 @@ class IrModel(models.OriginMixin, TimeStampedModel):
             previous = self._origin
             if previous is not None:
                 for field_name in ('model', 'state', 'abstract', 'transient'):
-                    if getattr(self, field_name) != getattr(previous, field_name):
+                    if (getattr(self, field_name)
+                            != getattr(previous, field_name)):
                         raise UserError(
                             'El campo %s no se puede modificar en un modelo.'
                             % field_name)
@@ -674,7 +684,8 @@ class IrModel(models.OriginMixin, TimeStampedModel):
         de éstos, cae dentro de la maquinaria de campos manuales y no tiene
         receptor: aquí un campo se declara en Python.
 
-        ``at_uninstall`` es el receptor de ``@api.ondelete(at_uninstall=False)``
+        ``at_uninstall`` es el receptor de
+        ``@api.ondelete(at_uninstall=False)``
         (``odoo19c: :346``), igual que en ``ir.model.fields.selection``: la
         guarda protege el borrado a mano y **no** corre al desinstalar, que es
         cuando el modelo de un módulo sí debe irse.
@@ -908,7 +919,8 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
         db_column='model_id',
     )
     relation = fields.Char(
-        max_length=255, blank=True, default='', verbose_name='Modelo relacionado',
+        max_length=255, blank=True, default='',
+        verbose_name='Modelo relacionado',
         help_text='En un campo relacional, el nombre técnico del destino.',
     )
     relation_field = fields.Char(
@@ -920,8 +932,8 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
     relation_field_id = fields.Many2one(
         'self', on_delete=models.CASCADE, null=True, blank=True,
         related_name='inverse_of', verbose_name='Campo de relación',
-        help_text='Odoo lo computa con store=True; aquí es columna real igual, '
-                  'poblada por la reflexión.',
+        help_text='Odoo lo computa con store=True; aquí es columna real '
+                  'igual, poblada por la reflexión.',
         db_column='relation_field_id',
     )
     field_description = fields.Char(
@@ -970,7 +982,8 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
     size = fields.Integer(null=True, blank=True, verbose_name='Tamaño')
     state = fields.Selection(
         max_length=16,
-        choices=[(STATE_MANUAL, 'Campo personalizado'), (STATE_BASE, 'Campo base')],
+        choices=[(STATE_MANUAL, 'Campo personalizado'),
+                 (STATE_BASE, 'Campo base')],
         default=STATE_MANUAL, db_index=True, verbose_name='Tipo',
     )
     on_delete = fields.Selection(
@@ -992,7 +1005,8 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
         ResGroups, blank=True, db_table='ir_model_fields_group_rel',
         related_name='field_ids', verbose_name='Grupos',
         help_text='La referencia lo marca "CLEANME unimplemented field (empty '
-                  'table)"; se porta con esa nota, no como funcionalidad viva.',
+                  'table)"; se porta con esa nota, no como funcionalidad '
+                  'viva.',
     )
     group_expand = fields.Boolean(
         default=False, verbose_name='Expandir grupos',
@@ -1001,9 +1015,12 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
     )
     selectable = fields.Boolean(default=True, verbose_name='Seleccionable')
     relation_table = fields.Char(
-        max_length=255, blank=True, default='', verbose_name='Tabla de relación')
-    column1 = fields.Char(max_length=63, blank=True, default='', verbose_name='Columna 1')
-    column2 = fields.Char(max_length=63, blank=True, default='', verbose_name='Columna 2')
+        max_length=255, blank=True, default='',
+        verbose_name='Tabla de relación')
+    column1 = fields.Char(
+        max_length=63, blank=True, default='', verbose_name='Columna 1')
+    column2 = fields.Char(
+        max_length=63, blank=True, default='', verbose_name='Columna 2')
     compute = fields.Text(
         blank=True, default='', verbose_name='Cómputo',
         help_text='Código que calcula el valor. Dato, no ejecutable aquí.',
@@ -1017,13 +1034,18 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
     sanitize = fields.Boolean(default=True, verbose_name='Sanear HTML')
     sanitize_overridable = fields.Boolean(
         default=False, verbose_name='Saneo de HTML sobreescribible')
-    sanitize_tags = fields.Boolean(default=True, verbose_name='Sanear etiquetas HTML')
+    sanitize_tags = fields.Boolean(
+        default=True, verbose_name='Sanear etiquetas HTML')
     sanitize_attributes = fields.Boolean(
         default=True, verbose_name='Sanear atributos HTML')
-    sanitize_style = fields.Boolean(default=False, verbose_name='Sanear estilo HTML')
-    sanitize_form = fields.Boolean(default=True, verbose_name='Sanear formularios HTML')
-    strip_style = fields.Boolean(default=False, verbose_name='Quitar atributo style')
-    strip_classes = fields.Boolean(default=False, verbose_name='Quitar atributo class')
+    sanitize_style = fields.Boolean(
+        default=False, verbose_name='Sanear estilo HTML')
+    sanitize_form = fields.Boolean(
+        default=True, verbose_name='Sanear formularios HTML')
+    strip_style = fields.Boolean(
+        default=False, verbose_name='Quitar atributo style')
+    strip_classes = fields.Boolean(
+        default=False, verbose_name='Quitar atributo class')
 
     class Meta:
         db_table = 'ir_model_fields'
@@ -1042,7 +1064,8 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
             # ``_name_manual_field``: un campo personalizado se llama ``x_``.
             models.CheckConstraint(
                 condition=(
-                    ~models.Q(state=STATE_MANUAL) | models.Q(name__startswith='x_')
+                    ~models.Q(state=STATE_MANUAL)
+                    | models.Q(name__startswith='x_')
                 ),
                 name='ir_model_fields_name_manual_field',
             ),
@@ -1146,7 +1169,8 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
                 'Ocurrió un error al evaluar el dominio:\n%s' % error)
 
     def _check_relation(self):
-        """El modelo relacionado existe — ``_check_relation`` (``odoo19c: :728-731``).
+        """El modelo relacionado existe — ``_check_relation`` (``odoo19c:
+        :728-731``).
 
         Sólo sobre un campo personalizado: uno declarado en Python ya tiene su
         relación resuelta por el propio ORM.
@@ -1158,7 +1182,8 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
                 % self.relation)
 
     def _check_relation_table(self):
-        """La tabla intermedia es un identificador válido — ``_check_relation_table``.
+        """La tabla intermedia es un identificador válido —
+        ``_check_relation_table``.
 
         ≙ ``odoo19c: :769-772``.
         """
@@ -1209,7 +1234,8 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
                 'El campo de moneda debe relacionar con res.currency')
 
     def _check_related(self):
-        """El campo relacionado coincide en tipo y comodelo — ``_check_related``.
+        """El campo relacionado coincide en tipo y comodelo —
+        ``_check_related``.
 
         ≙ ``odoo19c: :692-707``. Resuelve la ruta con :meth:`_related_field` y
         compara las dos cosas que la fuente compara: el tipo y el modelo
@@ -1252,7 +1278,8 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
             for index, name in enumerate(names):
                 if name == 'id':
                     raise UserError(
-                        "El método de cómputo no puede depender del campo 'id'")
+                        "El método de cómputo no puede depender del campo "
+                        "'id'")
                 try:
                     field = model_cls._meta.get_field(name)
                 except FieldDoesNotExist:
@@ -1293,7 +1320,8 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
     def _get(cls, model_name, name):
         """La fila de un campo, o ``None`` — ``_get``.
 
-        Docstring de la fuente, verbatim: *"Return the (sudoed) `ir.model.fields`
+        Docstring de la fuente, verbatim: *"Return the (sudoed)
+        `ir.model.fields`
         record with the given model and name. The result may be an empty
         recordset if the model is not found"* (``odoo19c: :843-848``).
 
@@ -1329,7 +1357,8 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
 
     @classmethod
     def get_field_string(cls, model_name):
-        """``{nombre: etiqueta}`` de los campos de un modelo — ``get_field_string``.
+        """``{nombre: etiqueta}`` de los campos de un modelo —
+        ``get_field_string``.
 
         Docstring de la fuente, verbatim: *"Return the translation of fields
         strings in the context's language"* (``odoo19c: :1361-1371``). Aquí no
@@ -1341,7 +1370,8 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
 
     @classmethod
     def get_field_help(cls, model_name):
-        """``{nombre: ayuda}`` — ``get_field_help`` (``odoo19c: :1374-1384``)."""
+        """``{nombre: ayuda}`` — ``get_field_help`` (``odoo19c:
+        :1374-1384``)."""
         return {name: row.help
                 for name, row in cls._get_fields_cached(model_name).items()}
 
@@ -1531,7 +1561,8 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
     def _prepare_update(self):
         """¿Se puede modificar o quitar este campo? — ``_prepare_update``.
 
-        Docstring de la fuente, verbatim: *"Check whether the fields in ``self``
+        Docstring de la fuente, verbatim: *"Check whether the fields in
+        ``self``
         may be modified or removed. This method prevents the
         modification/deletion of many2one fields that have an inverse
         one2many, for instance"* (``odoo19c: ir_model.py:891-978``).
@@ -1572,7 +1603,8 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
         return self
 
     def save(self, *args, **kwargs):
-        """Enganche de Django — ≙ ``create`` (``:1020-1061``) y ``write`` (``:1063-1152``).
+        """Enganche de Django — ≙ ``create`` (``:1020-1061``) y ``write``
+        (``:1063-1152``).
 
         De los dos caminos se portan las guardas, que son su mitad sustantiva:
 
@@ -1869,7 +1901,8 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
         """Los pares ``(valor, etiqueta)`` de un campo — ``_get_selection``.
 
         Docstring de la fuente, verbatim: *"Return the given field's selection
-        as a list of pairs (value, string)"* (``odoo19c: ir_model.py:1527-1530``).
+        as a list of pairs (value, string)"* (``odoo19c:
+        ir_model.py:1527-1530``).
 
         El ``flush_model`` de la fuente vacía su caché de escrituras pendientes
         antes de leer; aquí Django escribe al hacer ``save``, así que no hay
@@ -1958,7 +1991,8 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
                     cls(field_id=field_row, **new_row)])
                 current[value] = dict(new_row, id=created.pk)
             elif any(new_row[key] != cur_row[key] for key in new_row):
-                cls.objects.using(using).filter(pk=cur_row['id']).update(**new_row)
+                cls.objects.using(using).filter(
+                    pk=cur_row['id']).update(**new_row)
                 current[value] = dict(new_row, id=cur_row['id'])
 
         if to_remove:
@@ -1996,7 +2030,8 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
                 if not isinstance(choices, (list, tuple)) or not choices:
                     continue
                 for value, label in choices:
-                    if not isinstance(value, str) or not isinstance(label, str):
+                    if (not isinstance(value, str)
+                            or not isinstance(label, str)):
                         offenders.add(
                             '%s.%s' % (model_cls._meta.label, field.name))
                 pending.append((registry.identity_of(model_cls), field.name,
@@ -2034,7 +2069,8 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
         DIVERGENCIA DE MECANISMO, en tres ejes medidos:
 
         1. **La politica se lee del campo, no de un atributo del ``Field`` de
-           la fuente.** Alla vive en ``field.ondelete`` porque el campo es suyo;
+           la fuente.** Alla vive en ``field.ondelete`` porque el campo es
+           suyo;
            aqui el campo es de Django y el atributo se lo cuelga
            :func:`~orm.model_classes.extend_selection_choices`, con el **mismo
            nombre**. Es el receptor que la tarea **#205** construyo: el bloqueo
@@ -2065,7 +2101,8 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
         except FieldDoesNotExist:
             return
         if not getattr(field, 'choices', None):
-            # El campo cambio de tipo; la fuente lo salta igual (``:1788-1790``).
+            # El campo cambio de tipo; la fuente lo salta igual
+            # (``:1788-1790``).
             return
 
         policy = (getattr(field, 'ondelete', None) or {}).get(self.value)
@@ -2142,7 +2179,8 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
             **{self.field_id.name: self.value})
 
     def _unlink_if_manual(self):
-        """Un valor de un campo de módulo no se borra a mano — ``_unlink_if_manual``.
+        """Un valor de un campo de módulo no se borra a mano —
+        ``_unlink_if_manual``.
 
         ≙ ``odoo19c: :1723-1731``, con su comentario verbatim: *"Prevent manual
         deletion of module columns"*, y su mensaje. La fuente lo engancha con
@@ -2156,7 +2194,8 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
                 'propio.')
 
     def save(self, *args, **kwargs):
-        """Enganche de Django — ≙ ``create`` (``:1665-1687``) y ``write`` (``:1689-1721``).
+        """Enganche de Django — ≙ ``create`` (``:1665-1687``) y ``write``
+        (``:1689-1721``).
 
         De los dos caminos se porta la guarda común, que es su mitad
         sustantiva: **la selección de un campo base no se toca por esta vía**.
@@ -2174,7 +2213,8 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
         # La fuente reparte la guarda de forma asimétrica, y se conserva: en
         # ``create`` rechaza **siempre** (``:1669-1673``); en ``write`` sólo si
         # quien escribe no es administrador (``:1693-1698``).
-        if self.field_id.state != STATE_MANUAL and (creating or not is_system()):
+        if self.field_id.state != STATE_MANUAL and (
+                creating or not is_system()):
             raise UserError(
                 'Las propiedades de un campo base no se alteran por esta vía. '
                 'Modifícalas en código Python, preferentemente en un addon '
@@ -2312,7 +2352,8 @@ class IrModelConstraint(models.CopyMixin, TimeStampedModel):
         no dispara el camino interactivo. Aquí el equivalente son
         ``bulk_create`` y ``QuerySet.update()``, los dos escritores de Django
         que no llaman a :meth:`save` — la misma elección que ya documentan
-        :meth:`IrModel._reflect_models` y :meth:`IrModelFields._reflect_fields`.
+        :meth:`IrModel._reflect_models` y
+        :meth:`IrModelFields._reflect_fields`.
 
         El ``message`` de allá es un ``jsonb`` por idioma porque su campo es
         traducible; aquí es un ``Char`` y guarda el texto — el eje de
@@ -2462,12 +2503,16 @@ class IrModelConstraint(models.CopyMixin, TimeStampedModel):
         return list(to_drop)
 
 
-class IrModelRelation(TimeStampedModel):
+class IrModelRelation(models.BaseModel, TimeStampedModel):
     """``ir.model.relation`` — tabla intermedia de un Many2many.
 
+    ≙ ``odoo19c: odoo/addons/base/models/ir_model.py:2006-2069``. Docstring
+    de la fuente, verbatim: *"This model tracks PostgreSQL tables used to
+    implement Odoo many2many relations."*
+
     La fuente declara ``write_date``/``create_date`` explícitos; aquí los
-    aporta ``TimeStampedModel`` (``create_date``/``write_date``), que es el
-    equivalente del log-access en este árbol.
+    aporta ``TimeStampedModel`` junto con ``create_uid``/``write_uid``, que
+    son las mismas cuatro columnas que su ``INSERT`` escribe.
     """
 
     _name = 'ir.model.relation'
@@ -2492,101 +2537,94 @@ class IrModelRelation(TimeStampedModel):
     def __str__(self):
         return self.name
 
-    @classmethod
-    def _reflect_relation(cls, model_cls, table, module,
-                          using=DEFAULT_DB_ALIAS):
-        """Registra la tabla de un Many2many — ``_reflect_relation``.
-
-        Docstring de la fuente, verbatim: *"Reflect the table of a many2many
-        field for the given model, to make it possible to delete it later when
-        the module is uninstalled"* (``odoo19c: ir_model.py:2051-2069``).
-
-        Sin este registro la fila no existe, y sin la fila
-        :meth:`_module_data_uninstall` no sabe qué tablas intermedias dejó un
-        módulo: la trazabilidad del Many2many empieza aquí.
-
-        **Escribe por debajo del ORM, como la fuente.** Allá son un ``SELECT``
-        de existencia y un ``INSERT`` condicionado por ``execute_query``
-        (``:2057`` y ``:2059``), nunca ``create``. Aquí el equivalente es el
-        mismo ``SELECT`` seguido de ``bulk_create``, que no llama a
-        :meth:`save`: la conducta es idéntica —idempotente por
-        ``(name, module)``— y ninguna de las dos formas dispara el camino
-        interactivo. Y no hace falta el ``invalidate_all`` de la primera línea
-        de la fuente: ese vacía su caché de registros, que aquí no existe.
-
-        El módulo o el modelo que no estén en sus tablas **no se inventan**: la
-        fuente los resuelve con dos subconsultas que dan ``NULL`` si faltan, y
-        su ``INSERT`` fallaría por ``NOT NULL``. Aquí se levanta ``ValueError``
-        con el nombre que faltó, que es el mismo rechazo con el motivo escrito.
-        """
-        module_row = IrModule.objects.using(using).filter(name=module).first()
-        if module_row is None:
-            raise ValueError(
-                'No se puede registrar la relación %s: el módulo %s no está '
-                'en ir_module_module' % (table, module))
-        label = registry.identity_of(model_cls)
-        model_row = IrModel.objects.using(using).filter(model=label).first()
-        if model_row is None:
-            raise ValueError(
-                'No se puede registrar la relación %s: el modelo %s no está '
-                'en ir_model' % (table, label))
-        row = cls.objects.using(using).filter(
-            name=table, module=module_row).first()
-        if row is not None:
-            return row
-        [created] = cls.objects.using(using).bulk_create([
-            cls(name=table, module=module_row, model=model_row)])
-        return created
-
-    @classmethod
-    def _module_data_uninstall(cls, modules_to_remove, using=DEFAULT_DB_ALIAS):
-        """≙ ``_module_data_uninstall`` (``odoo19c: :2022-2049``), su mitad de datos.
+    def _module_data_uninstall(self):
+        """≙ ``_module_data_uninstall`` (``odoo19c: :2022-2049``).
 
         Docstring de la fuente, verbatim: *"Delete PostgreSQL many2many
-        relations tracked by this model"*.
-
-        La guarda de propiedad es el corazón del método y se porta entera: una
-        tabla intermedia que **otro** módulo también declara no se toca. La
-        fuente lo dice en su propio comentario —*"as installed modules have
-        defined this element we must not delete it!"*— y lo resuelve
-        comprobando que **todos** los dueños de ese nombre estén dentro del
-        lote que se desinstala.
+        relations tracked by this model"*. Opera sobre el recordset que
+        ``ir.model.data`` buscó (``:2599-2600``).
 
         DIVERGENCIA DE MECANISMO, la misma que declara
         ``IrModelData._module_data_uninstall`` y que el registro
         ``scripts/divergencias_declaradas.txt`` lleva anotada: la fuente cierra
         emitiendo ``DROP TABLE ... CASCADE`` sobre cada tabla superviviente, y
-        aquí el esquema lo gobiernan las migraciones de Django. Lo que se porta
-        es el borrado de las **filas de registro**, que es lo que da la
-        trazabilidad; el DDL no.
-
-        Devuelve los nombres de tabla que la fuente habría soltado, para que
-        quien desinstale sepa qué migración le falta escribir.
+        aquí el esquema lo gobiernan las migraciones de Django. Se borran las
+        **filas de registro** y se devuelven los nombres de tabla que la
+        fuente habría soltado, para que quien desinstale sepa qué migración
+        le falta escribir.
         """
-        if not is_system():
+        if not self.env.is_system():
             raise AccessError(
-                'Administrator access is required to uninstall a module')
+                self.env._(
+                    'Administrator access is required to uninstall a module'))
 
-        rows = list(cls.objects.using(using).filter(
-            module__in=list(modules_to_remove)).order_by('-id'))
-        own_ids = {row.pk for row in rows}
+        ids_set = set(self.ids)
         to_drop = OrderedSet()
-        deletable_ids = []
-        for row in rows:
-            owners = set(cls.objects.using(using).filter(
-                name=row.name).values_list('pk', flat=True))
-            if not owners.issubset(own_ids):
-                continue
-            to_drop.add(row.name)
-            deletable_ids.append(row.pk)
+        for data in self.sorted(key='id', reverse=True):
+            name = data.name
 
-        if deletable_ids:
-            cls.objects.using(using).filter(pk__in=deletable_ids).delete()
+            # double-check we are really going to delete all the owners of
+            # this schema element
+            rows = self.env.execute_query(SQL(
+                'SELECT id from ir_model_relation where name = %s', name))
+            external_ids = {x[0] for x in rows}
+            if not external_ids.issubset(ids_set):
+                # as installed modules have defined this element we must not
+                # delete it!
+                continue
+
+            with self.env.cr.cursor() as cr:
+                if table_exists(cr, name):
+                    to_drop.add(name)
+
+        self.unlink()
+
         for table in to_drop:
             _logger.info(
                 'La tabla %s queda huérfana al desinstalar el módulo; su '
                 'borrado es una migración, no DDL desde el modelo.', table)
         return list(to_drop)
+
+    def _reflect_relation(self, model, table, module):
+        """≙ ``_reflect_relation`` (``odoo19c: :2051-2069``).
+
+        Docstring de la fuente, verbatim: *"Reflect the table of a many2many
+        field for the given model, to make it possible to delete it later
+        when the module is uninstalled."*
+
+        El ``SELECT`` de existencia y el ``INSERT`` condicionado son los de
+        la fuente, por debajo del ORM. El módulo o el modelo que no estén en
+        sus tablas **no se inventan**: la fuente los resuelve con dos
+        subconsultas que dan ``NULL`` si faltan y su ``INSERT`` falla por
+        ``NOT NULL``; aquí se rechaza antes con ``ValueError`` nombrando lo
+        que faltó, que es el mismo rechazo con el motivo escrito.
+        """
+        self.env.invalidate_all()
+        rows = self.env.execute_query(SQL(
+            'SELECT 1 FROM ir_model_relation r, ir_module_module m '
+            'WHERE r.module_id=m.id AND r.name=%s AND m.name=%s',
+            table, module))
+        if rows:
+            return
+        label = registry.identity_of(model)
+        if not self.env.execute_query(SQL(
+                'SELECT 1 FROM ir_module_module WHERE name=%s', module)):
+            raise ValueError(
+                'No se puede registrar la relación %s: el módulo %s no está '
+                'en ir_module_module' % (table, module))
+        if not self.env.execute_query(SQL(
+                'SELECT 1 FROM ir_model WHERE model=%s', label)):
+            raise ValueError(
+                'No se puede registrar la relación %s: el modelo %s no está '
+                'en ir_model' % (table, label))
+        self.env.execute_query(SQL(
+            'INSERT INTO ir_model_relation '
+            '(name, create_date, write_date, create_uid, write_uid, '
+            'module_id, model_id) '
+            "VALUES (%s, now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC', "
+            '%s, %s, (SELECT id FROM ir_module_module WHERE name=%s), '
+            '(SELECT id FROM ir_model WHERE model=%s))',
+            table, self.env.uid, self.env.uid, module, label))
 
 
 class IrModelAccess(TimeStampedModel):
@@ -2620,9 +2658,12 @@ class IrModelAccess(TimeStampedModel):
         db_column='group_id',
     )
     perm_read = fields.Boolean(default=False, verbose_name='Acceso de lectura')
-    perm_write = fields.Boolean(default=False, verbose_name='Acceso de escritura')
-    perm_create = fields.Boolean(default=False, verbose_name='Acceso de creación')
-    perm_unlink = fields.Boolean(default=False, verbose_name='Acceso de borrado')
+    perm_write = fields.Boolean(
+        default=False, verbose_name='Acceso de escritura')
+    perm_create = fields.Boolean(
+        default=False, verbose_name='Acceso de creación')
+    perm_unlink = fields.Boolean(
+        default=False, verbose_name='Acceso de borrado')
 
     class Meta:
         db_table = 'ir_model_access'
@@ -2635,7 +2676,8 @@ class IrModelAccess(TimeStampedModel):
 
     @classmethod
     def _check_mode(cls, access_mode):
-        """``assert access_mode in (...)`` de la fuente, como excepción real."""
+        """``assert access_mode in (...)`` de la fuente, como excepción
+        real."""
         if access_mode not in ACCESS_MODES:
             raise ValueError(
                 f'Modo de acceso inválido: {access_mode!r}. '
@@ -2678,7 +2720,8 @@ class IrModelAccess(TimeStampedModel):
 
     @classmethod
     def _get_allowed_models(cls, access_mode='read', user=None):
-        """Los modelos con ``access_mode`` para ese usuario — ``_get_allowed_models``.
+        """Los modelos con ``access_mode`` para ese usuario —
+        ``_get_allowed_models``.
 
         Fiel a ``odoo19c: odoo/addons/base/models/ir_model.py:2134``: fila
         **activa**, con ``perm_<mode>``, y con ``group_id`` **nulo** (global) o
@@ -2700,7 +2743,8 @@ class IrModelAccess(TimeStampedModel):
 
         **La clave es la del conjunto de grupos, no la del usuario.** La fuente
         puede usar ``self.env.uid`` porque su ``env`` lo lleva; aquí el usuario
-        entra por parámetro y puede llegar sin resolver (``user=None`` significa
+        entra por parámetro y puede llegar sin resolver (``user=None``
+        significa
         *el de la petición*), así que una clave sobre ``user`` mezclaría a dos
         usuarios distintos bajo el mismo ``None``. Se resuelve primero y se
         memoriza sobre ``(grupos, modo)``, que es de lo que el resultado
@@ -2824,13 +2868,15 @@ class IrModelAccess(TimeStampedModel):
     @api.model
     @ormcache('model_name', 'access_mode', cache='stable')
     def _get_access_groups(cls, model_name, access_mode='read'):
-        """La expresión de grupos que puede ``access_mode`` sobre ``model_name``.
+        """La expresión de grupos que puede ``access_mode`` sobre
+        ``model_name``.
 
         ≙ ``_get_access_groups`` (``odoo19c: ir_model.py:2109-2126``), con sus
         tres desenlaces verbatim y en el mismo orden:
 
         1. sin ninguna ACL que conceda el modo → ``group_definitions.empty``;
-        2. con **alguna** ACL sin grupo → ``group_definitions.universe``, porque
+        2. con **alguna** ACL sin grupo → ``group_definitions.universe``,
+        porque
            una ACL global abre el modo a todos;
         3. si no → ``from_ids`` de los grupos de las ACL que lo conceden.
 
@@ -2873,7 +2919,8 @@ class IrModelAccess(TimeStampedModel):
 
     @classmethod
     def call_cache_clearing_methods(cls):
-        """Vacía lo que una ACL modificada invalida — ``call_cache_clearing_methods``.
+        """Vacía lo que una ACL modificada invalida —
+        ``call_cache_clearing_methods``.
 
         ≙ ``odoo19c: odoo/addons/base/models/ir_model.py:2196-2199``. La fuente
         vacía dos cosas: el caché de registros del entorno
@@ -2889,7 +2936,8 @@ class IrModelAccess(TimeStampedModel):
         registry.clear_cache('stable')
 
     def save(self, *args, **kwargs):
-        """Enganche de Django — ≙ ``create`` (``:2205-2214``) y ``write`` (``:2216-2218``).
+        """Enganche de Django — ≙ ``create`` (``:2205-2214``) y ``write``
+        (``:2216-2218``).
 
         Los dos caminos de la fuente colapsan en ``save``, y los dos empiezan
         por lo mismo: :meth:`call_cache_clearing_methods`. La fuente lo llama
@@ -2909,7 +2957,8 @@ class IrModelAccess(TimeStampedModel):
                  self.perm_create, self.perm_unlink)):
             _logger.warning(
                 'La regla %s no tiene grupo; es una capacidad obsoleta. Toda '
-                'regla que conceda acceso debería nombrar su grupo.', self.name)
+                'regla que conceda acceso debería nombrar su grupo.',
+                self.name)
         return super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):

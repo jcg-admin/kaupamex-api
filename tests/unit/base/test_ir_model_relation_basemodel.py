@@ -17,7 +17,11 @@ from orm.utils import SUPERUSER_ID
 
 pytestmark = [pytest.mark.unit, pytest.mark.django_db]
 
-TABLE = 'res_device_log_basemodel_rel'
+#: Una tabla intermedia que existe en la base: ``_module_data_uninstall``
+#: sólo cuenta como soltable la tabla que ``table_exists`` encuentra
+#: (``:2041-2042``). El puerto no emite el ``DROP``, así que nombrarla no la
+#: toca.
+TABLE = 'ir_ui_view_group_rel'
 
 
 def _relations():
@@ -67,8 +71,9 @@ def test_module_data_uninstall_operates_on_self():
 
 
 def test_a_table_with_an_owner_outside_self_survives():
-    """La guarda de propiedad (``:2034-2039``) compara contra
-    ``self.ids``."""
+    """La guarda de propiedad (``:2034-2039``) compara contra ``self.ids``:
+    la tabla no se suelta, pero ``self.unlink()`` (``:2044``) borra el
+    recordset entero y queda sólo la fila del otro módulo."""
     mine = _module('rel_bm_c')
     _module('rel_bm_d')
     _reflected_model()
@@ -77,7 +82,8 @@ def test_a_table_with_an_owner_outside_self_survives():
         _relations()._reflect_relation(ResDeviceLog, TABLE, 'rel_bm_d')
         relations = _relations().search([('module', 'in', [mine.id])])
         assert relations._module_data_uninstall() == []
-        assert len(_relations().search([('name', '=', TABLE)])) == 2
+        left = _relations().search([('name', '=', TABLE)])
+        assert left.module.name == 'rel_bm_d'
 
 
 def test_module_data_uninstall_needs_the_system_group(user):
