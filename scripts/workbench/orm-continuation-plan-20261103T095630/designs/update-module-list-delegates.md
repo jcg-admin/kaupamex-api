@@ -55,6 +55,11 @@ usa `db_alias` (`:1640-1646`). La carga de módulos ya opera así
    el informe publica `[actualizados, añadidos]` de su retorno.
 2. Después escribe `version` y `category_path` (las dos columnas propias
    del contrato HTTP) desde el manifiesto, por nombre, en ese alias.
+   `version` pasa a ser `Manifest.version`, la versión adaptada a la serie
+   (`adapt_version`), que es el valor que la fuente expone como
+   `installed_version` (`:212-215`). El comando escribía la cadena cruda
+   del manifiesto; las pruebas que fijan la cruda (`'2.0'`) pasan a
+   `adapt_version('2.0')`, y el cambio se declara en el commit.
 3. `--dry-run` ejecuta lo mismo y revierte con
    `transaction.set_rollback(True, using=using)`: los conteos son los
    reales y no queda escritura.
