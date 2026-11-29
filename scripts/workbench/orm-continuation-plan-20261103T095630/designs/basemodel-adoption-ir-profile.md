@@ -76,6 +76,8 @@ en `PENDING` hasta que salga el último de sus 26).
 
 | Símbolo | Archivo | Fuente |
 |---|---|---|
+| `IrProfile.init_stack_trace` (`prefetch=False`) | `src/addons/base/models/ir_profile.py` | `odoo19c: odoo/addons/base/models/ir_profile.py:37` |
+| `IrProfile.sql`, `IrProfile.traces_async`, `IrProfile.traces_sync`, `IrProfile.others`, `IrProfile.qweb` (`prefetch=False`) | ídem | `odoo19c: odoo/addons/base/models/ir_profile.py:39-44` |
 | `IrProfile._gc_profile` | `src/addons/base/models/ir_profile.py` | `odoo19c: odoo/addons/base/models/ir_profile.py:52-58` |
 | `IrProfile._has_memory_traces` | ídem | `odoo19c: odoo/addons/base/models/ir_profile.py:60-68` |
 | `IrProfile._get_memory_data` | ídem | `odoo19c: odoo/addons/base/models/ir_profile.py:70-88` |
