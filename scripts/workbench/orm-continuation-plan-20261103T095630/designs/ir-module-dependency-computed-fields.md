@@ -133,3 +133,13 @@ Subconjunto: `test_ir_module_dependencies.py`,
 |---|---|
 | la rama `compute` de `__get__` usa la fila sola | 1 failed (`test_the_compute_runs_once_over_the_batch`), 49 passed |
 | `_to_prefetch` devuelve el `QuerySet` también a un recordset | 1 failed (el mismo), 49 passed |
+
+## Retirado de esta unidad tras el gate
+
+El gate f2-00626917 falló en dos cuerpos de cómputo del puerto que no
+iteran el lote. Activar la rama de `__get__` sobre la ventana es un cambio
+transversal con su propio radio, así que sale de esta unidad a
+`designs/compute-over-prefetch-window.md`, con la prueba de lote y sus dos
+anulaciones. Aquí quedan los campos, sus cuerpos verbatim y `_to_prefetch`
+devolviendo un recordset; la rama de `__get__` vuelve a la fila sola con la
+divergencia declarada.
