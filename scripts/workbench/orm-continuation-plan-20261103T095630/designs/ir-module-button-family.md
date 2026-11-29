@@ -83,3 +83,25 @@ Ya portados y disponibles: `downstream_dependencies`, `upstream_dependencies`,
   `skip_auto_install` existe sólo como parámetro de
   `modules.db.initialize` (`src/modules/db.py:38`). Se mide en la unidad
   de los botones dónde vive cada opción antes de leerla.
+
+## Medido tras el prerrequisito (asentado en `cbc62bb3`)
+
+**Corrección de la prosa de arriba.** «El ORM del puerto ya calcula por lote
+los calculados de `BaseModel`» es falso: la rama de fallo de caché de
+`FieldDescriptor.__get__` calcula sobre la fila pedida, con la divergencia
+declarada y su sucesor en `designs/compute-over-prefetch-window.md` (gate
+f2-00626917). Los botones leen `dep.depend_id`, `dep.state` y
+`exclusion.exclusion_id` registro a registro, así que funcionan igual; sólo
+cambia el número de consultas, no el resultado.
+
+**Las dos opciones de configuración.** `src/tools/config.py` expone cada
+opción de la fuente como una función sobre las settings de Django
+(`test_enable`, `default_productivity_apps`…). Ninguna de las dos existe:
+
+| Opción de la fuente | Declaración | Por defecto | Aquí |
+|---|---|---|---|
+| `skip_auto_install` | `odoo19c: odoo/tools/config.py:237` (`--skip-auto-install`) | `False` | `skip_auto_install()` sobre `settings.SKIP_AUTO_INSTALL`, ausente = `False` |
+| `server_wide_modules` | `:249` (`--load`), `DEFAULT_SERVER_WIDE_MODULES = ['base', 'rpc', 'web']` (`:30`), `base` y `web` forzados (`:663-668`) | `['base', 'rpc', 'web']` | `server_wide_modules()` sobre `settings.SERVER_WIDE_MODULES`, ausente = el default, con `base` y `web` antepuestos si faltan |
+
+Se añaden las dos funciones en esta unidad, con su prueba, antes de los
+botones que las leen.
