@@ -105,3 +105,40 @@ opción de la fuente como una función sobre las settings de Django
 
 Se añaden las dos funciones en esta unidad, con su prueba, antes de los
 botones que las leen.
+
+## Medido al implementar
+
+Cuatro piezas fuera de los botones, cada una destapada por un caso en rojo:
+
+| Pieza | Fuente | Qué faltaba |
+|---|---|---|
+| `MissingDependency.__init__(msg_template, dependency)` | `odoo19c: odoo/modules/module.py:582-585` | la clase del puerto no guardaba `dependency`; `check_external_dependencies` la lee (`e.dependency`) |
+| `_records_pointing_at` para un campo sin columna | `odoo19c: odoo/orm/models.py:6910` (`model.search([(field.name, 'in', ids)], order='id')`), bajo `sudo()` y `active_test=False` (`:6859`) | el puerto filtraba por SQL; escribir `state` de un módulo recorría `depend_id.state` y moría con *Cannot convert … depend_id to SQL* |
+| `config.skip_auto_install()` y `config.server_wide_modules()` | `odoo19c: odoo/tools/config.py:30-31,237,249,663-668` | no existían |
+| `_auto_install_apps(env)` de `base_install_request` | `odoo19c: base_install_request/__init__.py:9-21` | llamaba al botón por fila sobre instancias de Django sin usuario; ahora es el cuerpo de la fuente sobre el recordset |
+
+**Divergencia declarada en `button_install`:** `res.company` es un modelo de
+Django, así que `self.env['res.company'].search([]).country_id` recorre las
+compañías de `env.db_alias` y lee `country_id` por el campo calculado; no
+aplica reglas de compañía (el botón exige administrador).
+
+**Sucesor registrado:** el cuerpo de `check_python_external_dependency`
+(`odoo19c: odoo/modules/module.py:588-612`: `Requirement`, marcadores,
+`importlib.metadata.version`, desajuste de versión) sigue la forma propia
+del puerto (`find_spec` con un mapa de nombres); esta unidad sólo le hace
+pasar la dependencia a `MissingDependency`. Unidad
+`check-python-external-dependency-0397`.
+
+## Anulaciones medidas
+
+Subconjunto: `test_module_state_requests.py`, `test_config_module_options.py`,
+`test_ir_module_dependencies.py` (46 casos), `PYTHONDONTWRITEBYTECODE=1`,
+restaurado y comprobado con `cmp`:
+
+| Anulación | Resultado |
+|---|---|
+| `skip_auto_install` ignorado | 1 failed (`test_skip_auto_install_leaves_the_bridge`) |
+| sin el filtro de país del `auto_install` | 1 failed (`test_a_country_bridge_needs_a_company_in_its_country`) |
+| sin la comprobación de categoría exclusiva | 1 failed (`test_an_exclusive_category_admits_one_dependency_chain`) |
+| `_records_pointing_at` siempre por SQL | 7 failed: los casos que escriben `state` con dependientes que recorrer |
+| `MissingDependency` sin `dependency` | 1 failed (`test_a_missing_external_dependency_names_the_state`) |
