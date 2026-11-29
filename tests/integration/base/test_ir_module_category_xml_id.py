@@ -89,12 +89,17 @@ class TestTheExternalIdOfACategory:
         Qué lo haría fallar: filtrar sólo por ``res_id``. Los ids son
         secuencias por tabla, así que la categoría 3 se llevaría el
         identificador del módulo 3.
+
+        El nombre no es el de un addon real: ``create`` del módulo escribe
+        ``base.module_<nombre>`` para cada fila del catálogo
+        (``odoo19c: ir_module.py:771-783``), y la siembra de ``post_migrate``
+        ya lo tiene para todo el árbol.
         """
         IrModelData.objects.create(
             model='ir.module.module',
             res_id=category.pk,
             module='base',
-            name='module_sale',
+            name='module_probe_other_model',
         )
         assert category.xml_id == ''
 
