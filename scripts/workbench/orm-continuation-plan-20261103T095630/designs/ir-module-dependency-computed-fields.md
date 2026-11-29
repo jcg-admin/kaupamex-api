@@ -108,3 +108,28 @@ completo.
 Anulación prevista: devolver la rama a `compute_value(instance)` → cae
 exactamente el caso de lote (dos invocaciones de un registro); los demás
 siguen en verde.
+
+## Segunda causa, medida: `_to_prefetch` devolvía un `QuerySet`
+
+Con la rama de `__get__` ya calculando sobre `_to_prefetch(instance)`, el
+cómputo siguió recibiendo un registro por vez (`[1, 1]`). Sonda: la ventana
+era correcta —`(a, b)`— pero `_field_to_prefetch` la devolvía como
+`AccessQuerySet` (`browse(model_of(record), ids)`), y
+`_invoke_compute_method` reparte un `QuerySet` fila por fila. La fuente
+devuelve `record.browse(...)` (`odoo19c: odoo/orm/fields.py:1593`), un
+recordset. Corregido: un recordset de `BaseModel` recibe `record.browse`;
+una fila de Django sigue recibiendo el `QuerySet`. No hay otro consumidor
+de `_to_prefetch` en el árbol (`tests/unit/orm/test_field_lifecycle_methods.py`
+usa filas de Django y sigue en verde).
+
+## Anulaciones medidas
+
+Subconjunto: `test_ir_module_dependencies.py`,
+`test_field_lifecycle_methods.py`, `test_ir_module_update_links.py`
+(50 casos), con `PYTHONDONTWRITEBYTECODE=1`, restaurado y comprobado con
+`cmp`:
+
+| Anulación | Resultado |
+|---|---|
+| la rama `compute` de `__get__` usa la fila sola | 1 failed (`test_the_compute_runs_once_over_the_batch`), 49 passed |
+| `_to_prefetch` devuelve el `QuerySet` también a un recordset | 1 failed (el mismo), 49 passed |
