@@ -1,0 +1,74 @@
+# `depend_id`/`state` y `exclusion_id`/`state` como campos calculados
+
+Unidad `ir-module-dependency-computed-fields-0397` (TASK-API-0397),
+prerrequisito de `designs/ir-module-button-family.md`. Referencia medida en
+`odoo-tools@abe4040ec1`.
+
+## Contrato de la referencia
+
+`odoo19c: odoo/addons/base/models/ir_module.py`:
+
+| Símbolo | Líneas |
+|---|---|
+| `ModuleDependency.depend_id` (`Many2one`, `compute='_compute_depend'`, `search='_search_depend'`) | `:1012-1013` |
+| `ModuleDependency.state` (`Selection(DEP_STATES)`, `compute='_compute_state'`) | `:1014` |
+| `ModuleDependency._compute_depend` (`@api.depends('name')`, un `search` por lote) | `:1021-1030` |
+| `ModuleDependency._search_depend(operator, value)` (`in`/`any`, si no `NotImplemented`) | `:1032-1036` |
+| `ModuleDependency._compute_state` (`@api.depends('depend_id.state')`) | `:1038-1041` |
+| `ModuleExclusion.exclusion_id`, `state` | `:1077-1079` |
+| `ModuleExclusion._compute_exclusion`, `_search_exclusion`, `_compute_state` | `:1082-1102` |
+
+## Estado del puerto, medido
+
+`src/addons/base/models/ir_module.py:1088-1155` (dependencia) y
+`:1225-1246` (exclusión): `_compute_depend`, `_compute_exclusion` y
+`_compute_state` son métodos que **devuelven** el valor;
+`_compute_depend_batch` resuelve por lote con `objects.filter`;
+`_search_depend` recibe sólo `value`. No existen los campos `depend_id`,
+`state` ni `exclusion_id`. La divergencia se justificaba por el N+1 de un
+calculado resuelto por registro; los calculados de `BaseModel` del puerto
+se calculan sobre el recordset, igual que en la fuente (precedente:
+`IrActionsReport.model_id`, `ir_actions_report.py:470-477`, calculado y
+buscable con `related_name='+'` y sin columna).
+
+Consumidores medidos de los métodos: sólo
+`tests/integration/base/test_ir_module_dependencies.py`.
+
+## Lo que esta unidad hace
+
+1. Declara `depend_id` y `state` en `IrModuleDependency`, y `exclusion_id`
+   y `state` en `IrModuleExclusion`, como en la fuente: sin columna,
+   `related_name='+'`.
+2. Porta los cuerpos de `_compute_depend`, `_search_depend`,
+   `_compute_state`, `_compute_exclusion` y `_search_exclusion` tal cual.
+3. Retira `_compute_depend_batch` y la forma «devuelve el valor».
+4. Ajusta `test_ir_module_dependencies.py` a leer los campos
+   (`edge.depend_id`, `edge.state`) y declara el ajuste; conserva el caso de
+   conteo de consultas sobre un lote.
+
+## Pruebas (RED)
+
+En `tests/integration/base/test_ir_module_dependencies.py`:
+
+- `edge.depend_id` es el módulo con ese nombre; vacío si no está en el
+  catálogo; `edge.state` es su estado o `unknown`.
+- un lote de N aristas resuelve `depend_id` con una consulta;
+- `search([('depend_id', 'in', ids)])` devuelve las aristas por nombre; un
+  operador distinto de `in`/`any` no se traduce;
+- lo mismo para `exclusion_id` y su `state`.
+
+## Medido
+
+| Símbolo | Archivo | Fuente |
+|---|---|---|
+| `IrModuleDependency.depend_id` | `src/addons/base/models/ir_module.py` | `odoo19c: odoo/addons/base/models/ir_module.py:1012-1013` |
+| `IrModuleDependency.state` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:1014` |
+| `IrModuleDependency._compute_depend` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:1021-1030` |
+| `IrModuleDependency._search_depend` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:1032-1036` |
+| `IrModuleDependency._compute_state` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:1038-1041` |
+| `IrModuleExclusion.exclusion_id` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:1077-1078` |
+| `IrModuleExclusion._compute_exclusion` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:1082-1090` |
+| `IrModuleExclusion._search_exclusion` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:1092-1096` |
+| `IrModuleExclusion._compute_state` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:1098-1102` |
+
+Prueba: `tests/integration/base/test_ir_module_dependencies.py`.
