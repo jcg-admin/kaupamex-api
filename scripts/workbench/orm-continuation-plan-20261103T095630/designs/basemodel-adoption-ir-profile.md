@@ -54,3 +54,43 @@ esa diferencia desaparece: `self` es el recordset, como en la fuente.
 
 Prueba del paraguas: `tests/unit/orm/test_basemodel_reach.py` (`base` sigue
 en `PENDING` hasta que salga el último de sus 26).
+
+## Medido al implementar
+
+- El aplazamiento de las trazas se declara con `prefetch=False` en el campo,
+  como la fuente: `Field` tiene el atributo `prefetch` (`src/orm/fields.py`,
+  `_FIELD_CLASS_ATTRIBUTES`), así que el `IrProfileManager` con
+  `.defer(...)` sobraba. Sin cambio de esquema (`makemigrations base
+  --check`: sin cambios).
+- `ir.autovacuum` ya entrega a un `BaseModel` su recordset vacío
+  (`_call_vacuum_method`, `src/addons/base/models/ir_autovacuum.py:85-105`),
+  así que `_gc_profile` es el método de instancia de la fuente.
+- La unión `(a | b)` del `QuerySet` reordenaba por `_order`; la del
+  recordset conserva el orden de los operandos, como la fuente. Lo midió la
+  prueba de la línea base de memoria (`[0, -30]` con el `QuerySet`).
+- `set_profiling` y `_enabled_until` quedan como estaban (`request`
+  explícito, `SystemParameter`), divergencias ya declaradas en la cabecera
+  del módulo.
+
+## Símbolos
+
+| Símbolo | Archivo | Fuente |
+|---|---|---|
+| `IrProfile._gc_profile` | `src/addons/base/models/ir_profile.py` | `odoo19c: odoo/addons/base/models/ir_profile.py:52-58` |
+| `IrProfile._has_memory_traces` | ídem | `odoo19c: odoo/addons/base/models/ir_profile.py:60-68` |
+| `IrProfile._get_memory_data` | ídem | `odoo19c: odoo/addons/base/models/ir_profile.py:70-88` |
+| `IrProfile._compute_config_url` | ídem | `odoo19c: odoo/addons/base/models/ir_profile.py:90-92` |
+| `IrProfile._compute_speedscope` | ídem | `odoo19c: odoo/addons/base/models/ir_profile.py:94-100` |
+| `IrProfile._default_profile_params` | ídem | `odoo19c: odoo/addons/base/models/ir_profile.py:102-112` |
+| `IrProfile._parse_params` | ídem | `odoo19c: odoo/addons/base/models/ir_profile.py:114-125` |
+| `IrProfile._generate_speedscope` | ídem | `odoo19c: odoo/addons/base/models/ir_profile.py:127-145` |
+| `IrProfile._add_outputs` | ídem | `odoo19c: odoo/addons/base/models/ir_profile.py:147-159` |
+| `IrProfile._compute_speedscope_url` | ídem | `odoo19c: odoo/addons/base/models/ir_profile.py:161-164` |
+| `IrProfile.action_view_speedscope` | ídem | `odoo19c: odoo/addons/base/models/ir_profile.py:223-229` |
+
+Prueba: `tests/unit/base/test_ir_profile_basemodel.py` (8 casos).
+
+| Anulación | Resultado |
+|---|---|
+| `_gc_profile` sin `unlink` | 1 failed (`test_gc_profile_unlinks_the_old_profiles_through_the_recordset`) |
+| la línea base de memoria se reinicia por perfil | 1 failed (`test_memory_data_is_baselined_across_the_recordset`) |
