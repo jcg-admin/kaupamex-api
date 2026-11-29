@@ -649,6 +649,21 @@ class IrModule(models.BaseModel, TimeStampedModel):
         return dict(ACTION_DICT, name=self.env._('Uninstall'))
 
     @assert_log_admin_access
+    def button_uninstall_wizard(self):
+        """ Launch the wizard to uninstall the given module. """
+        # ≙ ``button_uninstall_wizard`` (``odoo19c: ir_module.py:683-694``).
+        # El asistente ``base.module.uninstall`` no está portado: la acción
+        # es la de la fuente, y abrirla exige esa otra unidad.
+        return {
+            'type': 'ir.actions.act_window',
+            'target': 'new',
+            'name': self.env._('Uninstall module'),
+            'view_mode': 'form',
+            'res_model': 'base.module.uninstall',
+            'context': {'default_module_ids': self.ids},
+        }
+
+    @assert_log_admin_access
     def button_upgrade(self):
         """≙ ``button_upgrade`` (``odoo19c: ir_module.py:703-751``)."""
         if not self:
@@ -1030,6 +1045,19 @@ class IrModule(models.BaseModel, TimeStampedModel):
                 'DELETE FROM ir_module_module_exclusion '
                 'WHERE module_id=%s AND name=%s', self.id, name))
         self.invalidate_recordset(['exclusion_ids'])
+
+    def _check(self):
+        """≙ ``_check`` (``odoo19c: ir_module.py:894-897``).
+
+        La fuente lo llama desde ``load_module_graph``
+        (``odoo19c: odoo/modules/loading.py:212``); el cargador del puerto
+        corre por migraciones de Django y no tiene ese punto, así que aquí
+        no tiene llamador todavía.
+        """
+        for module in self:
+            if not module.description_html:
+                _logger.warning('module %s: description is empty!',
+                                module.name)
 
     def _update_category(self, category='Uncategorized'):
         """≙ ``_update_category`` (``odoo19c: ir_module.py:862-877``).

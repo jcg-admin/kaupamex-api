@@ -26,18 +26,24 @@ def probe():
                                    'shortdesc': 'Probe'}])
 
 
-def test_check_warns_for_a_module_without_description(probe, caplog):
-    """El módulo de prueba no tiene ``static/description/index.html`` ni
-    ``description``: ``description_html`` queda vacío."""
+def test_check_warns_when_description_html_is_empty(caplog):
+    """``description_html`` sólo queda vacío sin ``name``
+    (``_get_desc``, ``odoo19c: ir_module.py:185-187``): una descripción vacía
+    se renderiza igual a un ``<div class="document">`` (``:194-210``)."""
+    with sudo():
+        nameless = _modules().create([{'name': '', 'shortdesc': 'N'}])
     with caplog.at_level(logging.WARNING):
-        probe._check()
-    assert 'module probe_check_module: description is empty!' in caplog.text
+        nameless._check()
+    assert 'module : description is empty!' in caplog.text
 
 
-def test_check_is_silent_with_a_description(probe, caplog):
-    """CONTROL: con descripción no avisa. Qué lo haría fallar: avisar
-    siempre."""
-    probe.write({'description': 'A probe module.'})
+def test_check_is_silent_for_a_named_module_without_description(
+        probe, caplog):
+    """CONTROL, y conducta medida de la fuente: sin ``description`` el
+    módulo con nombre tiene igualmente ``description_html``, así que no
+    avisa. Qué lo haría fallar: comprobar ``description`` en vez de
+    ``description_html``."""
+    assert not probe.description
     with caplog.at_level(logging.WARNING):
         probe._check()
     assert 'description is empty' not in caplog.text
