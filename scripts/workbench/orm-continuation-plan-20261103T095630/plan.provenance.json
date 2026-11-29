@@ -2296,6 +2296,13 @@
         "ir-module-icon-image-0397"
       ],
       "writtenAt": "2026-11-28T23:05:45Z"
+    },
+    {
+      "planner": "conversational-session",
+      "items": [
+        "manifest-consumers-kpi-webmanifest-0397"
+      ],
+      "writtenAt": "2026-11-29T00:09:24Z"
     }
   ]
 }
