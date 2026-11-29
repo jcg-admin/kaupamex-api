@@ -2366,6 +2366,13 @@
         "ir-module-check-and-uninstall-wizard-0397"
       ],
       "writtenAt": "2026-11-29T18:14:33Z"
+    },
+    {
+      "planner": "conversational-session",
+      "items": [
+        "basemodel-adoption-ir-profile-0397"
+      ],
+      "writtenAt": "2026-11-29T19:29:26Z"
     }
   ]
 }
