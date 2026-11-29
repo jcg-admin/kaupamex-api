@@ -724,7 +724,8 @@
   "ir-module-dependency-computed-fields-0397",
   "ir-module-button-family-0397",
   "check-python-external-dependency-0397",
-  "ir-module-check-and-uninstall-wizard-0397"
+  "ir-module-check-and-uninstall-wizard-0397",
+  "basemodel-adoption-ir-profile-0397"
  ],
  "integration_ref": "origin/feature/codex-workspace-bootstrap"
 }
