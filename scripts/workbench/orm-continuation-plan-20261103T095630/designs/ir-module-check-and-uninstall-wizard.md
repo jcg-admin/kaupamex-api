@@ -39,3 +39,21 @@ cual: abrirla exige ese asistente, que es otra unidad.
 - `_check` avisa por cada módulo sin descripción y calla con descripción;
 - `button_uninstall_wizard` devuelve la acción con los ids y exige
   administrador.
+
+## Medido al implementar
+
+**`_check` casi nunca avisa, en la fuente tampoco.** `_get_desc`
+(`odoo19c: ir_module.py:175-210`) deja `description_html = False` sólo sin
+`name` (`:185-187`); una descripción vacía pasa por `publish_string` y sale
+como `<div class="document">…</div>` (`:194-210`). Medido en el puerto:
+`description=''` da `Markup('<div class="document">\n\n\n\n</div>\n\n')`. La
+primera versión de la prueba suponía que un módulo sin descripción avisaba;
+se corrigió a la conducta de la fuente: avisa el módulo sin nombre, calla el
+módulo con nombre aunque no tenga descripción.
+
+Prueba: `tests/unit/base/test_ir_module_check_and_wizard.py` (4 casos).
+
+| Anulación | Resultado |
+|---|---|
+| `_check` mira `description` en vez de `description_html` | 1 failed (`test_check_is_silent_for_a_named_module_without_description`) |
+| `button_uninstall_wizard` sin `@assert_log_admin_access` | 1 failed (`test_the_uninstall_wizard_requires_an_administrator`) |
