@@ -54,3 +54,17 @@ propio: una distribución instalada pasa; una ausente levanta
 (`requests<1`) levanta el desajuste; un marcador que no aplica
 (`requests; python_version < "3"`) se ignora; una especificación inválida
 levanta `ValueError`.
+
+## Medido al implementar
+
+Prueba: `tests/unit/modules/test_python_external_dependency.py` (5 casos).
+`packaging>=26.2` declarado en `pyproject.toml`; `uv lock` sólo añadió la
+línea de la dependencia directa (la versión bloqueada no cambió).
+
+Anulaciones, con `test_manifest_class.py` en el subconjunto (13 casos),
+restauradas y comprobadas con `cmp`:
+
+| Anulación | Resultado |
+|---|---|
+| sin la comprobación del especificador | 1 failed (`test_an_unmet_version_specifier_is_a_mismatch`) |
+| sin la comprobación del marcador | 1 failed (`test_a_marker_that_does_not_apply_is_ignored`) |
