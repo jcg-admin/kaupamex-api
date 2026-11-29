@@ -2324,6 +2324,13 @@
         "res-company-uninstalled-l10n-module-ids-0397"
       ],
       "writtenAt": "2026-11-29T05:16:59Z"
+    },
+    {
+      "planner": "conversational-session",
+      "items": [
+        "ir-module-update-list-0397"
+      ],
+      "writtenAt": "2026-11-29T06:38:46Z"
     }
   ]
 }
