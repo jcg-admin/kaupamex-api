@@ -76,9 +76,10 @@ Qué NO se porta, con su medición
   ``src/tools/zeep/`` porta el envoltorio de seguridad de la referencia
   (``odoo19c: odoo/tools/zeep/``) sobre ``zeep==4.3.3``, ya declarado en
   ``pyproject.toml``. Ver :ref:`h-api-990`.
-- **``install_l10n_modules`` / ``uninstalled_l10n_module_ids``** — instalan
-  paquetes de localización en caliente. Es el instalador, cuya ausencia
-  ``ir_module.py`` ya declara y justifica.
+- **``install_l10n_modules``** — instala paquetes de localización en
+  caliente. Es el instalador, cuya ausencia ``ir_module.py`` ya declara y
+  justifica. ``uninstalled_l10n_module_ids``, el campo que consume, ya está
+  portado (``designs/res-company-uninstalled-l10n-module-ids.md``).
 - **``external_report_layout_id``** (``ir.ui.view``) y ``_get_view`` — capa de
   vistas. **Actualizado** (porte de ``ir_ui_view.py``):
   ``grep -rn "^class IrUiView\b" src/`` → **1** clase. [PROVEN] La medición de
@@ -138,10 +139,11 @@ import api
 import fields
 import models
 from exceptions import ValidationError
-from orm.environments import Environment, sudo
+from orm.environments import Environment, execute_query, sudo
 from orm.utils import SUPERUSER_ID
 from tools import date_utils, zeep
 from tools.cache import ormcache
+from tools.sql import SQL
 from tools.translate import _
 from addons.base.models.ir_model import IrModelData
 from addons.base.models.report_paperformat import ReportPaperformat
@@ -632,6 +634,11 @@ class ResCompany(TimeStampedModel):
     #: podía navegarlo.
     country_code = fields.Char(
         related='country_id.code', depends=['country_id'])
+    #: ≙ ``uninstalled_l10n_module_ids`` (``:95``): ``compute`` sin
+    #: ``store``, sin tabla intermedia.
+    uninstalled_l10n_module_ids = fields.Many2many(
+        'base.IrModule', compute='_compute_uninstalled_l10n_module_ids',
+        related_name='+')
 
     @classmethod
     def init(cls, using=None):
@@ -773,6 +780,51 @@ class ResCompany(TimeStampedModel):
     def _inverse_state(self):
         """≙ ``_inverse_state`` (``:159-161``)."""
         self._write_address_to_partner('state_id')
+
+    @api.depends('country_id')
+    def _compute_uninstalled_l10n_module_ids(self):
+        """≙ ``_compute_uninstalled_l10n_module_ids`` (``:205-241``).
+
+        Los módulos de localización con ``auto_install`` que esperan
+        instalación para el país de la compañía. El ``NOT IN %s`` con tupla
+        de la fuente es ``<> ALL(%s)`` con lista: psycopg 3 no adapta la
+        tupla (precedente: ``orm/fields_relational.py:3551``).
+        """
+        # This will only compute uninstalled modules with auto-install
+        # without recursion, the rest will eventually be handled by
+        # `button_install`
+        modules = Environment(uid=SUPERUSER_ID)['ir.module.module']
+        modules.flush_model(['auto_install', 'country_ids', 'dependencies_id'])
+        modules.env['ir.module.module.dependency'].flush_model()
+        install_states = ['installed', 'to install', 'to upgrade']
+        query = SQL("""
+            SELECT country.id,
+                   ARRAY_AGG(module.id)
+              FROM ir_module_module module,
+                   res_country country
+             WHERE module.auto_install
+               AND state <> ALL(%s)
+               AND NOT EXISTS (
+                       SELECT 1
+                         FROM ir_module_module_dependency d
+                         JOIN ir_module_module mdep ON (d.name = mdep.name)
+                        WHERE d.module_id = module.id
+                          AND d.auto_install_required
+                          AND mdep.state <> ALL(%s)
+                   )
+               AND EXISTS (
+                       SELECT 1
+                         FROM module_country mc
+                        WHERE mc.module_id = module.id
+                          AND mc.country_id = country.id
+                   )
+               AND country.id = ANY(%s)
+          GROUP BY country.id
+        """, install_states, install_states, self.country_id.ids)
+        rows = execute_query(query, using=self._state.db or None)
+        mapping = dict(rows)
+        self.uninstalled_l10n_module_ids = modules.browse(
+            mapping.get(self.country_id.id) or ())
 
     def _inverse_country(self):
         """≙ ``_inverse_country`` (``:163-165``)."""

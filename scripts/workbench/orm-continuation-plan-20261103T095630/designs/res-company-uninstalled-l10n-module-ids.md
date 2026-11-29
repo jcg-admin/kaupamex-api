@@ -59,3 +59,30 @@ y `update_list` de `ir.module.module`. TASK-API-0397. Referencia medida en
 | `ResCompany._compute_uninstalled_l10n_module_ids` | ídem | `odoo19c: odoo/addons/base/models/res_company.py:205-241` |
 
 Prueba: `tests/unit/base/test_res_company_uninstalled_l10n_modules.py`.
+
+## Medido al implementar
+
+- La consulta es la de la fuente; el `state NOT IN %(install_states)s` con
+  tupla pasa a `state <> ALL(%s)` con lista, porque psycopg 3 no adapta la
+  tupla (precedente `orm/fields_relational.py:3551`). Se ejecuta con
+  `orm.environments.execute_query`, tras volcar `ir.module.module` e
+  `ir.module.module.dependency` como la fuente.
+- Campo calculado sin tabla: `makemigrations --check` sin cambios.
+
+## Anulaciones, medidas
+
+Sobre `tests/unit/base/test_res_company_uninstalled_l10n_modules.py` (3
+casos), con `annul-l10n.py`. La restauración, comprobada con `cmp`, dio
+`True`.
+
+| Retirado | Casos que caen |
+|---|---|
+| `module.auto_install` | `test_installed_or_foreign_or_blocked_modules_stay_out` |
+| `state <> ALL(%s)` | `test_installed_or_foreign_or_blocked_modules_stay_out` |
+| dependencia `auto_install_required` pendiente | `test_installed_or_foreign_or_blocked_modules_stay_out` |
+| `country.id = ANY(%s)` | ninguno |
+
+La cuarta fila no discrimina, y es por construcción: la consulta agrupa por
+país y la compañía toma `mapping.get(self.country_id.id)`, así que el filtro
+de países sólo reduce las filas que se leen; el resultado de cada compañía
+no cambia. Ninguna prueba de resultado puede verlo.
