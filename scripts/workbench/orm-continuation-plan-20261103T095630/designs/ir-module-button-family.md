@@ -142,3 +142,19 @@ restaurado y comprobado con `cmp`:
 | sin la comprobación de categoría exclusiva | 1 failed (`test_an_exclusive_category_admits_one_dependency_chain`) |
 | `_records_pointing_at` siempre por SQL | 7 failed: los casos que escriben `state` con dependientes que recorrer |
 | `MissingDependency` sin `dependency` | 1 failed (`test_a_missing_external_dependency_names_the_state`) |
+
+## Símbolos
+
+| Símbolo | Archivo | Fuente |
+|---|---|---|
+| `ACTION_DICT` | `src/addons/base/models/ir_module.py` | `odoo19c: odoo/addons/base/models/ir_module.py:35-40` |
+| `IrModule.check_external_dependencies` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:351-376` |
+| `IrModule._state_update` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:378-405` |
+| `IrModule.button_install` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:407-474` |
+| `IrModule.button_install.must_install` (anidada) | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:420-424` |
+| `IrModule.button_install.closure` (anidada) | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:454-459` |
+| `IrModule.button_uninstall` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:668-681` |
+| `IrModule.button_upgrade` | ídem | `odoo19c: odoo/addons/base/models/ir_module.py:703-751` |
+
+Prueba: `tests/integration/base/test_module_state_requests.py`;
+configuración, `tests/unit/tools/test_config_module_options.py`.
