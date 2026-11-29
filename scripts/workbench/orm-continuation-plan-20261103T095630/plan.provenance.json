@@ -2359,6 +2359,13 @@
         "check-python-external-dependency-0397"
       ],
       "writtenAt": "2026-11-29T17:02:28Z"
+    },
+    {
+      "planner": "conversational-session",
+      "items": [
+        "ir-module-check-and-uninstall-wizard-0397"
+      ],
+      "writtenAt": "2026-11-29T18:14:33Z"
     }
   ]
 }
