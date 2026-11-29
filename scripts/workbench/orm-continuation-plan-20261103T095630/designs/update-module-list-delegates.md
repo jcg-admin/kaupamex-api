@@ -97,3 +97,33 @@ contrato de la fuente, y se declara cada ajuste:
 Pruebas: `tests/integration/base/test_module_catalog_database.py`,
 `tests/unit/base/test_update_module_list_roots.py`,
 `tests/unit/base/test_update_module_list_auto_install.py`.
+
+## Lo que la implementación midió
+
+- **Cinco manifiestos declaraban `'license': 'propio'`**
+  (`addons/authz`, `authz_audit`, `base_bank`, `helpdesk`,
+  `sale_subscription`). No es un valor de `IrModule.LICENSES`
+  (`ir_module.py:311-326`): la licencia de un addon propio es
+  `'Confidential'` (`addons/authz/declaration.py: OWN_LICENSE`). El comando
+  viejo lo guardaba con `save()` sin pasar por la validación de la
+  selección; `update_list` escribe con `write`, que valida
+  (`fields_selection.py:238`), y revienta. Se corrigen los cinco
+  manifiestos a `'Confidential'`; no es re-etiquetar una fuente
+  (DEC-KX-03): los cinco declaran en su comentario que no heredan licencia.
+- **Un segundo fixture fijaba la reimplementación:**
+  `tests/integration/base/test_modules_db_initialize.py` sustituía
+  `get_modules`, `get_module_path` y `read_manifest` del comando. Pasa a
+  escribir los manifiestos en disco, como el primero.
+- **La fuente no lleva `uninstalled` → `uninstallable`.** Sólo devuelve a
+  `uninstalled` el que vuelve a ser instalable (`:805-806`). El caso
+  `('uninstalled', False, 'uninstallable')` de
+  `test_availability_refresh_only_changes_non_operational_states` fijaba la
+  reimplementación; su esperado pasa a `'uninstalled'`.
+
+## Anulaciones (medidas 2026-11-29, restauración verificada con `cmp`)
+
+| Anulación | Cae |
+|---|---|
+| sin `set_rollback` en `--dry-run` | `test_dry_run_preserves_both_version_sources`, `test_dry_run_does_not_change_states_or_dependencies`, `test_category_dry_run_never_creates_a_tree` |
+| sin `_sync_catalogue_columns` | `test_refresh_preserves_installed_version_when_manifest_changes`, `test_new_catalog_entry_has_unknown_installed_version`, `test_refresh_populates_category_relation_and_preserves_manifest_path` |
+| sin `validate_category_paths` | `test_category_identity_collision_rolls_back_catalogue_updates` |
