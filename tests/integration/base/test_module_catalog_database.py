@@ -10,7 +10,9 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 
 from addons.base.models import IrModule, IrModuleCategory, IrModuleDependency
+import modules.module
 from addons.base.management.commands import update_module_list as catalog
+from modules.module import Manifest, adapt_version
 from orm.environments import sudo
 
 pytestmark = pytest.mark.django_db
@@ -24,8 +26,17 @@ def _elevated():
         yield
 
 
+_CATALOG = {}
+
+
 @pytest.fixture
-def manifests(monkeypatch):
+def manifests(monkeypatch, tmp_path):
+    """Los manifiestos de la prueba, en una raíz de addons propia.
+
+    Se escriben en disco al llamar a :func:`refresh`, no aquí: las pruebas
+    los modifican después de pedir el fixture. ``update_list`` los lee con
+    ``Manifest.all_addon_manifests`` (``odoo19c: ir_module.py:795``).
+    """
     values = {
         'catalog_root': {
             'name': 'Catalog Root',
@@ -40,24 +51,31 @@ def manifests(monkeypatch):
             'installable': True,
         },
     }
-    monkeypatch.setattr(catalog, 'get_modules', lambda: list(values))
-    monkeypatch.setattr(catalog, 'get_module_path', lambda name: name)
-    monkeypatch.setattr(catalog, 'read_manifest', lambda name: values[name])
+    monkeypatch.setattr(modules.module, 'ADDONS_PATHS', (tmp_path,))
+    monkeypatch.setitem(_CATALOG, 'root', tmp_path)
+    monkeypatch.setitem(_CATALOG, 'values', values)
     monkeypatch.setattr(
         catalog.Command,
         '_report_auto_install_gaps',
         lambda self, installed: None,
     )
-    return values
+    yield values
+    Manifest._get_manifest_from_addons.cache_clear()
 
 
 def refresh(**options):
+    if 'root' in _CATALOG:
+        for name, content in _CATALOG['values'].items():
+            folder = _CATALOG['root'] / name
+            folder.mkdir(exist_ok=True)
+            (folder / '__manifest__.py').write_text(repr(content))
+        Manifest._get_manifest_from_addons.cache_clear()
     call_command('update_module_list', stdout=io.StringIO(), **options)
 
 
 def test_refresh_does_not_install_importable_code(manifests, monkeypatch):
     monkeypatch.setattr(
-        catalog, 'installed_addon_names', lambda: set(manifests)
+        modules.module, 'installed_addon_names', lambda: set(manifests)
     )
     refresh()
     assert set(
@@ -107,7 +125,7 @@ def test_refresh_preserves_installed_version_when_manifest_changes(manifests):
     manifests['catalog_root']['version'] = '2.0'
     refresh()
     row = IrModule.objects.get(name='catalog_root')
-    assert row.version == '2.0'
+    assert row.version == adapt_version('2.0')
     assert row.latest_version == '0.9'
     assert row.state == IrModule.STATE_INSTALLED
 
@@ -116,7 +134,7 @@ def test_new_catalog_entry_has_unknown_installed_version(manifests):
     manifests['catalog_root']['version'] = '2.0'
     refresh()
     row = IrModule.objects.get(name='catalog_root')
-    assert row.version == '2.0'
+    assert row.version == adapt_version('2.0')
     assert row.latest_version is None
     assert row.state == IrModule.STATE_UNINSTALLED
 
@@ -157,14 +175,16 @@ def test_manifest_change_cannot_silently_uninstall_an_installed_module(
 def test_catalog_refresh_is_atomic_on_dependency_failure(
     manifests, monkeypatch
 ):
-    original = catalog.Command._sync_dependencies
+    # La escritura de dependencias vive en ``IrModule._update_dependencies``
+    # (``odoo19c: ir_module.py:829-840``), que ``update_list`` invoca.
+    original = IrModule._update_dependencies
 
-    def fail(self, module, depends, **kwargs):
-        if module.name == 'catalog_leaf':
+    def fail(self, depends=None, auto_install_requirements=()):
+        if self.name == 'catalog_leaf':
             raise RuntimeError('dependency write failed')
-        return original(self, module, depends, **kwargs)
+        return original(self, depends, auto_install_requirements)
 
-    monkeypatch.setattr(catalog.Command, '_sync_dependencies', fail)
+    monkeypatch.setattr(IrModule, '_update_dependencies', fail)
     with pytest.raises(RuntimeError, match='dependency write failed'):
         refresh()
     assert not IrModule.objects.filter(name__in=manifests).exists()
@@ -236,7 +256,10 @@ def test_category_identity_collision_rolls_back_catalogue_updates(manifests):
     'previous,installable,expected',
     [
         ('uninstallable', True, 'uninstalled'),
-        ('uninstalled', False, 'uninstallable'),
+        # La fuente sólo devuelve a ``uninstalled`` el que vuelve a ser
+        # instalable; uno ``uninstalled`` que deja de serlo no cambia
+        # (``odoo19c: ir_module.py:805-806``).
+        ('uninstalled', False, 'uninstalled'),
     ],
 )
 def test_availability_refresh_only_changes_non_operational_states(

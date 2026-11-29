@@ -35,7 +35,7 @@
         'base',  # ResUsers, ResCompany, ir.model, SystemParameter, los mixins
     ],
     # Eje propio: sin licencia heredada que declarar (DEC-KX-03).
-    'license': 'propio',
+    'license': 'Confidential',
     'application': False,
     'installable': True,
     'auto_install': (

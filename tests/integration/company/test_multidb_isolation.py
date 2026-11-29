@@ -17,18 +17,23 @@ debe aplicar ninguna migración. ``clone`` sirve para los contratos
 funcionales; un cambio de migraciones o de aprovisionamiento exige
 ``provision``.
 """
+import io
 import os
 import secrets
 from contextlib import ExitStack, contextmanager
 
 import pytest
 from django.conf import settings
+from django.core.management import call_command
 from django.db import connections, transaction
 
+import modules.module
+
 from addons.authz.models import Module
-from addons.base.models import (IrModel, IrModelData, ReportPaperformat,
-                                ResCompany, ResUsers)
+from addons.base.models import (IrModel, IrModelData, IrModule,
+                                ReportPaperformat, ResCompany, ResUsers)
 from addons.sale_subscription.models import CompanyModuleSubscription
+from modules.module import Manifest
 from orm.environments import Environment, company_scope
 from orm.registry import registry_for_alias
 from orm.utils import SUPERUSER_ID
@@ -546,3 +551,31 @@ def test_ormcache_entries_and_invalidation_stay_in_their_base(
     assert registry_b.cache_invalidated == {'stable'}
     assert 'stable' not in registry_a.cache_invalidated
     assert len(registry_a._caches['stable'])
+
+
+def test_update_module_list_writes_in_the_requested_base_only(
+        two_company_databases, tmp_path, monkeypatch):
+    """El comando delega en ``update_list`` bajo un ``Environment`` del alias.
+
+    ≙ ``update_list`` (``odoo19c: odoo/addons/base/models/ir_module.py:
+    785-821``), que corre sobre ``self.env.cr``. Si el entorno no quedara
+    ligado a ``--database``, el módulo nuevo aterrizaría en ``default``.
+    Diseño: ``designs/update-module-list-delegates.md``.
+    """
+    alias_a, alias_b = two_company_databases
+    addon = tmp_path / 'multidb_catalog_probe'
+    addon.mkdir()
+    (addon / '__manifest__.py').write_text(repr({
+        'name': 'Multidb Catalog Probe', 'version': '1.0',
+        'license': 'LGPL-3', 'depends': []}))
+    monkeypatch.setattr(modules.module, 'ADDONS_PATHS', (tmp_path,))
+    Manifest._get_manifest_from_addons.cache_clear()
+    try:
+        call_command('update_module_list', database=alias_a,
+                     stdout=io.StringIO())
+    finally:
+        Manifest._get_manifest_from_addons.cache_clear()
+    name = 'multidb_catalog_probe'
+    assert IrModule.objects.using(alias_a).filter(name=name).exists()
+    assert not IrModule.objects.using(alias_b).filter(name=name).exists()
+    assert not IrModule.objects.using('default').filter(name=name).exists()

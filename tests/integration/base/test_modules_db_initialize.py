@@ -5,24 +5,28 @@
 La fuente sólo inicializa una base sin módulos instalados
 (``odoo/modules/loading.py:371-376``); la base de pruebas los tiene todos, así
 que cada caso deja el catálogo sin instalar dentro de su transacción. Los
-manifests son sintéticos, inyectados en ``update_module_list`` como en
+manifests son sintéticos, escritos en una raíz de addons propia que
+``update_list`` lee con ``Manifest.all_addon_manifests`` (``odoo19c:
+odoo/addons/base/models/ir_module.py:795``), como en
 ``test_module_catalog_database.py``
 (``designs/orm-modules-db-initialize-0058.md``).
 """
 import pytest
 from django.db import connection
 
+import modules.module
 from addons.base.management.commands import update_module_list as catalog
 from addons.base.models import IrModelData, IrModule, IrModuleDependency
 from exceptions import UserError
 from modules import loading
 from modules.db import initialize, is_initialized
+from modules.module import Manifest
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def manifests(monkeypatch):
+def manifests(monkeypatch, tmp_path):
     values = {
         'init_root': {'name': 'Init Root', 'license': 'LGPL-3',
                       'depends': [], 'auto_install': []},
@@ -35,12 +39,15 @@ def manifests(monkeypatch):
                          'depends': ['init_root'], 'auto_install': True,
                          'installable': False},
     }
-    monkeypatch.setattr(catalog, 'get_modules', lambda: list(values))
-    monkeypatch.setattr(catalog, 'get_module_path', lambda name: name)
-    monkeypatch.setattr(catalog, 'read_manifest', lambda name: values[name])
+    for name, content in values.items():
+        (tmp_path / name).mkdir()
+        (tmp_path / name / '__manifest__.py').write_text(repr(content))
+    monkeypatch.setattr(modules.module, 'ADDONS_PATHS', (tmp_path,))
+    Manifest._get_manifest_from_addons.cache_clear()
     monkeypatch.setattr(catalog.Command, '_report_auto_install_gaps',
                         lambda self, installed: None)
-    return values
+    yield values
+    Manifest._get_manifest_from_addons.cache_clear()
 
 
 @pytest.fixture

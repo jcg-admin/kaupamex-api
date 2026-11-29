@@ -19,5 +19,5 @@
     ],
     # Eje plataforma-propia: no adapta un addon concreto de la referencia,
     # reimplementa su patrón. Sin licencia heredada que declarar.
-    'license': 'propio',
+    'license': 'Confidential',
 }

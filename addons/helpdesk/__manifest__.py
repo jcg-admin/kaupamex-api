@@ -19,7 +19,7 @@
         'sale',  # SaleOrder — el pedido sobre el que se abre el ticket
     ],
     # Eje propio: sin licencia heredada que declarar (DEC-KX-03).
-    'license': 'propio',
+    'license': 'Confidential',
     'application': True,
     'installable': True,
     'auto_install': False,

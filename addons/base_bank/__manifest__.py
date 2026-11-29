@@ -18,7 +18,7 @@
     ],
     # Eje propio: la CLABE no tiene addon de referencia del que heredar
     # licencia (DEC-KX-03).
-    'license': 'propio',
+    'license': 'Confidential',
     'application': False,
     'installable': True,
     'auto_install': False,
