@@ -193,6 +193,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.db.utils import OperationalError, ProgrammingError
 from django.utils import timezone
 
+import api
 import fields
 import models
 from addons.base.models.ir_actions import IrActionsServer
@@ -238,7 +239,6 @@ NOTIFY_FUNCTION = os.getenv('KAUPAMEX_NOTIFY_FUNCTION', 'pg_notify')
 #: duerme en el canal no se entera de un cron reprogramado o reactivado hasta
 #: su siguiente sondeo, que es justo lo que la variable existe para evitar.
 NOTIFY_CRON_CHANGES = bool(os.getenv('KAUPAMEX_NOTIFY_CRON_CHANGES'))
-
 
 
 class BadVersion(Exception):
@@ -302,6 +302,7 @@ class ListLogHandler(logging.Handler):
 
     def __exit__(self, *exc):
         self.logger.removeHandler(self)
+
 
 INTERVAL_CHOICES = [
     ('minutes', 'Minutes'),
@@ -394,8 +395,7 @@ def _add_interval(dt, number, interval_type):
     return avanzar(dt, number)
 
 
-class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
-             models.CheckCompanyMixin, models.Model):
+class IrCron(models.BaseModel):
     """``ir.cron`` — registro de horario de una tarea programada + runner.
 
     El registro de horario (qué ejecutar + cada cuánto + próxima corrida)
@@ -448,8 +448,15 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
             'vive ahí y se delega; ir.cron sólo aporta la periodicidad.'
         ),
     )
+    #: ≙ ``cron_name`` (``odoo19c: ir_cron.py:109``): la copia materializada
+    #: del nombre de la acción, que ``_order = 'cron_name, id'`` ordena.
+    cron_name = fields.Char(
+        max_length=255, blank=True, default='',
+        compute='_compute_cron_name', store=True,
+        verbose_name='Nombre',
+    )
     interval_number = fields.Integer(
-        default=1,
+        default=1, aggregator='avg',
         help_text='Repetir cada x (Odoo interval_number).',
     )
     interval_type = fields.Selection(
@@ -465,7 +472,7 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
         help_text='Última ejecución exitosa (Odoo lastcall).',
     )
     priority = fields.Integer(
-        default=5,
+        default=5, aggregator=None,
         help_text=(
             'Prioridad: 0 = más alta, 10 = más baja (Odoo priority, '
             'consumida por el runner diferido para ordenar el polling).'
@@ -501,7 +508,7 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
 
     class Meta:
         db_table = 'ir_cron'
-        ordering = ['ir_actions_server__name', 'id']
+        ordering = ['cron_name', 'id']
         verbose_name = 'Tarea programada'
         verbose_name_plural = 'Tareas programadas'
         constraints = [
@@ -544,31 +551,22 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
         del runner diferido (``_reschedule_later`` en Odoo), no del
         registro de horario. Devuelve el valor calculado sin guardarlo —
         el runner decide cuándo persistirlo junto con ``lastcall``."""
-        return _add_interval(self.nextcall, self.interval_number, self.interval_type)
+        return _add_interval(
+            self.nextcall, self.interval_number, self.interval_type)
 
     # ---- Runner: adquisición, ejecución y reprogramación de jobs --------
     # (== _acquire_one_job / _run_job / _process_jobs / _callback de Odoo,
     # ver docstring del módulo para el colapso deliberado frente a la
     # referencia.)
 
-    @property
-    def cron_name(self):
-        """≙ ``_compute_cron_name`` (``odoo19c: ir_cron.py:129-132``).
-
-        La fuente lo declara ``compute='_compute_cron_name', store=True`` —una
-        columna materializada— para poder ordenar por ella
-        (``_order = 'cron_name, id'``). Aqui es una ``property`` y el orden lo
-        da ``Meta.ordering = ['ir_actions_server__name', 'id']``, que produce
-        el mismo criterio con un JOIN en vez de una columna duplicada.
-
-        Es el mismo valor que ``name``; los dos existen porque la fuente los
-        distingue: ``name`` viene delegado del ``_inherits`` y ``cron_name``
-        es su copia materializada.
-        """
-        return self.ir_actions_server.name
+    @api.depends('ir_actions_server.name')
+    def _compute_cron_name(self):
+        """≙ ``_compute_cron_name`` (``odoo19c: ir_cron.py:129-132``)."""
+        for cron in self.with_context(lang='en_US'):
+            cron.cron_name = cron.ir_actions_server.name
 
     @classmethod
-    def default_get(cls, fields_wanted=None):
+    def default_get(cls, fields):
         """≙ ``default_get`` (``odoo19c: ir_cron.py:142-148``).
 
         El cuerpo de la fuente es de dos lineas y hace una sola cosa: mete
@@ -592,7 +590,7 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
         """
         with context_scope(**({} if get_context().get('default_state')
                               else {'default_state': 'code'})):
-            return super().default_get(fields_wanted or [])
+            return super().default_get(fields)
 
     @classmethod
     def _get_ready_sql_condition(cls):
@@ -730,7 +728,8 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
         _logger.warning(message)
 
     @classmethod
-    def _acquire_one_job(cls, job_id, using=DEFAULT_DB_ALIAS, *, include_not_ready=False):
+    def _acquire_one_job(cls, job_id, using=DEFAULT_DB_ALIAS, *,
+                         include_not_ready=False):
         """Adquiere para actualización el job ``job_id`` sin bloquear si
         otro worker ya lo tiene (== ``_acquire_one_job`` de Odoo,
         ir_cron.py:308-388). ``FOR NO KEY UPDATE SKIP LOCKED`` vía
@@ -1105,7 +1104,8 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
         with connection.cursor() as cursor:
             cursor.execute(
                 f'SELECT {connection.ops.quote_name(NOTIFY_FUNCTION)}'
-                f'(%s, %s)', ['cron_trigger', connection.settings_dict['NAME']])
+                f'(%s, %s)',
+                ['cron_trigger', connection.settings_dict['NAME']])
         _logger.debug('workers de cron notificados')
 
     # ---- API de progreso (≙ _add_progress / _notify_progress /
@@ -1131,6 +1131,7 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
         )
         return self, progress
 
+    @api.deprecated("Since 19.0, use _commit_progress")
     def _notify_progress(self, *, done, remaining, deactivate=False):
         """≙ ``_notify_progress`` (``odoo19c: ir_cron.py:823-844``).
 
@@ -1215,7 +1216,8 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
 
     # ---- Reprogramacion y conteo de fallos ------------------------------
 
-    def _clear_schedule(self, job=None):
+    @api.model
+    def _clear_schedule(self, job):
         """≙ ``_clear_schedule`` (``odoo19c: ir_cron.py:622-632``).
 
         Docstring de la fuente: *"Remove triggers for the given job."* Borra
@@ -1223,11 +1225,11 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
         para mañana sobrevive a la corrida de hoy.
         """
         ahora = timezone.now().replace(microsecond=0)
-        cron_id = job.pk if job is not None else self.pk
         IrCronTrigger.objects.filter(
-            cron_id=cron_id, call_at__lte=ahora).delete()
+            cron_id=job.pk, call_at__lte=ahora).delete()
 
-    def _reschedule_later(self, job=None):
+    @api.model
+    def _reschedule_later(self, job):
         """≙ ``_reschedule_later`` (``odoo19c: ir_cron.py:634-658``).
 
         Avanza ``nextcall`` por el intervalo hasta superar ahora, y escribe
@@ -1248,7 +1250,6 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
         que es ``Environment.tz`` de la fuente: ``context['tz']`` primero, la
         del usuario del cron despues, UTC de respaldo.
         """
-        job = job if job is not None else self
         ahora = timezone.now().replace(microsecond=0)
         nextcall = job.nextcall
         zone = _resolve_tz(job.user)
@@ -1261,7 +1262,8 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
         job.nextcall = nextcall
         job.lastcall = ahora
 
-    def _reschedule_asap(self, job=None):
+    @api.model
+    def _reschedule_asap(self, job):
         """≙ ``_reschedule_asap`` (``odoo19c: ir_cron.py:659-669``).
 
         Docstring de la fuente: *"Reschedule the job to be executed ASAP,
@@ -1269,7 +1271,6 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
         hora actual: entra en la cola de listos y espera su turno, sin
         adelantarse a los demas.
         """
-        job = job if job is not None else self
         ahora = timezone.now().replace(microsecond=0)
         # La fuente inserta por SQL (``:665-668``), sin pasar por el ``create``
         # del ORM: ``bulk_create`` es aquí el ``INSERT`` sin ``save()`` ni
@@ -1277,11 +1278,13 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
         IrCronTrigger.objects.bulk_create(
             [IrCronTrigger(cron_id=job.pk, call_at=ahora)])
 
+    @api.model
     def _update_failure_count(self, job, status):
         """≙ ``_update_failure_count`` (``odoo19c: ir_cron.py:570-620``).
 
         Los DOS umbrales de la fuente, y son conjuncion, no disyuncion: el
-        cron se desactiva cuando lleva ``MIN_FAILURE_COUNT_BEFORE_DEACTIVATION``
+        cron se desactiva cuando lleva
+        ``MIN_FAILURE_COUNT_BEFORE_DEACTIVATION``
         fallos **y** el primero es de hace mas de
         ``MIN_DELTA_BEFORE_DEACTIVATION``. Un job que falla cinco veces en un
         minuto NO se desactiva; uno que falla cinco veces en dos semanas si.
@@ -1331,7 +1334,8 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
         return self.ir_actions_server.action_open_parent_action()
 
     def action_open_scheduled_action(self):
-        """≙ ``action_open_scheduled_action`` (``odoo19c: ir_cron.py:892-894``).
+        """≙ ``action_open_scheduled_action``
+        (``odoo19c: ir_cron.py:892-894``).
 
         Delega igual. El inverso que la fuente llama ``ir_cron_ids`` es aqui
         el ``related_name='crons'`` de la FK de este mismo modelo, asi que
@@ -1367,11 +1371,12 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
                 connection.settings_dict['NAME'])
         except BadModuleState:
             _logger.warning(
-                'Se omite la base %s por modulos a instalar/actualizar/quitar.',
+                'Se omite la base %s por modulos a '
+                'instalar/actualizar/quitar.',
                 connection.settings_dict['NAME'])
         except ProgrammingError:
             raise
-        except Exception:  # noqa: BLE001 — la fuente atrapa igual de ancho
+        except Exception:  # la fuente atrapa igual de ancho
             _logger.warning('Excepcion en el cron:', exc_info=True)
         return 0
 
@@ -1418,32 +1423,104 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
 
     # ---- Escritura: create / write / unlink / toggle de la referencia ----
 
+    @api.model_create_multi
+    @classmethod
+    def create(cls, vals_list):
+        """≙ ``create`` (``odoo19c: ir_cron.py:134-140``).
+
+        ``usage`` es un campo de la acción delegada: ``_inherits`` lo lleva a
+        la ``ir.actions.server``, que así queda marcada como la de un cron.
+        """
+        for vals in vals_list:
+            vals['usage'] = 'ir_cron'
+        if NOTIFY_CRON_CHANGES:
+            cls._notify_after_commit()
+        return super().create(vals_list)
+
+    def write(self, vals):
+        """≙ ``write`` (``odoo19c: ir_cron.py:697-708``)."""
+        try:
+            self.lock_for_update(allow_referencing=True)
+        except LockError:
+            raise UserError(self.env._(
+                "Record cannot be modified right now: "
+                "This cron task is currently being executed and may not be "
+                "modified Please try again in a few minutes"
+            )) from None
+        if ('nextcall' in vals or vals.get('active')) and NOTIFY_CRON_CHANGES:
+            self._notify_after_commit()
+        return super().write(vals)
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_unless_running(self):
+        """≙ ``_unlink_unless_running`` (``odoo19c: ir_cron.py:710-719``).
+
+        El colector de Django lo corre en todo borrado, también el de un
+        ``QuerySet`` (``orm.models._run_ondelete_on_delete``).
+        """
+        try:
+            self.lock_for_update()
+        except LockError:
+            raise UserError(self.env._(
+                "Record cannot be modified right now: "
+                "This cron task is currently being executed and may not be "
+                "modified Please try again in a few minutes"
+            )) from None
+
+    @api.model
+    def toggle(self, model, domain):
+        """≙ ``toggle`` (``odoo19c: ir_cron.py:721-733``)."""
+        # Prevent deactivated cron jobs from being re-enabled through side
+        # effects on neutralized databases.
+        if self.env['ir.config_parameter'].sudo().get_param(
+                'database.is_neutralized'):
+            return True
+
+        active = bool(self.env[model].search_count(domain))
+        try:
+            self.lock_for_update(allow_referencing=True)
+        except LockError:
+            return True
+        return self.write({'active': active})
+
+    @classmethod
+    def _notify_after_commit(cls, using=DEFAULT_DB_ALIAS):
+        """Registra ``_notifydb`` para después del commit, una sola vez.
+
+        ≙ ``self.env.cr.postcommit.add(self._notifydb)`` de la fuente:
+        ``postcommit`` es un conjunto, así que ``create``/``write`` y la
+        puerta de Django (``save``) piden el mismo aviso y sale uno. Aquí es
+        ``transaction.on_commit``; el marcador de la función evita la
+        segunda alta. Un ``rollback`` vacía la lista de Django y con ella el
+        marcador.
+        """
+        conn = transaction.get_connection(using)
+        if any(getattr(func, '_ir_cron_notify', False)
+               for _sids, func, *_robust in conn.run_on_commit):
+            return
+
+        def notify():
+            cls._notifydb()
+
+        notify.__name__ = notify.__qualname__ = '_notifydb'
+        notify._ir_cron_notify = True
+        transaction.on_commit(notify, using=using)
+
     def save(self, *args, **kwargs):
-        """≙ ``create`` (``odoo19c: ir_cron.py:134-140``) y ``write``
-        (``:696-709``).
+        """La puerta de Django: ``objects.create``, ``get_or_create`` de la
+        siembra y ``save`` no pasan por ``create``/``write``.
 
-        Django no separa las dos operaciones; el discriminador es
-        ``self._state.adding``, igual que en ``ir_sequence.py``.
+        Cumple lo mismo que ellos (``odoo19c: ir_cron.py:134-140``,
+        ``:697-708``): al crear marca la acción con ``usage = 'ir_cron'``;
+        al escribir rehúsa un job en ejecución; y pide el aviso con la
+        condición de la fuente. ``BaseModel.write`` también termina aquí: el
+        candado ya es de esta transacción y el aviso no se duplica
+        (:meth:`_notify_after_commit`).
 
-        - al **crear**, la fuente fija ``vals['usage'] = 'ir_cron'`` en la
-          accion servidor delegada, que es lo que la distingue de una accion
-          suelta;
-        - al **escribir**, la fuente toma ``lock_for_update`` y levanta
-          ``UserError`` si el job esta corriendo. Aqui el equivalente es
-          ``select_for_update(nowait=True)``, que falla en vez de esperar.
-          Sin ese candado, editar el intervalo de un cron en plena corrida
-          producia una escritura que la corrida pisaba al reprogramar.
-
-        Las dos ramas de la fuente terminan igual: si
-        ``NOTIFY_CRON_CHANGES`` esta puesta, avisan a los workers por el
-        canal. La fuente lo registra en ``cr.postcommit``; aqui es
-        ``transaction.on_commit``, que es su equivalente en este ORM.
-
-        La condicion de escritura de la fuente es
-        ``'nextcall' in vals or vals.get('active')``. Aqui ``vals`` es
-        ``update_fields``: cuando no se pasa, Django escribe **todos** los
-        campos, asi que ``nextcall`` esta en la escritura y la condicion se
-        cumple — no es una aproximacion laxa, es la traduccion exacta.
+        La condición de escritura de la fuente es
+        ``'nextcall' in vals or vals.get('active')``. Aquí ``vals`` es
+        ``update_fields``: sin él, Django escribe **todos** los campos, así
+        que ``nextcall`` está en la escritura.
         """
         creating = self._state.adding
         campos = set(kwargs.get('update_fields') or ())
@@ -1466,61 +1543,8 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
             cambia_agenda = creating or not campos or 'nextcall' in campos \
                 or ('active' in campos and self.active)
             if cambia_agenda:
-                transaction.on_commit(type(self)._notifydb)
+                type(self)._notify_after_commit()
         return resultado
-
-    def delete(self, *args, **kwargs):
-        """≙ ``unlink`` via ``_unlink_unless_running``
-        (``odoo19c: ir_cron.py:710-720``).
-
-        La fuente lo declara ``@api.ondelete(at_uninstall=False)``: un gancho
-        que corre antes de borrar y rehusa si el job esta corriendo. Aqui el
-        gancho es este ``delete()``, que llama al mismo guard.
-        """
-        self._unlink_unless_running()
-        return super().delete(*args, **kwargs)
-
-    def _unlink_unless_running(self):
-        """≙ ``_unlink_unless_running`` (``odoo19c: ir_cron.py:710-720``).
-
-        Toma el candado de fila sin esperar; si no lo consigue, el job esta
-        corriendo y el borrado se rehusa con el mensaje de la fuente.
-        """
-        try:
-            with transaction.atomic():
-                list(type(self).objects
-                     .select_for_update(nowait=True).filter(pk=self.pk))
-        except (OperationalError, LockError):
-            raise UserError(
-                'El registro no se puede modificar ahora mismo: esta tarea '
-                'programada se esta ejecutando. Intente de nuevo en unos '
-                'minutos.'
-            ) from None
-
-    def toggle(self, model, domain):
-        """≙ ``toggle`` (``odoo19c: ir_cron.py:721-733``).
-
-        Activa el cron si el dominio dado tiene al menos un registro, y lo
-        desactiva si no. Es como un addon enciende su cron solo cuando hay
-        trabajo que hacer.
-
-        El guard de base neutralizada es de la fuente y se conserva con su
-        comentario: *"Prevent deactivated cron jobs from being re-enabled
-        through side effects on neutralized databases."*
-        """
-        if env()['ir.config_parameter'].sudo().get_param(
-                'database.is_neutralized'):
-            return True
-        activo = bool(registry.model_by_key(model).objects
-                      .filter(**domain).exists())
-        try:
-            with transaction.atomic():
-                list(type(self).objects
-                     .select_for_update(nowait=True).filter(pk=self.pk))
-        except (OperationalError, LockError):
-            return True
-        self.active = activo
-        return self.save(update_fields=['active'])
 
 
 class IrCronTrigger(models.BaseModel):
@@ -1557,8 +1581,8 @@ class IrCronTrigger(models.BaseModel):
     def __str__(self):
         return f'{self.cron_id} @ {self.call_at}'
 
-    @classmethod
-    def _gc_cron_triggers(cls):
+    @api.autovacuum
+    def _gc_cron_triggers(self):
         """≙ ``_gc_cron_triggers`` (``odoo19c: ir_cron.py:906-915``).
 
         Comentario de la fuente, verbatim: *"active cron jobs are cleared by
@@ -1568,12 +1592,14 @@ class IrCronTrigger(models.BaseModel):
         Devuelve ``(hechos, quedan)`` como la fuente, que es el contrato que
         ``ir.autovacuum`` consume para saber si debe volver.
         """
-        limite = timezone.now() + timedelta(weeks=-1)
-        ids = list(cls.objects.filter(
-            call_at__lt=limite, cron__active=False,
-        ).values_list('pk', flat=True)[:GC_UNLINK_LIMIT])
-        cls.objects.filter(pk__in=ids).delete()
-        return len(ids), len(ids) == GC_UNLINK_LIMIT
+        # active cron jobs are cleared by `_clear_schedule` when the job starts
+        domain = [
+            ('call_at', '<', timezone.now() + timedelta(weeks=-1)),
+            ('cron.active', '=', False),
+        ]
+        records = self.search(domain, limit=GC_UNLINK_LIMIT)
+        records.unlink()
+        return len(records), len(records) == GC_UNLINK_LIMIT  # done, remaining
 
 
 class IrCronProgress(models.BaseModel, TimeStampedModel):
@@ -1624,15 +1650,15 @@ class IrCronProgress(models.BaseModel, TimeStampedModel):
     def __str__(self):
         return f'{self.cron_id}: {self.done} hechos, {self.remaining} restan'
 
-    @classmethod
-    def _gc_cron_progress(cls):
+    @api.autovacuum
+    def _gc_cron_progress(self):
         """≙ ``_gc_cron_progress`` (``odoo19c: ir_cron.py:929-933``).
 
         Barre los avances de mas de una semana. La fuente filtra por
         ``create_date``, que aqui es ``create_date`` de ``TimeStampedModel``.
         """
-        limite = timezone.now() - timedelta(weeks=1)
-        ids = list(cls.objects.filter(create_date__lt=limite)
-                   .values_list('pk', flat=True)[:GC_UNLINK_LIMIT])
-        cls.objects.filter(pk__in=ids).delete()
-        return len(ids), len(ids) == GC_UNLINK_LIMIT
+        records = self.search(
+            [('create_date', '<', timezone.now() - timedelta(weeks=1))],
+            limit=GC_UNLINK_LIMIT)
+        records.unlink()
+        return len(records), len(records) == GC_UNLINK_LIMIT  # done, remaining

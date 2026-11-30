@@ -60,7 +60,7 @@ from addons.base.models.ir_cron import (
     ListLogHandler,
     MIN_FAILURE_COUNT_BEFORE_DEACTIVATION,
 )
-from orm.environments import context_scope
+from orm.environments import context_scope, env
 
 pytestmark = [pytest.mark.unit, pytest.mark.django_db]
 
@@ -234,12 +234,12 @@ def test_the_collector_only_sweeps_inactive_crons(cron):
     que los activos los limpia ``_clear_schedule`` al arrancar el job."""
     viejo = timezone.now() - timedelta(weeks=2)
     IrCronTrigger.objects.create(cron=cron, call_at=viejo)
-    hechos, quedan = IrCronTrigger._gc_cron_triggers()
+    hechos, quedan = env()['ir.cron.trigger'].sudo()._gc_cron_triggers()
     assert (hechos, quedan) == (0, False), 'el cron esta ACTIVO: no se barre'
 
     cron.active = False
     cron.save(update_fields=['active'])
-    hechos, quedan = IrCronTrigger._gc_cron_triggers()
+    hechos, quedan = env()['ir.cron.trigger'].sudo()._gc_cron_triggers()
     assert hechos == 1
     assert quedan is False
 
@@ -289,7 +289,7 @@ def test_the_progress_collector_sweeps_by_age(cron):
     IrCronProgress.objects.filter(pk=progress.pk).update(
         create_date=timezone.now() - timedelta(weeks=2)
     )
-    hechos, quedan = IrCronProgress._gc_cron_progress()
+    hechos, quedan = env()['ir.cron.progress'].sudo()._gc_cron_progress()
     assert hechos >= 1
     assert quedan is False
 

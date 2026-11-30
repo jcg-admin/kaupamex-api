@@ -135,7 +135,7 @@ def test_the_hour_survives_the_spring_transition(action, db):
     before = datetime(2026, 3, 7, 9, 0, tzinfo=ZoneInfo(NEW_YORK))
     cron = _daily_cron(action, user, before)
     cron.refresh_from_db()  # como lo lee el runner: UTC, no la tz del fixture
-    cron._reschedule_later()
+    cron._reschedule_later(cron)
 
     local = cron.nextcall.astimezone(ZoneInfo(NEW_YORK))
     assert (local.hour, local.minute) == (9, 0)
@@ -183,7 +183,7 @@ def test_an_interval_in_hours_is_a_fixed_amount(action, db):
         nextcall=before,
         active=True,
     )
-    cron._reschedule_later()
+    cron._reschedule_later(cron)
     delta = cron.nextcall - before
     assert delta.total_seconds() % 7200 == 0
     assert cron.nextcall > timezone.now()

@@ -1853,10 +1853,10 @@ class IrActionsServer(IrActionsBase, models.BaseModel, TimeStampedModel):
 
         Abre el ``ir.cron`` que esta accion respalda. La fuente lo resuelve
         con ``self.ir_cron_ids.ids[0]``; aqui el inverso de la FK de
-        ``IrCron`` se llama ``crons``, y **incluye los inactivos** sin hacer
-        nada: el manager por defecto de Django no filtra, que es exactamente
-        lo que la fuente pide con ``context={'active_test': False}``
-        (``:641``).
+        ``IrCron`` se llama ``crons``. Con ``ir.cron`` en ``BaseModel`` el
+        inverso es un recordset que respeta ``active_test``: se lee sin él,
+        que es lo que la fuente pide con ``context={'active_test': False}``
+        en el campo (``:641``).
 
         Devuelve ``None`` cuando la accion no respalda ningun cron — la
         fuente indexaria ``[0]`` y reventaria con ``IndexError``. Divergencia
@@ -1864,9 +1864,10 @@ class IrActionsServer(IrActionsBase, models.BaseModel, TimeStampedModel):
         ninguno, y aqui el llamador es una vista React que sabe leer el
         ``None``.
         """
-        cron = self.crons.first()
-        if cron is None:
+        crons = self.with_context(active_test=False).crons
+        if not crons:
             return None
+        cron = crons[0]
         return {
             'type': 'ir.actions.act_window',
             'target': 'current',

@@ -59,7 +59,7 @@ def test_a_format_without_web_services_leaves_it_inactive(cron):
 def test_remaining_jobs_trigger_the_cron_again(cron, monkeypatch):
     # Un cron inactivo descarta los disparos ya vencidos, como en la fuente
     # (``odoo19c: odoo/addons/base/models/ir_cron.py:764-792``).
-    cron.write({'active': True})
+    cron.sudo().write({'active': True})
     monkeypatch.setattr(AccountEdiDocument, '_process_documents_web_services',
                         classmethod(lambda cls, docs, job_count=None: 3))
     before = IrCronTrigger.objects.filter(cron_id=cron.pk).count()
@@ -83,14 +83,14 @@ def _triggers(cron):
 def test_posting_a_move_triggers_the_cron(cron, move):
     # ``AccountMove`` es modelo de Django: el disparo no puede leer
     # ``self.env``, lo lee del entorno de la petición.
-    cron.write({'active': True})
+    cron.sudo().write({'active': True})
     before = _triggers(cron)
     _create_edi_documents_after_post(move)
     assert _triggers(cron) == before + 1
 
 
 def test_the_skip_context_does_not_trigger_on_post(cron, move):
-    cron.write({'active': True})
+    cron.sudo().write({'active': True})
     before = _triggers(cron)
     with context_scope(skip_account_edi_cron_trigger=True):
         _create_edi_documents_after_post(move)
@@ -98,7 +98,7 @@ def test_the_skip_context_does_not_trigger_on_post(cron, move):
 
 
 def test_cancelling_a_move_triggers_the_cron(cron, move):
-    cron.write({'active': True})
+    cron.sudo().write({'active': True})
     before = _triggers(cron)
     button_cancel(move)
     assert _triggers(cron) == before + 1
