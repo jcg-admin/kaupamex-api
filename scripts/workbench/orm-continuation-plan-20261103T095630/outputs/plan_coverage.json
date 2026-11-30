@@ -199,6 +199,21 @@
    "id": "ir-sequence-company-default-0397",
    "task": "TASK-API-0397",
    "reason": "conflicts with a unit in flight or ahead in the frontier"
+  },
+  {
+   "id": "res-partner-company-id-0397",
+   "task": "TASK-API-0397",
+   "reason": "conflicts with a unit in flight or ahead in the frontier"
+  },
+  {
+   "id": "create-returns-caller-env-0397",
+   "task": "TASK-API-0397",
+   "reason": "conflicts with a unit in flight or ahead in the frontier"
+  },
+  {
+   "id": "hr-res-partner-bank-extension-0397",
+   "task": "TASK-API-0397",
+   "reason": "conflicts with a unit in flight or ahead in the frontier"
   }
  ],
  "unrepresented": [
@@ -754,7 +769,8 @@
   "basemodel-adoption-ir-model-relation-0397",
   "basemodel-adoption-ir-model-constraint-0397",
   "environment-companies-from-context-0485",
-  "basemodel-adoption-ir-sequence-0397"
+  "basemodel-adoption-ir-sequence-0397",
+  "basemodel-adoption-res-bank-0397"
  ],
  "integration_ref": "origin/feature/codex-workspace-bootstrap"
 }
