@@ -54,7 +54,7 @@ la fuente leen con `env['ir.config_parameter'].sudo().get_param(...)`
 
 ## Diseño
 
-1. `class SystemParameter(RecordLoaderMixin, models.BaseModel)`, igual que
+1. `class SystemParameter(models.BaseModel, RecordLoaderMixin)` (en ese orden: el inverso no tiene MRO consistente), igual que
    `AccountAnalyticPlan(models.BaseModel, models.RecordLoaderMixin)`.
 2. `get_param`, `_get_param`, `set_param`, `init` pasan a métodos de instancia
    (`@api.model`) sin `using`: la base es la de `self.env`.
@@ -75,6 +75,96 @@ la fuente leen con `env['ir.config_parameter'].sudo().get_param(...)`
    se actualizan.
 5. Consumidores de producción (75 llamadas) → `env()['ir.config_parameter'].sudo().get_param(...)` /
    `.set_param(...)`, la forma de la fuente. Tests: el mismo acceso.
+
+## Consumidores tocados, por símbolo
+
+La lectura pasa de `SystemParameter.get_param(...)` a
+`env()['ir.config_parameter'].sudo().get_param(...)`, la forma de cada
+consumidor en la fuente (`self.env['ir.config_parameter'].sudo()`). Cada fila
+nombra el símbolo cambiado, su contraparte en `odoo19c` (rango del `def`) y
+la prueba que lo ejerce. Las de clase E no tienen espejo en la referencia.
+
+Cuatro de estos símbolos se portaron sin el guion bajo de la fuente y lo
+recuperan en este pase, con sus llamadores
+(`porte-completo-no-parcial.md`, «El guion bajo se porta»):
+`_get_{weight,length,volume}_uom_id_from_ir_config_parameter`,
+`_get_{weight,length,volume}_uom_name_from_ir_config_parameter`
+(`product_template.py:354-402`), `_get_default_{length,weight}_uom`
+(`stock_package_type.py:12-16`) y `_find_aliases`
+(`mail_alias_domain.py:202-252`).
+
+Pruebas nuevas, porque estos lectores no tenían ninguna:
+`tests/unit/base/test_ir_config_parameter_consumers.py`,
+`tests/integration/product/test_product_template_uom_from_param.py` y
+`tests/unit/account_edi_ubl_cii/test_ubl_custom_templates_param.py`; la del
+modelo es `tests/unit/base/test_ir_config_parameter_basemodel.py`.
+
+| Símbolo | Archivo | Fuente | Prueba |
+|---|---|---|---|
+| `AccountEdiProxyUser._get_iap_params` | `addons/account_edi_proxy_client/models/account_edi_proxy_user.py` | `odoo19c: addons/account_edi_proxy_client/models/account_edi_proxy_user.py:157-166` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
+| `_render_qweb_pdf_prepare_streams` | `addons/account_edi_ubl_cii/models/ir_actions_report.py` | `odoo19c: addons/account_edi_ubl_cii/models/ir_actions_report.py:9-30` | `tests/unit/account_edi_ubl_cii/test_ubl_custom_templates_param.py` |
+| `_get_peppol_edi_mode` | `addons/account_peppol/models/res_company.py` | `odoo19c: addons/account_peppol/models/res_company.py:392-398` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
+| `CompanyLdap._connect` | `addons/authz_ldap/models/res_company_ldap.py` | `sin espejo (clase E)` | `tests/integration/authz_ldap/test_authz_ldap.py` |
+| `_auth_oauth_rpc` | `addons/authz_oauth/models/res_users.py` | `sin espejo (clase E)` | `tests/integration/authz_oauth/test_authz_oauth.py` |
+| `_base_url` | `addons/authz_passkey/models/auth_passkey_key.py` | `sin espejo (clase E)` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
+| `_flag` | `addons/authz_signup/models/policy.py` | `sin espejo (clase E)` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
+| `_validity_seconds` | `addons/authz_signup/models/res_partner.py` | `sin espejo (clase E)` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
+| `_action_reset_password` | `addons/authz_signup/models/res_users.py` | `sin espejo (clase E)` | `tests/integration/authz_signup/test_signup_token.py` |
+| `send_verification_email` | `addons/authz_signup/models/res_users.py` | `sin espejo (clase E)` | `tests/integration/authz_signup/test_verify_email.py` |
+| `get_totp_invite_url` | `addons/authz_totp_mail/models/res_users.py` | `sin espejo (clase E)` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
+| `totp_mail_policy_applies` | `addons/authz_totp_mail/models/res_users.py` | `sin espejo (clase E)` | `tests/unit/authz_totp/test_res_users.py` |
+| `DbBackup._notify_sftp_failure` | `addons/auto_backup/models/db_backup.py` | `sin espejo (clase E)` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
+| `notify_backup_failed` | `addons/auto_backup/models/db_backup.py` | `sin espejo (clase E)` | `tests/integration/auto_backup/test_backups.py` |
+| `BaseGeocoder._get_provider` | `addons/base_geolocalize/models/base_geocoder.py` | `odoo19c: addons/base_geolocalize/models/base_geocoder.py:33-39` | `tests/unit/base_geolocalize/test_base_geolocalize.py` |
+| `get_google_map_api_key` | `addons/base_geolocalize/models/base_geocoder.py` | `odoo19c: addons/base_geolocalize/models/base_geocoder.py:12-13` | `tests/unit/base_geolocalize/test_googlemap_and_reverse.py` |
+| `IrHttp.session_info` | `addons/base_setup/models/ir_http.py` | `odoo19c: addons/base_setup/models/ir_http.py:9-13` | `tests/unit/base_setup/test_extensions.py` |
+| `_check_vies_iap` | `addons/base_vat/models/res_partner.py` | `odoo19c: addons/base_vat/models/res_partner.py:267-293` | `tests/unit/base_vat/test_vies_and_iap.py` |
+| `_check_vies_update_iap` | `addons/base_vat/models/res_partner.py` | `odoo19c: addons/base_vat/models/res_partner.py:309-326` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
+| `_get_iap_vies_credentials` | `addons/base_vat/models/res_partner.py` | `odoo19c: addons/base_vat/models/res_partner.py:221-256` | `tests/unit/base_vat/test_vies_and_iap.py` |
+| `_get_iap_vies_endpoint` | `addons/base_vat/models/res_partner.py` | `odoo19c: addons/base_vat/models/res_partner.py:259-265` | `tests/unit/base_vat/test_vies_and_iap.py` |
+| `BusMessage._gc_messages` | `addons/bus/models/bus.py` | `odoo19c: addons/bus/models/bus.py:97-107` | `tests/unit/bus/test_bus.py` |
+| `CrmLead._is_rule_based_assignment_activated` | `addons/crm/models/crm_lead.py` | `odoo19c: addons/crm/models/crm_lead.py:2070-2073` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
+| `CrmLead._pls_get_safe_fields` | `addons/crm/models/crm_lead.py` | `odoo19c: addons/crm/models/crm_lead.py:2646-2654` | `tests/unit/crm/test_crm_recordset_readers.py` |
+| `CrmLead._pls_get_safe_start_date` | `addons/crm/models/crm_lead.py` | `odoo19c: addons/crm/models/crm_lead.py:2635-2644` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
+| `_allocate_leads` | `addons/crm/models/crm_team.py` | `odoo19c: addons/crm/models/crm_team.py:323-496` | `tests/unit/crm/test_crm_team_recordset_readers.py` |
+| `auto_subscribe_new_user_to_default_digest` | `addons/digest/models/signals.py` | `sin espejo (clase E)` | `tests/unit/digest/test_digest_signals.py` |
+| `MailAliasDomain._find_aliases` | `addons/mail/models/mail_alias_domain.py` | `odoo19c: addons/mail/models/mail_alias_domain.py:202-252` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
+| `ProductTemplate._get_length_uom_id_from_ir_config_parameter` | `addons/product/models/product_template.py` | `odoo19c: addons/product/models/product_template.py:367-377` | `tests/integration/product/test_product_template_uom_from_param.py` |
+| `ProductTemplate._get_length_uom_name_from_ir_config_parameter` | `addons/product/models/product_template.py` | `odoo19c: addons/product/models/product_template.py:397-398` | `tests/integration/product/test_product_template_uom_from_param.py` |
+| `ProductTemplate._get_volume_uom_id_from_ir_config_parameter` | `addons/product/models/product_template.py` | `odoo19c: addons/product/models/product_template.py:380-390` | `tests/integration/product/test_product_template_uom_from_param.py` |
+| `ProductTemplate._get_volume_uom_name_from_ir_config_parameter` | `addons/product/models/product_template.py` | `odoo19c: addons/product/models/product_template.py:401-402` | `tests/integration/product/test_product_template_uom_from_param.py` |
+| `ProductTemplate._get_weight_uom_id_from_ir_config_parameter` | `addons/product/models/product_template.py` | `odoo19c: addons/product/models/product_template.py:354-364` | `tests/integration/product/test_product_template_uom_from_param.py` |
+| `ProductTemplate._get_weight_uom_name_from_ir_config_parameter` | `addons/product/models/product_template.py` | `odoo19c: addons/product/models/product_template.py:393-394` | `tests/integration/product/test_product_template_uom_from_param.py` |
+| `_adjust_uom_quantities` | `addons/stock/models/product.py` | `odoo19c: addons/stock/models/product.py:1381-1393` | `tests/integration/sale/test_stock_product_surface.py` |
+| `StockPackageType._get_default_length_uom` | `addons/stock/models/stock_package_type.py` | `odoo19c: addons/stock/models/stock_package_type.py:12-13` | `tests/integration/product/test_product_template_uom_from_param.py` |
+| `StockPackageType._get_default_weight_uom` | `addons/stock/models/stock_package_type.py` | `odoo19c: addons/stock/models/stock_package_type.py:15-16` | `tests/integration/product/test_product_template_uom_from_param.py` |
+| `StockPackageType.length_uom_name` | `addons/stock/models/stock_package_type.py` | `odoo19c: addons/stock/models/stock_package_type.py:81-83` | `tests/integration/product/test_product_template_uom_from_param.py` |
+| `StockPackageType.weight_uom_name` | `addons/stock/models/stock_package_type.py` | `odoo19c: addons/stock/models/stock_package_type.py:85-87` | `tests/integration/product/test_product_template_uom_from_param.py` |
+| `StockStorageCategory.weight_uom_name` | `addons/stock/models/stock_storage_category.py` | `odoo19c: addons/stock/models/stock_storage_category.py:36-37` | `tests/integration/product/test_product_template_uom_from_param.py` |
+| `Website._api_rpc` | `addons/website/models/website.py` | `odoo19c: addons/website/models/website.py:486-490` | `tests/unit/website/test_website_configurator.py` |
+| `Website._get_plausible_script_url` | `addons/website/models/website.py` | `odoo19c: addons/website/models/website.py:1256-1260` | `tests/unit/website/test_website_b6.py` |
+| `Website._get_plausible_server` | `addons/website/models/website.py` | `odoo19c: addons/website/models/website.py:1262-1266` | `tests/unit/website/test_website_b6.py` |
+| `IrActionsReport._build_wkhtmltopdf_args` | `src/addons/base/models/ir_actions_report.py` | `odoo19c: odoo/addons/base/models/ir_actions_report.py:302-381` | `tests/unit/base/test_ir_actions_report_paper_args.py` |
+| `IrActionsReport._get_report_url` | `src/addons/base/models/ir_actions_report.py` | `odoo19c: odoo/addons/base/models/ir_actions_report.py:297-299` | `tests/unit/base/test_ir_actions_report_block_b.py` |
+| `IrActionsReport._render_template` | `src/addons/base/models/ir_actions_report.py` | `odoo19c: odoo/addons/base/models/ir_actions_report.py:769-789` | `tests/integration/base/test_report_engine.py` |
+| `BaseEnableProfilingWizard.submit` | `src/addons/base/models/ir_profile.py` | `odoo19c: odoo/addons/base/models/ir_profile.py:249-251` | `tests/unit/base/test_ir_profile_basemodel.py` |
+
+### Lo que la admisión de estilo obligó a mover
+
+`check_python_style_increment.py` incluye en la huella de cada diagnóstico el
+índice de cada ancestro en su padre (`syntax_context`). Añadir o quitar una
+sentencia de nivel de módulo cambia el índice de todas las siguientes, así
+que una supresión o una deuda de estilo heredada más abajo pasa a contar
+como nueva. Se resolvió sin tocar supresiones:
+
+- `base_geocoder.py`: se retira `import urllib.error`, sin uso (lo carga
+  `urllib.request`), y el número de sentencias no cambia;
+- `tests/conftest.py`: conserva el import de `SystemParameter` y lo usa en
+  `_config_parameters_seed`;
+- `stock/models/product.py` y dos pruebas de `mail`: `env` se añade a su
+  `from orm.environments import ...` existente;
+- `res_company_ldap.py`, `test_base_geolocalize.py`: se corrigen sus líneas
+  largas heredadas, ahora desplazadas.
 
 ## Prosa heredada que se corrige
 
