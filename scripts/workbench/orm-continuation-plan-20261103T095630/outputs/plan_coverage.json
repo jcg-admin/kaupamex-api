@@ -771,7 +771,8 @@
   "environment-companies-from-context-0485",
   "basemodel-adoption-ir-sequence-0397",
   "basemodel-adoption-res-bank-0397",
-  "basemodel-adoption-ir-autovacuum-0397"
+  "basemodel-adoption-ir-autovacuum-0397",
+  "basemodel-adoption-res-users-apikeys-0397"
  ],
  "integration_ref": "origin/feature/codex-workspace-bootstrap"
 }
