@@ -68,9 +68,8 @@ from addons.base.models.res_config import (
     ResConfigSettings as BaseResConfigSettings,
 )
 from addons.base.models.res_groups import ResGroups
-from addons.base.models.res_lang import ResLang
 from addons.base.models.res_users import ResUsers
-from orm.environments import get_current_company, sudo
+from orm.environments import env, get_current_company, sudo
 
 #: ≙ ``config_parameter='base_setup.show_effect'`` (``odoo19c: :38``).
 SHOW_EFFECT_PARAM = 'base_setup.show_effect'
@@ -477,7 +476,7 @@ class ResConfigSettings(BaseResConfigSettings):
     @api.depends('company_id')
     def _compute_language_count(self):
         """≙ ``_compute_language_count`` (``odoo19c: :110-114``)."""
-        self.language_count = count = len(ResLang.get_installed())
+        self.language_count = count = len(env()['res.lang'].get_installed())
         return count
 
     @api.depends('company_id')

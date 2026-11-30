@@ -91,7 +91,7 @@ class TestComputes:
     def test_language_count_matches_the_installed_languages(self):
         settings = SiteConfigSettings()
         assert settings._compute_language_count() == len(
-            ResLang.get_installed()
+            env()['res.lang'].get_installed()
         )
 
     def test_active_user_count_ignores_the_portal_user(
@@ -249,7 +249,8 @@ class TestTheFieldsReadThroughTheirCompute:
     def test_the_counters_read_their_compute(self):
         settings = SiteConfigSettings()
         assert settings.company_count == ResCompany.objects.count()
-        assert settings.language_count == len(ResLang.get_installed())
+        installed = env()['res.lang'].get_installed()
+        assert settings.language_count == len(installed)
         assert settings.active_user_count == (
             settings._compute_active_user_count())
 

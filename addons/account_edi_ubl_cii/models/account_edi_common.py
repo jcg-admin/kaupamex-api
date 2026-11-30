@@ -196,7 +196,12 @@ from lxml import etree
 from addons.account.tools import dict_to_xml
 from exceptions import UserError
 from orm.domains import to_q
-from orm.environments import context_scope, get_context, get_current_company
+from orm.environments import (
+    Environment,
+    context_scope,
+    get_context,
+    get_current_company,
+)
 from orm.registry import model_by_name
 from tools.float_utils import float_repr, float_round
 from tools.misc import formatLang, html_escape
@@ -1235,7 +1240,9 @@ class AccountEdiCommon(object):
         # sufijo).
         if not invoice.currency.is_zero(prepaid_amount):
             amount = prepaid_amount * qty_factor
-            formatted_amount = formatLang(env, amount,
+            # ≙ ``formatLang(self.env, ...)``: el entorno del ORM, no el
+            # sustituto ``env`` de este módulo, que entrega clases.
+            formatted_amount = formatLang(Environment(), amount,
                                           currency_obj=invoice.currency)
             logs.append(_("A payment of %s was detected.", formatted_amount))
         return logs

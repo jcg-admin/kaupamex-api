@@ -452,7 +452,7 @@ def _get_default_lang(cls):
     lang_code = env()['ir.default']._get('res.partner', 'lang')
     if lang_code:
         return ResLang.objects.filter(code=lang_code).first()
-    return next(iter(ResLang._get_frontend().values()), None)
+    return next(iter(env()['res.lang']._get_frontend().values()), None)
 
 
 def get_nearest_lang(cls, lang_code):
@@ -460,7 +460,7 @@ def get_nearest_lang(cls, lang_code):
     if not lang_code:
         return None
 
-    frontend_langs = ResLang._get_frontend()
+    frontend_langs = env()['res.lang']._get_frontend()
     if lang_code in frontend_langs:
         return lang_code
 
@@ -582,7 +582,8 @@ def _is_multilang_url(cls, local_url, lang_url_codes=None):
     endpoint se declara de sitio **y** multilingüe.
     """
     if not lang_url_codes:
-        lang_url_codes = [lang.url_code for lang in ResLang._get_frontend().values()]
+        frontend = env()['res.lang']._get_frontend()
+        lang_url_codes = [lang.url_code for lang in frontend.values()]
     spath = local_url.split('/')
     # Si ya hay un idioma en la ruta, se quita.
     if spath[1] in lang_url_codes:
@@ -628,7 +629,7 @@ def _url_lang(cls, path_or_uri, lang_code=None):
     if url and not url.netloc and not url.scheme and (url.path or force_lang):
         base_path = request.path if request is not None else '/'
         location = urllib.parse.urljoin(base_path, location)
-        frontend_langs = ResLang._get_frontend()
+        frontend_langs = env()['res.lang']._get_frontend()
         lang_url_codes = [info.url_code for info in frontend_langs.values()]
         lang_code = lang_code or getattr(request, 'LANGUAGE_CODE', None) or settings.LANGUAGE_CODE
         lang_row = frontend_langs.get(lang_code) or ResLang.objects.filter(code=lang_code).first()
@@ -760,7 +761,7 @@ def _match(cls, path):
     if allow_redirect and '//' in path:
         return HttpResponsePermanentRedirect(path.replace('//', '/')), path
 
-    frontend_langs = ResLang._get_frontend()
+    frontend_langs = env()['res.lang']._get_frontend()
     url_lang_row = ResLang.objects.filter(url_code=url_lang_str).first() if url_lang_str else None
     nearest_url_lang = get_nearest_lang(
         cls, (url_lang_row.code if url_lang_row is not None else None) or url_lang_str)

@@ -1447,6 +1447,7 @@ src/tools/pdf/gen_font_c.py::trozo
 src/tools/set_expression.py::rfactor
 src/tools/set_expression.py::todo
 src/tools/sql.py::fila
+src/tools/translate.py::get_locales
 tests/conftest.py::_sembrar_al_inicio_de_sesion
 tests/factories/order_factory.py::estado
 tests/integration/account/test_print_checks_endpoint.py::journal_sin_layout

@@ -20,6 +20,7 @@ from addons.base.models.ir_http import IrHttp
 from addons.base.models.ir_template_expressions import IrTemplateExpressions
 from addons.base.models.res_lang import ResLang
 from addons.http_routing.models import ir_http as mod
+from orm.environments import env
 from orm.registry import cache_of
 
 #: Una ruta que la URLconf del proyecto declara de verdad, sin parámetros.
@@ -177,7 +178,7 @@ class TestTheFrontendLangsCatalogue:
 
     @pytest.mark.django_db
     def test_only_active_langs_are_listed(self):
-        catalogue = ResLang._get_frontend()
+        catalogue = env()['res.lang']._get_frontend()
         assert all(lang.active for lang in catalogue.values())
         assert all(code == lang.code for code, lang in catalogue.items())
 
@@ -188,4 +189,4 @@ class TestTheFrontendLangsCatalogue:
         inactive = ResLang.objects.filter(active=False).first()
         if inactive is None:
             pytest.skip('no hay idioma inactivo sembrado que discrimine')
-        assert inactive.code not in ResLang._get_frontend()
+        assert inactive.code not in env()['res.lang']._get_frontend()

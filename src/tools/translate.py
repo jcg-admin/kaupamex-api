@@ -38,6 +38,7 @@ Lo que **no** se porta de la referencia, y por qué:
   sí se conserva: es lo que impide mezclar las dos formas de sustitución.
 """
 
+import locale
 import re
 
 from django.utils.functional import lazy
@@ -78,3 +79,52 @@ def _(source, *args, **kwargs):
     """
     assert not (args and kwargs)
     return _lazy_translate(source, args, kwargs)
+
+
+def get_locales(lang=None):
+    """Los nombres de locale que ``setlocale`` puede aceptar para ``lang``.
+    — ≙ ``get_locales`` (``odoo19c: odoo/tools/translate.py:1728-1753``).
+
+    Primero con UTF-8, después con la codificación preferida del sistema y
+    su variante, y al final el nombre tal cual.
+    """
+    if lang is None:
+        lang = locale.getlocale()[0]
+
+    def process(enc):
+        ln = locale._build_localename((lang, enc))
+        yield ln
+        nln = locale.normalize(ln)
+        if nln != ln:
+            yield nln
+
+    for x in process('utf8'):
+        yield x
+
+    prefenc = locale.getpreferredencoding()
+    if prefenc:
+        for x in process(prefenc):
+            yield x
+
+        prefenc = {
+            'latin1': 'latin9',
+            'iso-8859-1': 'iso8859-15',
+            'cp1252': '1252',
+        }.get(prefenc.lower())
+        if prefenc:
+            for x in process(prefenc):
+                yield x
+
+    yield lang
+
+
+def resetlocale():
+    """Restaura el locale del proceso. — ≙ ``resetlocale``
+    (``odoo19c: odoo/tools/translate.py:1756-1762``): ``locale.resetlocale``
+    falla con algunos locales, así que se prueban los de
+    :func:`get_locales`."""
+    for ln in get_locales():
+        try:
+            return locale.setlocale(locale.LC_ALL, ln)
+        except locale.Error:
+            continue

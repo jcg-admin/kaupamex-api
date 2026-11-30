@@ -9,6 +9,7 @@ import pytest
 from addons.base.models.res_lang import LangData, LangDataDict, ResLang
 from exceptions import UserError
 from orm import registry
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
 
@@ -35,31 +36,31 @@ def test_lang_data_dict_answers_a_dummy_for_a_missing_key():
 
 
 def test_get_data_finds_an_active_language_by_code():
-    data = ResLang._get_data(code='en_US')
+    data = env()['res.lang']._get_data(code='en_US')
     assert data.code == 'en_US' and data.id
-    assert set(data) == set(ResLang.CACHED_FIELDS)
+    assert set(data) == set(env()['res.lang'].CACHED_FIELDS)
 
 
 def test_get_data_of_an_inactive_language_is_the_dummy():
     inactive = ResLang.objects.filter(active=False).first()
     assert inactive is not None
-    assert not ResLang._get_data(code=inactive.code)
+    assert not env()['res.lang']._get_data(code=inactive.code)
 
 
 def test_get_active_by_refuses_a_field_that_is_not_cached():
     with pytest.raises(UserError):
-        ResLang._get_active_by('date_format_typo')
+        env()['res.lang']._get_active_by('date_format_typo')
 
 
 def test_lang_get_and_get_code_resolve_only_active_languages():
-    assert ResLang._lang_get('en_US').code == 'en_US'
-    assert ResLang._get_code('en_US') == 'en_US'
+    assert env()['res.lang']._lang_get('en_US').code == 'en_US'
+    assert env()['res.lang']._get_code('en_US') == 'en_US'
     inactive = ResLang.objects.filter(active=False).first()
-    assert ResLang._get_code(inactive.code) is False
+    assert env()['res.lang']._get_code(inactive.code) is False
 
 
 def test_get_installed_is_built_from_the_active_cache_sorted_by_name():
-    installed = ResLang.get_installed()
+    installed = env()['res.lang'].get_installed()
     assert ('en_US', 'English (US)') in installed
     names = [name for _, name in installed]
     assert names == sorted(names)
@@ -69,7 +70,8 @@ def test_activating_a_language_reaches_the_cache():
     """El ``create``/``write`` de la fuente vacían la familia ``stable``; sin
     eso un idioma recién activado no aparecería hasta reiniciar."""
     inactive = ResLang.objects.filter(active=False).first()
-    assert not ResLang._get_data(code=inactive.code)
+    assert not env()['res.lang']._get_data(code=inactive.code)
     inactive.active = True
     inactive.save()
-    assert ResLang._get_data(code=inactive.code).code == inactive.code
+    data = env()['res.lang']._get_data(code=inactive.code)
+    assert data.code == inactive.code

@@ -1147,7 +1147,7 @@ def get_lang(env, lang_code=None):
     ``env.user.company_id.partner_id.lang`` de la fuente es ``env.company`` y
     su partner: aquí la empresa activa la fija el contexto de la petición.
     """
-    res_lang = apps.get_model('base', 'ResLang')
+    res_lang = env['res.lang']
     langs = [code for code, _ in res_lang.get_installed()]
     lang = 'en_US' if 'en_US' in langs else langs[0]
     company = env.company
@@ -1274,8 +1274,7 @@ def format_amount(env, amount, currency, lang_code=None, trailing_zeroes=True):
     :return: la cadena formateada.
     """
     fmt = f'%.{currency.decimal_places}f'
-    res_lang = apps.get_model('base', 'ResLang')
-    lang = res_lang.objects.get(pk=get_lang(env, lang_code).id)
+    lang = env['res.lang'].browse(get_lang(env, lang_code).id)
     formatted = lang.format(fmt, currency.round(amount), grouping=True)
     decimal_point = lang.decimal_point
 
@@ -1304,10 +1303,8 @@ _Datetime = django_models.DateTimeField
 
 def _res_lang(env, lang_code=None):
     """La fila de ``res.lang`` de :func:`get_lang` — ≙
-    ``env['res.lang'].browse(get_lang(env, lang_code).id)``; aquí ``res.lang``
-    es un modelo de Django y la fila se lee por su clave."""
-    res_lang = apps.get_model('base', 'ResLang')
-    return res_lang.objects.get(pk=get_lang(env, lang_code).id)
+    ``env['res.lang'].browse(get_lang(env, lang_code).id)``."""
+    return env['res.lang'].browse(get_lang(env, lang_code).id)
 
 
 def _user_tz(env):
@@ -1496,8 +1493,7 @@ def _format_time_ago(env, time_delta, lang_code=None, add_direction=True):
     el intervalo en palabras del idioma del contexto, de la empresa del
     usuario o del primero instalado."""
     if not lang_code:
-        res_lang = apps.get_model('base', 'ResLang')
-        langs = [code for code, _ in res_lang.get_installed()]
+        langs = [code for code, _ in env['res.lang'].get_installed()]
         if (ctx_lang := env.context.get('lang')) in langs:
             lang_code = ctx_lang
         else:
