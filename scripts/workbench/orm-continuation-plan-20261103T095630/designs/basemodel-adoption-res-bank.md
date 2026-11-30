@@ -94,3 +94,32 @@ Las dos clases se adoptan juntas porque `res.partner.bank.bank_id` apunta a
 | `ResPartnerBank.action_archive_bank`, `ResPartnerBank.unlink`, `ResPartnerBank._user_can_trust`, `ResPartnerBank._find_or_create_bank_account` | ídem | `odoo19c: odoo/addons/base/models/res_bank.py:165-222` | ídem |
 | `create`, `write`, `_check_iban` (de `base_iban`) | `addons/base_iban/models/res_partner_bank.py` | `odoo19c: addons/base_iban/models/res_partner_bank.py:110-134` | `tests/unit/base_iban/test_create_write_and_check.py` |
 | `AccountJournal.unlink` | `addons/account/models/account_journal.py` | `odoo19c: addons/account/models/account_journal.py:724-733` | `tests/unit/account/test_journal_payment_method_lines.py` |
+
+## Corrección antes de implementar: dos piezas de otros modelos (2026-11-30)
+
+El punto 3 decía que se añade `company_id` como `related='partner_id.company_id'`
+almacenado. Medido al implementar, **`res.partner` no tiene `company_id`**:
+la fuente lo declara en `odoo19c: odoo/addons/base/models/res_partner.py:285`,
+y el `ResPartner` del puerto sólo tiene `is_company` y `company_name`
+(`grep -n "company" src/addons/base/models/res_partner.py`). La cabecera de
+`res_bank.py` ya lo declaraba como divergencia 1, con una cita de ordinal
+(`#139`) que hoy nombra otra cosa (`ir_actions.py:91-129`).
+
+- `company_id` de la cuenta **no se declara en esta unidad**. Sigue como
+  bloqueo medido y su sucesor es `res-partner-company-id-0397`:
+  portar `res.partner.company_id` y, con él, el `related` almacenado de
+  `res.partner.bank` (`:101`).
+- En `_find_or_create_bank_account` (`:219-222`), el `filtered_domain` usa
+  `_check_company_domain(company)`, que filtra por `company_id`. Mientras no
+  exista ese campo, la cuenta se filtra sólo por `active`. Es el mismo
+  bloqueo, con el mismo sucesor.
+- `res.company._get_company_partner_ids` (`odoo19c: odoo/addons/base/models/res_company.py:506-508`)
+  no existe en el puerto. Se porta con su `@ormcache()`. La fuente vacía la
+  caché al crear empresa (`:322`); el `ResCompanyManager.create` del puerto no
+  lo hace, así que el porte añade ese `clear_cache()`. Sin él, una empresa
+  creada después de la primera lectura no aparecería entre las propias.
+
+| Símbolo | Archivo | Fuente | Prueba |
+|---|---|---|---|
+| `ResCompany._get_company_partner_ids` | `src/addons/base/models/res_company.py` | `odoo19c: odoo/addons/base/models/res_company.py:506-508` | `tests/unit/base/test_res_bank_basemodel.py` |
+| `ResCompanyManager.create` | ídem | `odoo19c: odoo/addons/base/models/res_company.py:322` | ídem |
