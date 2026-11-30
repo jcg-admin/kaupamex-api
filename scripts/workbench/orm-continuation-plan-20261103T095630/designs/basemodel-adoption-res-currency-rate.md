@@ -5,7 +5,7 @@ Unidad hija `basemodel-adoption-res-currency-rate-0397` del paraguas
 
 ## Contrato medido en la referencia
 
-`odoo19c: odoo/addons/base/models/res_currency.py:346-517`:
+`odoo19c: odoo/addons/base/models/res_currency.py:346-506`:
 `class ResCurrencyRate(models.Model)`, `_name`, `_description = "Currency
 Rate"`, `_rec_names_search = ['name', 'rate']`, `_order = "name desc,
 id"`, `_check_company_domain = models.check_company_domain_parent_of`.
@@ -80,7 +80,8 @@ aviso del 20 %; `_get_rates` sigue resolviendo.
 | `_default_root_company_id` (default de `company`), `name` con `context_today`, `company_rate` e `inverse_company_rate` calculados con `inverse` | ídem | `:353-377` |
 | `_sanitize_vals`, `write`, `create` | ídem | `:388-402` |
 | `_get_latest_rate`, `_get_last_rates_for_companies`, `_compute_rate`, `_compute_company_rate`, `_inverse_company_rate`, `_compute_inverse_company_rate`, `_inverse_inverse_company_rate`, `_onchange_rate_warning`, `_check_company_id` | ídem | `:404-477` |
-| `_search_display_name`, `_company_currency_name`, `_get_view_cache_key`, `_get_view` de instancia | ídem | `:479-517` |
+| `ResCurrencyRate._rate_or_latest` (la expresión `rate or _get_latest_rate().rate or 1.0` que `_compute_company_rate` evalúa) | ídem | `:434` |
+| `_search_display_name`, `_company_currency_name`, `_get_view_cache_key`, `_get_view` de instancia | ídem | `:479-506` |
 | migración `0166_res_currency_rate_basemodel` | `src/addons/base/migrations/0166_res_currency_rate_basemodel.py` | `:353-377` |
 | `matching_by_search_method` llama al buscador sobre el recordset de un `BaseModel` | `tests/conftest.py` | — |
 
