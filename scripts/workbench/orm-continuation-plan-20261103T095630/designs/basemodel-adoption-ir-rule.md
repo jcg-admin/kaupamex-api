@@ -1,7 +1,7 @@
 # Adopción de BaseModel en `ir.rule`: la clase y su camino de escritura
 
 Unidad `basemodel-adoption-ir-rule-0397` (TASK-API-0397). Fuente:
-`odoo19c: odoo/addons/base/models/ir_rule.py` (`odoo-tools@abe4040ec1`).
+`odoo19c: odoo/addons/base/models/ir_rule.py:15-279` (`odoo-tools@abe4040ec1`).
 Puerto: `src/addons/base/models/ir_rule.py`. Escrito 2026-11-30T16:44:52,
 antes de tocar código. Censo de partida: `research-ir-rule.md` del
 scratchpad de la sesión, resumido aquí en lo que la unidad necesita.

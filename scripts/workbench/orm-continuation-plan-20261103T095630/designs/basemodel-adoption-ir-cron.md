@@ -1,7 +1,7 @@
 # Adopción de BaseModel en `ir.cron`: forma de escritura y de recordset
 
 Unidad `basemodel-adoption-ir-cron-0397` (TASK-API-0397). Fuente:
-`odoo19c: odoo/addons/base/models/ir_cron.py` (`odoo-tools@abe4040ec1`).
+`odoo19c: odoo/addons/base/models/ir_cron.py:91-933` (`odoo-tools@abe4040ec1`).
 Puerto: `src/addons/base/models/ir_cron.py`. Escrito 2026-11-30T15:59:11,
 antes de tocar código.
 
@@ -59,7 +59,8 @@ antes de tocar código.
    con `_compute_cron_name` de la fuente: `@api.depends('ir_actions_server.name')`
    y la lectura con `lang='en_US'`. `Meta.ordering = ['cron_name', 'id']`. La
    migración añade la columna y la calcula sobre las filas existentes con
-   `ComputeStoredFields` (precedente: `0153`). Se retira la `property`.
+   `ComputeStoredFields` (precedente: `0153`), en la migración
+   `0168_ir_cron_cron_name`. Se retira la `property`.
 3. `create` como `@api.model_create_multi` de clase, con el precedente de
    `ResLang`: fija `usage = 'ir_cron'` en cada `vals` (va a la acción delegada
    por `_inherits`) y registra el aviso.
@@ -81,8 +82,9 @@ antes de tocar código.
 7. **El aviso no se duplica.** La fuente usa `cr.postcommit.add`, que es un
    conjunto: la misma función una vez por transacción. Aquí `create`/`write` y
    `save()` lo piden por un único helper `_notify_after_commit(using)` que
-   registra `transaction.on_commit` una sola vez por transacción (una marca
-   sobre la conexión que el propio aviso retira).
+   registra `transaction.on_commit` una sola vez por transacción: la
+   función interna `notify` lleva una marca, y el helper no da de alta una
+   segunda si la lista de Django ya tiene una. Un `rollback` vacía la lista.
 8. `default_get(cls, fields)`: sólo el nombre del parámetro; sigue siendo el
    `classmethod` de `DefaultGetMixin` que todo el árbol usa.
 9. Los cuatro métodos de reprogramación pasan a `@api.model (self, job)`: `job`
