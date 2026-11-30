@@ -1,0 +1,67 @@
+# `ir.default` sobre `BaseModel`, con `field_id`
+
+Unidad hija `basemodel-adoption-ir-default-0397` del paraguas
+`basemodel-adoption-0397` (TASK-API-0397). Cierra también el sucesor que el
+docstring del módulo nombra como tarea **#257** (la FK `field_id`).
+
+## Contrato medido en la referencia
+
+`odoo19c: odoo/addons/base/models/ir_default.py:13-260`:
+`class IrDefault(models.Model)`, `_name`, `_description = 'Default Values'`,
+`_rec_name = 'field_id'`, `_allow_sudo_commands = False`.
+
+- Campos: `field_id` (Many2one `ir.model.fields`, requerido,
+  `ondelete='cascade'`, indexado), `user_id` y `company_id` (Many2one,
+  `ondelete='cascade'`, indexados), `condition` (Char), `json_value` (Char
+  requerido).
+- `_check_json_format` (`@api.constrains('json_value', 'field_id')`),
+  `_check_accessible_field_id`, `create` (`model_create_multi`), `write`,
+  `unlink`: los tres invalidan el entorno y el caché del registro; `create`
+  y `write` comprueban el acceso al campo.
+- `set`, `_get`, `_get_model_defaults` (`ormcache` por `uid`, empresa,
+  modelo y condición, con `ORDER BY d.user_id, d.company_id, d.id`),
+  `discard_records`, `discard_values`, `_get_field_column_fallbacks`,
+  `_evaluate_condition_with_fallback`.
+
+## Estado del puerto, medido
+
+`IrDefault(models.RecordLoaderMixin, models.Model)`. El campo objetivo se
+guarda como dos `Char` (`model`, `field`) en vez de `field_id`; el docstring
+lo declara adaptación de forma y nombra su sucesor (#257). Los doce métodos
+están portados como `classmethod` o con `save`/`delete`.
+
+Consumidores de producto: `src/orm/models.py` (`default_get` por
+`_get_model_defaults`), `src/orm/fields.py` y
+`src/orm/fields_company_dependent.py` (respaldo de los campos dependientes
+de empresa), `src/addons/base/models/res_config.py` (`_get`/`set`),
+`addons/account/models/chart_template.py` (`set`),
+`addons/http_routing/models/ir_http.py` (`_get`). Pruebas:
+`tests/unit/base/test_ir_default.py` y seis más en `tests/unit/orm/`.
+
+## La prosa heredada, validada
+
+- *«La conversión a FK real es posible y su desenlace es la tarea #257»*:
+  cierto, y esta unidad la hace. Sin `field_id` el modelo no tiene la
+  forma de la fuente y `_rec_name` diverge.
+- *«Volver al `ORDER BY` de la fuente sería igual de correcto contra
+  PostgreSQL — es una decisión de forma»*: con la regla de porte fiel, la
+  forma es la de la fuente. Se vuelve al `ORDER BY`.
+
+## Cambios
+
+1. `IrDefault(models.BaseModel, TimeStampedModel)` con los campos de la
+   fuente: `field_id` FK a `ir.model.fields`; una migración copia cada
+   `(model, field)` a la fila de `ir_model_fields` que lo describe y retira
+   las dos columnas. Una fila sin campo reflejado no tiene destino: la
+   migración la cuenta y falla, en vez de borrarla.
+2. Los métodos de la fuente como métodos de instancia; `create`
+   classmethod; `save`/`delete`/`clean` desaparecen.
+3. Los consumidores de producto llaman por el entorno
+   (`env['ir.default']`).
+
+## Pruebas
+
+`tests/unit/base/test_ir_default_basemodel.py`: tipo y atributos de clase;
+`field_id` es la FK de la fuente; la migración traduce `(model, field)`;
+`set`/`_get` por el entorno; `_get_model_defaults` con la precedencia del
+`ORDER BY`; `create`/`write`/`unlink` invalidan el caché.
