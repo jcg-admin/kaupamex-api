@@ -54,6 +54,10 @@ pytestmark = pytest.mark.integration
 MODEL_LABEL = 'base.IrModelData'
 
 
+def _selections():
+    return Environment(uid=SUPERUSER_ID)['ir.model.fields.selection']
+
+
 def _constraints():
     return Environment(uid=SUPERUSER_ID)['ir.model.constraint']
 
@@ -88,7 +92,7 @@ class TestUpdateSelection:
 
     def test_the_index_in_the_list_becomes_the_sequence(self, db):
         _field_row()
-        rows = IrModelFieldsSelection._update_selection(
+        rows = _selections()._update_selection(
             MODEL_LABEL, 'x_estado', [('a', 'Alfa'), ('b', 'Beta')]
         )
         assert rows['a']['sequence'] == 0
@@ -96,21 +100,21 @@ class TestUpdateSelection:
 
     def test_a_row_that_already_says_the_same_is_left_alone(self, db):
         _field_row()
-        IrModelFieldsSelection._update_selection(
+        _selections()._update_selection(
             MODEL_LABEL, 'x_estado', [('a', 'Alfa')]
         )
         before = IrModelFieldsSelection.objects.get(value='a').pk
-        IrModelFieldsSelection._update_selection(
+        _selections()._update_selection(
             MODEL_LABEL, 'x_estado', [('a', 'Alfa')]
         )
         assert IrModelFieldsSelection.objects.get(value='a').pk == before
 
     def test_a_value_missing_from_the_new_list_is_removed(self, db):
         _field_row()
-        IrModelFieldsSelection._update_selection(
+        _selections()._update_selection(
             MODEL_LABEL, 'x_estado', [('a', 'Alfa'), ('b', 'Beta')]
         )
-        rows = IrModelFieldsSelection._update_selection(
+        rows = _selections()._update_selection(
             MODEL_LABEL, 'x_estado', [('a', 'Alfa')]
         )
         assert set(rows) == {'a'}
@@ -118,7 +122,7 @@ class TestUpdateSelection:
 
     def test_a_field_that_is_not_registered_is_refused_by_name(self, db):
         with pytest.raises(ValueError, match='no_registrado'):
-            IrModelFieldsSelection._update_selection(
+            _selections()._update_selection(
                 MODEL_LABEL, 'no_registrado', [('a', 'Alfa')]
             )
 
@@ -136,7 +140,7 @@ class TestGetSelection:
         IrModelFieldsSelection.objects.create(
             field_id=field, value='a', name='Alfa', sequence=10
         )
-        assert IrModelFieldsSelection._get_selection(field.pk) == [
+        assert _selections()._get_selection(field.pk) == [
             ('a', 'Alfa'),
             ('b', 'Beta'),
         ]
@@ -151,11 +155,11 @@ class TestUnlinkGuard:
             field_id=field, value='a', name='Alfa'
         )
         # El campo pasa a base DESPUES de crear el valor: la guarda de
-        # :meth:`save` cierra el alta, y este caso mide la de :meth:`delete`.
+        # ``create`` cierra el alta, y este caso mide la de ``unlink``.
         IrModelFields.objects.filter(pk=field.pk).update(state='base')
         row.refresh_from_db()
         with pytest.raises(UserError, match='campo base'):
-            row.delete()
+            _selections().browse(row.pk).unlink()
 
 
 class TestReflectConstraint:

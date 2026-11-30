@@ -219,14 +219,14 @@ from addons.base.models.timestamped_mixin import TimeStampedModel
 from django.db import DEFAULT_DB_ALIAS, connections, transaction
 from exceptions import AccessError, UserError
 from orm import registry
-from orm.environments import get_current_user, is_su, is_system
+from orm.environments import env, get_current_user, is_su, is_system
 from orm.fields import (
     DJANGO_TYPE_TO_TTYPE as _ORM_TYPE_MAP,
     __all__ as _FIELD_NAMES,
     type_for,
 )
 from orm.models import MAGIC_COLUMNS
-from orm.utils import check_object_name, check_pg_name
+from orm.utils import SUPERUSER_ID, check_object_name, check_pg_name
 from tools.safe_eval import safe_eval
 from tools.cache import ormcache
 from tools.misc import OrderedSet, split_every
@@ -1386,7 +1386,7 @@ class IrModelFields(models.OriginMixin, TimeStampedModel):
         row = cls._get(model_name, field_name)
         if row is None:
             return []
-        return IrModelFieldsSelection._get_selection(row.pk)
+        return env()['ir.model.fields.selection']._get_selection(row.pk)
 
     def _related_field(self):
         """La fila del campo al que apunta ``related`` — ``_related_field``.
@@ -1861,11 +1861,18 @@ class IrModelInherit(models.BaseModel):
         return len(new_edges)
 
 
-class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
+#: El mensaje de las tres guardas de ``ir.model.fields.selection``
+#: (``odoo19c: ir_model.py:1671-1673,1696-1698,1729-1731``).
+_BASE_FIELD_MESSAGE = (
+    'Las propiedades de un campo base no se alteran por esta vía. '
+    'Modifícalas en código Python, preferentemente en un addon propio.')
+
+
+class IrModelFieldsSelection(models.BaseModel, TimeStampedModel):
     """``ir.model.fields.selection`` — un valor de un campo Selection.
 
-    ``models.OriginMixin`` entra por :meth:`save`: el aviso de renombre compara
-    el valor entrante contra el guardado, y ``_origin`` es quien lo da.
+    ≙ ``odoo19c: odoo/addons/base/models/ir_model.py:1507-1846``. Diseño:
+    ``designs/basemodel-adoption-ir-model-fields-selection.md``.
     """
 
     _name = 'ir.model.fields.selection'
@@ -1896,8 +1903,7 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
     def __str__(self):
         return f'{self.value} — {self.name}'
 
-    @classmethod
-    def _get_selection(cls, field_id, using=DEFAULT_DB_ALIAS):
+    def _get_selection(self, field_id):
         """Los pares ``(valor, etiqueta)`` de un campo — ``_get_selection``.
 
         Docstring de la fuente, verbatim: *"Return the given field's selection
@@ -1908,23 +1914,20 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
         antes de leer; aquí Django escribe al hacer ``save``, así que no hay
         nada que vaciar.
         """
-        return cls._get_selection_data(field_id, using=using)
+        return self._get_selection_data(field_id)
 
-    @classmethod
-    def _get_selection_data(cls, field_id, using=DEFAULT_DB_ALIAS):
+    def _get_selection_data(self, field_id):
         """≙ ``_get_selection_data`` (``odoo19c: :1532-1541``).
 
         Comentario de la fuente, verbatim: *"return selection as expected on
         registry (no translations)"*. El orden es el suyo —``sequence, id``— y
         de él depende el orden en que la interfaz ofrece los valores.
         """
-        return list(cls.objects.using(using).filter(
+        return list(type(self).objects.using(self.env.db_alias).filter(
             field_id=field_id).order_by('sequence', 'id')
             .values_list('value', 'name'))
 
-    @classmethod
-    def _existing_selection_data(cls, model_name, field_name,
-                                 using=DEFAULT_DB_ALIAS):
+    def _existing_selection_data(self, model_name, field_name):
         """≙ ``_existing_selection_data`` (``odoo19c: :1652-1663``).
 
         Docstring de la fuente, verbatim: *"Return the selection data of the
@@ -1933,14 +1936,12 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
         campo, no el diccionario de dos niveles que el docstring anuncia; se
         porta el cuerpo, que es lo que sus llamadores consumen.
         """
-        rows = cls.objects.using(using).filter(
+        rows = type(self).objects.using(self.env.db_alias).filter(
             field_id__model=model_name, field_id__name=field_name,
         ).values('id', 'value', 'name', 'sequence')
         return {row['value']: row for row in rows}
 
-    @classmethod
-    def _update_selection(cls, model_name, field_name, selection,
-                          using=DEFAULT_DB_ALIAS):
+    def _update_selection(self, model_name, field_name, selection):
         """Fija la lista de valores de un campo — ``_update_selection``.
 
         Docstring de la fuente, verbatim: *"Set the selection of a field to the
@@ -1958,6 +1959,8 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
         es traducible; aquí es un ``Char`` y guarda el texto. El eje de
         traducción del ORM es la tarea **#184**.
         """
+        cls = type(self)
+        using = self.env.db_alias
         field_row = IrModelFields.objects.using(using).filter(
             model=model_name, name=field_name).first()
         if field_row is None:
@@ -1965,8 +1968,7 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
                 'No se puede fijar la selección de %s.%s: el campo no está en '
                 'ir_model_fields' % (model_name, field_name))
 
-        current = cls._existing_selection_data(model_name, field_name,
-                                               using=using)
+        current = self._existing_selection_data(model_name, field_name)
         expected = {
             value: {'value': value, 'name': label, 'sequence': index}
             for index, (value, label) in enumerate(selection)
@@ -1976,10 +1978,13 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
         for value in expected.keys() | current.keys():
             new_row, cur_row = expected.get(value), current.get(value)
             if new_row is None:
-                _logger.warning(
-                    'Se retira el valor de selección %s en %s.%s',
-                    cur_row['value'], model_name, field_name)
-                to_remove.append(cur_row['id'])
+                # ``if self.pool.ready`` (``:1621``): durante la carga del
+                # registro un valor ausente no se retira.
+                if self.env.registry.ready:
+                    _logger.warning(
+                        'Se retira el valor de selección %s en %s.%s',
+                        cur_row['value'], model_name, field_name)
+                    to_remove.append(cur_row['id'])
             elif cur_row is None:
                 # ``bulk_create`` no llama a :meth:`save`, y esa es la
                 # equivalencia exacta: la fuente inserta aquí con
@@ -1996,14 +2001,13 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
                 current[value] = dict(new_row, id=cur_row['id'])
 
         if to_remove:
-            cls.objects.using(using).filter(pk__in=to_remove).delete()
+            self.browse(to_remove).unlink()
             for value in list(current):
-                if value not in expected:
+                if value not in expected and current[value]['id'] in to_remove:
                     del current[value]
         return current
 
-    @classmethod
-    def _reflect_selections(cls, model_classes, using=DEFAULT_DB_ALIAS):
+    def _reflect_selections(self, model_names):
         """Refleja las selecciones de los campos dados —
         ``_reflect_selections``.
 
@@ -2024,7 +2028,10 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
         """
         offenders = OrderedSet()
         pending = []
-        for model_cls in model_classes:
+        using = self.env.db_alias
+        for model_name in model_names:
+            model = self.env[model_name]
+            model_cls = model if isinstance(model, type) else type(model)
             for field in model_cls._meta.get_fields():
                 choices = getattr(field, 'choices', None)
                 if not isinstance(choices, (list, tuple)) or not choices:
@@ -2043,10 +2050,9 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
         for model_name, field_name, choices in pending:
             if IrModelFields.objects.using(using).filter(
                     model=model_name, name=field_name).exists():
-                cls._update_selection(model_name, field_name, list(choices),
-                                      using=using)
+                self._update_selection(model_name, field_name, list(choices))
 
-    def _process_ondelete(self, using=DEFAULT_DB_ALIAS):
+    def _process_ondelete(self):
         """Aplica la politica de borrado de este valor — ``_process_ondelete``.
 
         Docstring de la fuente, verbatim: *"Process the 'ondelete' of the given
@@ -2110,7 +2116,8 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
             # No viene de una ampliacion de vocabulario: no hay nada que hacer.
             return
 
-        records = self._get_records(using=using)
+        using = self.env.db_alias
+        records = self._get_records()
         if records is None:
             return
 
@@ -2160,7 +2167,7 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
                 records.model._meta.label, field_name)
             records.update(**{field_name: value})
 
-    def _get_records(self, using=DEFAULT_DB_ALIAS):
+    def _get_records(self):
         """Los registros que tienen este valor — ``_get_records``.
 
         Docstring de la fuente, verbatim: *"Return the records having 'self' as
@@ -2175,97 +2182,86 @@ class IrModelFieldsSelection(models.OriginMixin, TimeStampedModel):
         model_cls = _model_class(self.field_id.model)
         if model_cls is None:
             return None
-        return model_cls.objects.using(using).filter(
+        return model_cls.objects.using(self.env.db_alias).filter(
             **{self.field_id.name: self.value})
 
+    @api.ondelete(at_uninstall=False)
     def _unlink_if_manual(self):
         """Un valor de un campo de módulo no se borra a mano —
         ``_unlink_if_manual``.
 
         ≙ ``odoo19c: :1723-1731``, con su comentario verbatim: *"Prevent manual
-        deletion of module columns"*, y su mensaje. La fuente lo engancha con
-        ``@api.ondelete(at_uninstall=False)``; aquí lo llama :meth:`delete`,
-        con la misma excepción al desinstalar.
+        deletion of module columns"*, y su mensaje. Enganchado como en la
+        fuente, con ``@api.ondelete(at_uninstall=False)``: no corre al
+        desinstalar, ni mientras el registro se carga (``self.pool.ready``).
         """
-        if self.field_id.state != STATE_MANUAL:
-            raise UserError(
-                'Las propiedades de un campo base no se alteran por esta vía. '
-                'Modifícalas en código Python, preferentemente en un addon '
-                'propio.')
+        if self.env.registry.ready and any(
+                selection.field_id.state != STATE_MANUAL
+                for selection in self):
+            raise UserError(_BASE_FIELD_MESSAGE)
 
-    def save(self, *args, **kwargs):
-        """Enganche de Django — ≙ ``create`` (``:1665-1687``) y ``write``
-        (``:1689-1721``).
+    @api.model_create_multi
+    @classmethod
+    def create(cls, vals_list):
+        """≙ ``create`` (``odoo19c: ir_model.py:1665-1687``).
 
-        De los dos caminos se porta la guarda común, que es su mitad
-        sustantiva: **la selección de un campo base no se toca por esta vía**.
-        La fuente la escribe dos veces con el mismo mensaje, en ``create``
-        sobre el campo destino y en ``write`` sobre cada fila.
-
-        DIVERGENCIA DE MECANISMO, la de la cabecera del módulo: las recargas
-        del registro (``_setup_models__``) no tienen receptor —Django congela
-        el suyo al importar— y el ``UPDATE`` que la fuente emite al renombrar
-        un valor recae sobre el esquema vivo, que aquí gobiernan las
-        migraciones. Lo que sí queda es el aviso: renombrar un valor deja las
-        filas que lo guardaban apuntando al viejo.
+        La selección de un campo base no se crea por esta vía. La recarga del
+        registro (``_setup_models__``) que la fuente hace después no tiene
+        receptor: el registro de Django se congela al importar.
         """
-        creating = self._state.adding
-        # La fuente reparte la guarda de forma asimétrica, y se conserva: en
-        # ``create`` rechaza **siempre** (``:1669-1673``); en ``write`` sólo si
-        # quien escribe no es administrador (``:1693-1698``).
-        if self.field_id.state != STATE_MANUAL and (
-                creating or not is_system()):
-            raise UserError(
-                'Las propiedades de un campo base no se alteran por esta vía. '
-                'Modifícalas en código Python, preferentemente en un addon '
-                'propio.')
-        if not creating:
-            previous = self._origin
-            if previous is not None and previous.value != self.value:
-                _logger.warning(
-                    'El valor de selección %s.%s pasa de %s a %s; las filas '
-                    'que guardaban el viejo no se migran desde aquí.',
-                    self.field_id.model, self.field_id.name,
-                    previous.value, self.value)
-        return super().save(*args, **kwargs)
+        field_ids = {vals['field_id'] for vals in vals_list}
+        for field in IrModelFields.objects.filter(pk__in=field_ids):
+            if field.state != STATE_MANUAL:
+                raise UserError(_BASE_FIELD_MESSAGE)
+        return super().create(vals_list)
 
-    def delete(self, *args, at_uninstall=False, **kwargs):
-        """Enganche de Django — ≙ ``unlink`` (``odoo19c: :1734-1746``).
+    def write(self, vals):
+        """≙ ``write`` (``odoo19c: ir_model.py:1689-1721``).
 
-        El orden es el de la fuente: primero la guarda, luego la politica de
-        borrado sobre las filas que guardaban el valor, y sólo entonces el
-        borrado del valor. Invertirlo dejaría a :meth:`_get_records` sin nada
-        que encontrar.
-
-        ``at_uninstall`` — el receptor de ``@api.ondelete(at_uninstall=False)``
-        ---------------------------------------------------------------------
-
-        La fuente **no** llama a :meth:`_unlink_if_manual` desde ``unlink``: la
-        registra con ``@api.ondelete(at_uninstall=False)`` (``:1723``), y ese
-        argumento significa *"no corras esta guarda al desinstalar"*. Aquí no
-        hay decorador que registre enganches de borrado, así que la llamada es
-        explícita y la bandera viaja como palabra clave del método.
-
-        Sin ella el porte queda **incoherente**: la guarda rehúsa borrar el
-        valor de un campo base, y ``_process_ondelete`` sólo tiene sentido
-        justo ahí — al desinstalar el addon que sumó el valor. Un campo base
-        es lo que declara cualquier módulo, así que la política de borrado
-        quedaba inalcanzable para el caso que la motiva. El docstring de
-        :meth:`_unlink_if_manual` ya prometía *"la misma excepción al
-        desinstalar"*; esto es esa excepción.
-
-        DIVERGENCIA DE MECANISMO: la fuente además condiciona la guarda a
-        ``self.pool.ready`` — no dispara mientras el registro se carga. Aquí
-        Django congela el suyo al importar y no hay fase equivalente que
-        consultar, así que esa mitad no tiene receptor.
-
-        :param at_uninstall: ``True`` cuando el borrado es parte de desinstalar
-            un módulo. Salta la guarda y deja correr la política.
+        La guarda es asimétrica como en la fuente: sólo un administrador toca
+        la selección de un campo base. Al renombrar ``value`` de un campo
+        almacenado, las filas que guardaban el viejo pasan al nuevo — el
+        ``UPDATE`` de la fuente es DML sobre esas filas, no esquema.
         """
-        if not at_uninstall:
-            self._unlink_if_manual()
-        self._process_ondelete()
-        return super().delete(*args, **kwargs)
+        if not self:
+            return True
+        # ``self.env.user._is_admin()``, sin ``su``: un entorno elevado no
+        # convierte en administrador a quien escribe. El superusuario no tiene
+        # fila de usuario en una base sin datos, y ``_is_superuser`` es una
+        # identidad por id (``res_users.py:1185-1187``).
+        user = self.env.user
+        is_admin = (self.env.uid == SUPERUSER_ID if user is None
+                    else user._is_admin())
+        if not is_admin and any(
+                record.field_id.state != STATE_MANUAL for record in self):
+            raise UserError(_BASE_FIELD_MESSAGE)
+        if 'value' in vals:
+            for selection in self:
+                if selection.value == vals['value']:
+                    continue
+                model_cls = _model_class(selection.field_id.model)
+                if model_cls is None or not selection.field_id.store:
+                    continue
+                fname = selection.field_id.name
+                model_cls.objects.using(self.env.db_alias).filter(
+                    **{fname: selection.value}).update(
+                        **{fname: vals['value']})
+        return super().write(vals)
+
+    def unlink(self):
+        """≙ ``unlink`` (``odoo19c: ir_model.py:1733-1746``).
+
+        Primero la política de borrado sobre las filas que guardaban cada
+        valor, luego el borrado. Invertirlo dejaría a :meth:`_get_records` sin
+        nada que encontrar.
+        """
+        # La fuente corre dentro de la transacción de la petición: si la guarda
+        # de ``super().unlink()`` rehúsa, la política ya aplicada se deshace.
+        # Aquí ese marco es el ``atomic`` de la propia llamada.
+        with transaction.atomic(using=self.env.db_alias):
+            for selection in self:
+                selection._process_ondelete()
+            return super().unlink()
 
 
 class IrModelConstraint(models.BaseModel, TimeStampedModel):

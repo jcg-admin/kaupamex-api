@@ -1,4 +1,5 @@
-"""Tests — la política de borrado de un valor de selección (``_process_ondelete``).
+"""Tests — la política de borrado de un valor de selección
+(``_process_ondelete``).
 
 Contrato adaptado de ``odoo19c: odoo/addons/base/models/ir_model.py:1749-1822``
 (``_process_ondelete`` y su ``safe_write``) y de
@@ -40,7 +41,7 @@ Qué haría fallar a cada control
     distinto; el control es que una política **válida** no levanta.
 
 ``TestSafeWrite``
-    CONTROL del respaldo: con el ``save()`` del modelo levantando, la
+    CONTROL del respaldo: con el ``create`` del modelo levantando, la
     escritura tiene que llegar igual por debajo del ORM. Sin ese caso, el
     ``except`` no se ejerce nunca y podría estar roto sin que nadie lo note.
 """
@@ -51,6 +52,8 @@ from addons.base.models.ir_actions import IrActionsActWindow
 from addons.base.models.ir_model import (
     IrModel, IrModelFields, IrModelFieldsSelection)
 from exceptions import UserError
+from orm.environments import Environment, context_scope
+from orm.utils import SUPERUSER_ID
 from orm.model_classes import (ONDELETE_DEFAULT, check_ondelete_policies,
                                extend_selection_choices)
 
@@ -81,7 +84,7 @@ def _reflected_value(value, name=FIELD_NAME, model_label=MODEL_LABEL):
 
     1. el campo nace ``state='manual'`` con prefijo ``x_``, que es lo unico
        que la restriccion ``ir_model_fields_name_manual_field`` admite;
-    2. el valor se crea mientras el campo sigue manual — el ``save()`` de
+    2. el valor se crea mientras el campo sigue manual — el ``create`` de
        ``IrModelFieldsSelection`` rehusa si el campo ya es base;
     3. el campo pasa a ``name=<real>, state='base'`` con un ``update()`` de
        queryset, que no pasa por ``save()``.
@@ -105,7 +108,15 @@ def _reflected_value(value, name=FIELD_NAME, model_label=MODEL_LABEL):
     # ``_process_ondelete`` buscaria un campo ``x_target_<valor>`` que el
     # modelo no tiene, y saldria sin hacer nada — en silencio.
     row.refresh_from_db()
-    return row
+    return Environment(uid=SUPERUSER_ID)['ir.model.fields.selection'].browse(
+        row.pk)
+
+
+def _uninstall(selection):
+    """El borrado de una desinstalación: ``module_uninstall`` apaga la guarda
+    de ``@api.ondelete(at_uninstall=False)``."""
+    with context_scope(module_uninstall=True):
+        selection.unlink()
 
 
 def _victim(target, name):
@@ -148,7 +159,7 @@ class TestThePolicies:
                                  [('x_null', 'Nulo')],
                                  ondelete={'x_null': 'set null'})
         victim = _victim('x_null', 'Victima nulo')
-        _reflected_value('x_null').delete(at_uninstall=True)
+        _uninstall(_reflected_value('x_null'))
         victim.refresh_from_db()
         assert victim.target is None
 
@@ -157,7 +168,7 @@ class TestThePolicies:
                                  [('x_cascade', 'Cascada')],
                                  ondelete={'x_cascade': 'cascade'})
         pk = _victim('x_cascade', 'Victima cascada').pk
-        _reflected_value('x_cascade').delete(at_uninstall=True)
+        _uninstall(_reflected_value('x_cascade'))
         assert not IrActionsActWindow.objects.filter(pk=pk).exists()
 
     def test_set_default_takes_the_declared_default(self, db, target):
@@ -165,7 +176,7 @@ class TestThePolicies:
                                  [('x_default', 'Defecto')],
                                  ondelete={'x_default': 'set default'})
         victim = _victim('x_default', 'Victima defecto')
-        _reflected_value('x_default').delete(at_uninstall=True)
+        _uninstall(_reflected_value('x_default'))
         victim.refresh_from_db()
         assert victim.target == 'current'   # el default declarado del campo
 
@@ -174,7 +185,7 @@ class TestThePolicies:
                                  [('x_value', 'Valor')],
                                  ondelete={'x_value': 'set new'})
         victim = _victim('x_value', 'Victima valor')
-        _reflected_value('x_value').delete(at_uninstall=True)
+        _uninstall(_reflected_value('x_value'))
         victim.refresh_from_db()
         assert victim.target == 'new'
 
@@ -188,7 +199,7 @@ class TestThePolicies:
                                  [('x_invocable', 'Invocable')],
                                  ondelete={'x_invocable': custom})
         victim = _victim('x_invocable', 'Victima invocable')
-        _reflected_value('x_invocable').delete(at_uninstall=True)
+        _uninstall(_reflected_value('x_invocable'))
         assert seen['count'] == 1
         victim.refresh_from_db()
         assert victim.target == 'x_invocable'
@@ -197,11 +208,11 @@ class TestThePolicies:
         """CONTROL: sólo actúa sobre lo que vino de una ampliación.
 
         ``target='new'`` es del vocabulario original, no de un
-        ``selection_add``, así que borrar su fila de ``ir.model.fields.selection``
-        no debe tocar a nadie.
+        ``selection_add``, así que borrar su fila de
+        ``ir.model.fields.selection`` no debe tocar a nadie.
         """
         victim = _victim('new', 'Victima intacta')
-        _reflected_value('new').delete(at_uninstall=True)
+        _uninstall(_reflected_value('new'))
         victim.refresh_from_db()
         assert victim.target == 'new'
 
@@ -216,7 +227,7 @@ class TestTheUninstallFlag:
                                  [('x_by_hand', 'A mano')],
                                  ondelete={'x_by_hand': 'cascade'})
         with pytest.raises(UserError, match='campo base'):
-            _reflected_value('x_by_hand').delete()
+            _reflected_value('x_by_hand').unlink()
 
     def test_the_policy_does_not_run_when_the_guard_refuses(self, db, target):
         """La guarda es lo PRIMERO: si rehusa, la politica no toca nada.
@@ -229,7 +240,7 @@ class TestTheUninstallFlag:
                                  ondelete={'x_intact': 'cascade'})
         victim = _victim('x_intact', 'Sobrevive a la guarda')
         with pytest.raises(UserError):
-            _reflected_value('x_intact').delete()
+            _reflected_value('x_intact').unlink()
         victim.refresh_from_db()
         assert victim.target == 'x_intact'
 
@@ -262,7 +273,8 @@ class TestTheValidation:
             check_ondelete_policies(target, {'x': 'set default'}, ['x'],
                                     {'x', 'new'})
 
-    def test_set_value_pointing_outside_the_selection_is_refused(self, db, target):
+    def test_set_value_pointing_outside_the_selection_is_refused(
+            self, db, target):
         with pytest.raises(ValueError, match='set %'):
             check_ondelete_policies(target, {'x': 'set inexistente'}, ['x'],
                                     {'x', 'new'})
@@ -273,7 +285,8 @@ class TestTheValidation:
                                     {'x', 'new'})
 
     def test_a_valid_policy_does_not_raise(self, db, target):
-        """CONTROL: sin él, una validación que rechazara todo pasaría los tres."""
+        """CONTROL: sin él, una validación que rechazara todo pasaría los
+        tres."""
         check_ondelete_policies(target, {'x': 'cascade'}, ['x'], {'x', 'new'})
         check_ondelete_policies(target, {'x': 'set new'}, ['x'], {'x', 'new'})
         check_ondelete_policies(target, {'x': lambda rows: None}, ['x'],
@@ -292,7 +305,8 @@ class TestSafeWrite:
 
     def test_it_falls_back_below_the_orm_when_save_raises(self, db, target,
                                                           monkeypatch):
-        """CONTROL del respaldo: con ``save()`` levantando, el valor llega igual.
+        """CONTROL del respaldo: con ``save()`` levantando, el valor llega
+        igual.
 
         Es el caso que la fuente describe verbatim: *"going through the ORM
         failed, probably because of an exception in an override or possibly a

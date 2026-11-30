@@ -2461,9 +2461,14 @@ class Registry(Mapping):
                 if ir_inherit is not None:
                     ir_inherit._reflect_inherits(row)
 
-        selection = self.models.get('ir.model.fields.selection')
-        if selection is not None:
-            selection._reflect_selections(model_classes, using=using)
+        # ≙ ``env['ir.model.fields.selection']._reflect_selections(
+        # model_names)`` (``odoo19c: odoo/orm/registry.py``): por nombre y a
+        # través del entorno de la base que se refleja.
+        if 'ir.model.fields.selection' in self.models:
+            with orm.environments.Environment(using, SUPERUSER_ID, context):
+                orm.environments.env()['ir.model.fields.selection'] \
+                    ._reflect_selections(
+                        [name for name in model_names if name in self.models])
         # ≙ ``env['ir.model.constraint']._reflect_constraints(model_names)``
         # (``odoo19c: odoo/orm/registry.py:741,757``): por nombre y a través
         # del entorno de la base que se refleja.
