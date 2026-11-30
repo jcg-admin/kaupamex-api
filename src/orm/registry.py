@@ -3197,11 +3197,17 @@ def _call_hooks(registry, name):
     Django sin ellos no tiene qué invocar. Quien instala los ganchos vuelca
     después lo que escribieron, con ``env.flush_all()``, como la fuente.
 
-    El gancho se llama sobre el recordset vacío del entorno activo, el
-    ``env[model_name]`` de la fuente (``for model in env.values():
-    model._register_hook()``).
+    El gancho se llama sobre el recordset vacío de cada modelo en el entorno
+    del superusuario, el ``env = Environment(cr, SUPERUSER_ID, {})`` que la
+    fuente construye antes de recorrer los modelos (``odoo19c:
+    odoo/orm/registry.py:392``, ``odoo/modules/loading.py:404``); su
+    ``Environment.__new__`` eleva ``su`` cuando el uid es el del superusuario
+    (``odoo/orm/environments.py:66-67``). Con el entorno activo, un gancho
+    que busca —``res.lang._register_hook`` cuenta los idiomas activos— caía
+    en la ACL de quien recargaba el registro.
     """
-    environment = orm.environments.env()
+    environment = orm.environments.env()(
+        user=SUPERUSER_ID, context={}, su=True)
     for model in list(registry.models.values()):
         if (isinstance(model, type) and hasattr(model, name)
                 and hasattr(model, '_from_ids')):

@@ -30,7 +30,7 @@ from django.apps import apps
 from django.db import connection
 
 from addons.base.models.ir_module import IrModule
-from orm.registry import Registry
+from orm.registry import SUPERUSER_ID, Registry, _call_hooks
 
 
 @pytest.fixture
@@ -283,3 +283,15 @@ class TestInitModels:
         registry._ordinary_tables = {'lo_que_sea'}
         registry.init_models(cursor, ['res.partner'], {})
         assert registry._ordinary_tables != {'lo_que_sea'}
+
+
+def test_hooks_run_as_the_superuser(registry, monkeypatch):
+    """``_call_hooks`` usa ``Environment(cr, SUPERUSER_ID, {})``
+    (``odoo19c: odoo/orm/registry.py:392``), elevado: el gancho no depende
+    de la ACL de quien recarga el registro."""
+    ResLang = apps.get_model('base', 'ResLang')
+    seen = []
+    monkeypatch.setattr(ResLang, '_register_hook', lambda self: seen.append(
+        (self.env.uid, self.env.su, dict(self.env.context))))
+    _call_hooks(registry, '_register_hook')
+    assert seen == [(SUPERUSER_ID, True, {})]
