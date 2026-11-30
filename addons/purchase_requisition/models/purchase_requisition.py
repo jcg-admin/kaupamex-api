@@ -108,9 +108,10 @@ from django.core.exceptions import ValidationError
 import fields
 import models
 from addons.analytic.models.analytic_mixin import AnalyticMixin
-from addons.base.models import IrSequence, TimeStampedModel
+from addons.base.models import TimeStampedModel
 from addons.mail.models import MailActivityMixin, MailThread
 from exceptions import UserError
+from orm.environments import env
 from tools.translate import _
 
 #: ≙ ``requisition_type`` (``odoo19c: :21-23``) — las dos formas del acuerdo.
@@ -402,14 +403,15 @@ class PurchaseRequisition(models.BaseModel, MailThread, MailActivityMixin,
 
         Extraído porque ``create`` y ``write`` de la fuente lo repiten con la
         misma pareja de códigos (``:92-94`` y ``:109-110``).
-        ``IrSequence.next_by_code`` es ``@classmethod``
-        (``src/addons/base/models/ir_sequence.py:110``); sin secuencia sembrada
-        devuelve ``None`` y se conserva el nombre por defecto, en vez de dejar
-        el campo vacío.
+        ``next_by_code`` lee la empresa del entorno, que fija
+        ``with_company`` como en la fuente; sin secuencia sembrada devuelve
+        ``None`` y se conserva el nombre por defecto, en vez de dejar el campo
+        vacío.
         """
         code = SEQUENCE_CODE_BY_TYPE[self.requisition_type]
         return (
-            IrSequence.next_by_code(code, company=self.company)
+            env()['ir.sequence'].with_company(self.company).next_by_code(
+                code)
             or self.name
             or _default_requisition_name()
         )

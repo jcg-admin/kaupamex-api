@@ -84,6 +84,7 @@ from addons.account_check_printing.models.res_company import (
 )
 from addons.base.models import IrSequence, TimeStampedModel
 from exceptions import ValidationError
+from orm.environments import env
 from tools.translate import _
 
 #: ≙ Odoo ``MAX_INT32`` (``odoo19c: account_journal.py:7``) — límite de
@@ -161,14 +162,15 @@ class CheckPrintingJournalSettings(TimeStampedModel):
         row = cls.ensure_for(journal)
         if row.sequence_id:
             return row
-        row.sequence = IrSequence.objects.create(
-            name=_('%(journal)s: Check Number Sequence')
+        sequence = env()['ir.sequence'].sudo().create({
+            'name': _('%(journal)s: Check Number Sequence')
             % {'journal': journal.name},
-            implementation='no_gap',
-            padding=5,
-            number_increment=1,
-            company=journal.company,
-        )
+            'implementation': 'no_gap',
+            'padding': 5,
+            'number_increment': 1,
+            'company_id': journal.company_id,
+        })
+        row.sequence_id = sequence.id
         row.save(update_fields=['sequence', 'write_date'])
         return row
 
@@ -224,9 +226,10 @@ class CheckPrintingJournalSettings(TimeStampedModel):
                 )
                 % {'num': next_num, 'max': MAX_INT32}
             )
-        row.sequence.number_next = next_num
-        row.sequence.padding = len(value)
-        row.sequence.save(update_fields=['number_next', 'padding'])
+        # ≙ ``check_sequence_id.sudo().number_next_actual = next_num`` y
+        # ``.padding = ...`` (``odoo19c: account_journal.py:76-77``).
+        row.sequence.sudo().write({
+            'number_next_actual': next_num, 'padding': len(value)})
         if row is not self:
             self.sequence = row.sequence
             self.save(update_fields=['sequence', 'write_date'])

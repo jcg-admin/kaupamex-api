@@ -69,6 +69,7 @@ from django.utils import timezone
 
 from addons.base.models.timestamped_mixin import TimeStampedModel
 
+import api
 import fields
 import models
 from exceptions import UserError
@@ -145,35 +146,34 @@ def _select_nextval(seq_name):
         return cursor.fetchone()[0]
 
 
-def _update_nogap(record, number_increment):
+def _update_nogap(self, number_increment):
     """≙ ``_update_nogap`` (``:57-63``) — el candado de la variante sin huecos.
 
-    ``FOR UPDATE NOWAIT`` es la mitad del mecanismo y la que faltaba: sin él,
-    dos transacciones leen el mismo ``number_next`` y devuelven el mismo
-    número. ``NOWAIT`` hace que la segunda **falle** en vez de esperar, que es
-    la decisión de la fuente: en una numeración sin huecos, esperar es peor que
-    reintentar.
+    ``FOR UPDATE NOWAIT`` es la mitad del mecanismo: sin él, dos transacciones
+    leen el mismo ``number_next`` y devuelven el mismo número. ``NOWAIT`` hace
+    que la segunda **falle** en vez de esperar, que es la decisión de la
+    fuente: en una numeración sin huecos, esperar es peor que reintentar.
 
-    La fuente hace ``flush_recordset``/``invalidate_recordset`` alrededor
-    porque su ORM difiere la escritura. Django no la difiere, así que esas dos
-    llamadas no tienen contraparte y su ausencia es una **divergencia de
-    mecanismo declarada**, no un símbolo omitido.
+    Como en la fuente, se vuelca lo pendiente antes de leer y se invalida la
+    caché del registro después del ``UPDATE`` crudo; el número devuelto es el
+    que el registro leyó tras el volcado.
     """
-    tabla = connection.ops.quote_name(record._meta.db_table)
+    self.flush_recordset(['number_next'])
+    number_next = self.number_next
+    tabla = connection.ops.quote_name(self._meta.db_table)
     with connection.cursor() as cursor:
         cursor.execute(
-            f'SELECT number_next FROM {tabla} WHERE id = %s FOR UPDATE NOWAIT',
-            [record.pk])
-        (number_next,) = cursor.fetchone()
+            f'SELECT number_next FROM {tabla} WHERE id=%s FOR UPDATE NOWAIT',
+            [self.id])
         cursor.execute(
-            f'UPDATE {tabla} SET number_next = number_next + %s WHERE id = %s',
-            [number_increment, record.pk])
-    record.number_next = number_next + number_increment
+            f'UPDATE {tabla} SET number_next=number_next+%s WHERE id=%s ',
+            [number_increment, self.id])
+    self.invalidate_recordset(['number_next'])
     return number_next
 
 
 def _predict_nextval(seq_id):
-    """≙ ``_predict_nextval`` (``:65-80``) — el próximo valor **sin consumirlo**.
+    """≙ ``_predict_nextval`` (``:65-80``): el próximo valor sin consumirlo.
 
     El comentario de la fuente explica por qué no usa ``currval()``: exige una
     llamada previa a ``nextval()`` en la misma sesión. Se lee de
@@ -195,8 +195,8 @@ def _predict_nextval(seq_id):
     return last_value
 
 
-class IrSequence(TimeStampedModel):
-    """``ir.sequence`` — ≙ ``IrSequence`` (``odoo19c: ir_sequence.py:83-292``).
+class IrSequence(models.BaseModel, TimeStampedModel):
+    """``ir.sequence`` — ≙ ``IrSequence`` (``odoo19c: ir_sequence.py:85-292``).
 
     Docstring de la fuente, verbatim: *"The sequence model allows to define and
     use so-called sequence objects. Such objects are used to generate unique
@@ -231,6 +231,13 @@ class IrSequence(TimeStampedModel):
         help_text='Odoo suffix — interpolable por fecha.')
     number_next = fields.Integer(
         default=1, help_text='Odoo number_next ("Next Number").')
+    #: ≙ ``number_next_actual`` (``:141-144``): calculado con ``inverse``,
+    #: sin almacenar.
+    number_next_actual = fields.Integer(
+        compute='_get_number_next_actual', inverse='_set_number_next_actual',
+        string='Actual Next Number',
+        help="Next number that will be used. This number can be incremented "
+             "frequently so the displayed value might already be obsolete")
     number_increment = fields.Integer(
         default=1, help_text='Odoo number_increment ("Step").')
     padding = fields.Integer(
@@ -242,6 +249,8 @@ class IrSequence(TimeStampedModel):
     company = fields.Many2one(
         'base.ResCompany', on_delete=models.SET_NULL, related_name='sequences',
         null=True, blank=True, help_text='Odoo company_id.')
+    date_range_ids = fields.One2many(
+        'ir.sequence.date_range', 'sequence', string='Subsequences')
 
     class Meta:
         db_table = 'ir_sequence'
@@ -252,117 +261,116 @@ class IrSequence(TimeStampedModel):
     def __str__(self):
         return f'{self.name}{" [" + self.code + "]" if self.code else ""}'
 
-    # -- number_next_actual: compute + inverse de la fuente ---------------
+    def _get_number_next_actual(self):
+        """≙ ``_get_number_next_actual`` (``:98-108``).
 
-    @property
-    def number_next_actual(self):
-        """≙ ``_get_number_next_actual`` (``:97-106``).
-
-        Docstring de la fuente: *"Return number from ir_sequence row when
-        no_gap implementation, and number from postgres sequence when standard
-        implementation."*
-
-        Es un ``compute`` sin ``store`` en la fuente; aquí es una ``property``,
-        que es la equivalencia que este árbol declara para ese caso.
+        Docstring de la fuente, verbatim: *"Return number from ir_sequence row
+        when no_gap implementation, and number from postgres sequence when
+        standard implementation."*
         """
-        if not self.pk:
-            return 0
-        if self.implementation != 'standard':
-            return self.number_next
-        return _predict_nextval('%03d' % self.pk)
-
-    @number_next_actual.setter
-    def number_next_actual(self, value):
-        """≙ ``_set_number_next_actual`` (``:108-110``) — el ``inverse``."""
-        self.number_next = value or 1
-        self.save(update_fields=['number_next'])
-
-    # -- ciclo de vida: create / write / unlink de la fuente ---------------
-
-    def save(self, *args, **kwargs):
-        """≙ ``create`` (``:155-162``) y ``write`` (``:168-197``).
-
-        Django no separa las dos operaciones, así que el discriminador es
-        ``self._state.adding``. Las dos ramas conservan el contenido de la
-        fuente:
-
-        - al **crear** con ``standard``, se crea la secuencia nativa;
-        - al **escribir**, las cuatro combinaciones que la fuente enumera en su
-          comentario —*"4 cases: we test the previous impl. against the new
-          one"*— deciden si se altera, se suelta o se crea.
-        """
-        creating = self._state.adding
-        previous = None
-        if not creating:
-            previous = type(self).objects.filter(pk=self.pk).first()
-        super().save(*args, **kwargs)
-
-        if creating:
-            if self.implementation == 'standard':
-                # Los valores van VERBATIM, sin ``or 1``: la fuente escribe
-                # ``vals.get('number_increment', 1)``, cuyo default aplica sólo
-                # si la clave FALTA, no si vale cero. Un ``or`` se traga el
-                # cero y con él la guarda *"Step must not be zero"* de
-                # ``_create_sequence`` — el default ya lo pone el campo.
-                _create_sequence('ir_sequence_%03d' % self.pk,
-                                 self.number_increment, self.number_next)
-            return
-
-        if previous is None:
-            return
-        seq_name = 'ir_sequence_%03d' % self.pk
-        if previous.implementation == 'standard':
-            if self.implementation == 'standard':
-                # No cambió la implementación: sólo se altera lo pedido.
-                if self.number_next != previous.number_next:
-                    _alter_sequence(seq_name, number_next=self.number_next)
-                if self.number_increment != previous.number_increment:
-                    _alter_sequence(seq_name,
-                                    number_increment=self.number_increment)
-                for sub in self.date_range_ids.all():
-                    sub.alter_sequence(
-                        number_increment=self.number_increment)
+        for seq in self:
+            if not seq.id:
+                seq.number_next_actual = 0
+            elif seq.implementation != 'standard':
+                seq.number_next_actual = seq.number_next
             else:
-                _drop_sequences([seq_name])
-                _drop_sequences([
-                    'ir_sequence_%03d_%03d' % (self.pk, sub.pk)
-                    for sub in self.date_range_ids.all()])
-        elif self.implementation == 'standard':
-            _create_sequence(seq_name, self.number_increment, self.number_next)
-            for sub in self.date_range_ids.all():
+                seq_id = '%03d' % seq.id
+                seq.number_next_actual = _predict_nextval(seq_id)
+
+    def _set_number_next_actual(self):
+        """≙ ``_set_number_next_actual`` (``:110-113``)."""
+        for seq in self:
+            seq.write({'number_next': seq.number_next_actual or 1})
+
+    @api.model_create_multi
+    @classmethod
+    def create(cls, vals_list):
+        """≙ ``create`` (``:155-163``).
+
+        Docstring de la fuente, verbatim: *"Create a sequence, in
+        implementation == standard a fast gaps-allowed PostgreSQL sequence is
+        used."* El ``or 1`` es el de la fuente: un paso cero se acepta al
+        crear y la secuencia nativa avanza de uno en uno.
+        """
+        seqs = super().create(vals_list)
+        for seq in seqs:
+            if seq.implementation == 'standard':
                 _create_sequence(
-                    'ir_sequence_%03d_%03d' % (self.pk, sub.pk),
-                    self.number_increment, sub.number_next)
+                    'ir_sequence_%03d' % seq.id, seq.number_increment or 1,
+                    seq.number_next or 1)
+        return seqs
 
-    def delete(self, *args, **kwargs):
-        """≙ ``unlink`` (``:164-166``)."""
-        _drop_sequences(['ir_sequence_%03d' % self.pk])
-        return super().delete(*args, **kwargs)
+    def unlink(self):
+        """≙ ``unlink`` (``:165-167``)."""
+        _drop_sequences(['ir_sequence_%03d' % x.id for x in self])
+        return super().unlink()
 
-    # -- el motor de numeración -------------------------------------------
+    def write(self, vals):
+        """≙ ``write`` (``:169-198``): los cuatro casos de la fuente.
 
+        *"4 cases: we test the previous impl. against the new one."*
+        """
+        new_implementation = vals.get('implementation')
+        for seq in self:
+            # 4 cases: we test the previous impl. against the new one.
+            i = vals.get('number_increment', seq.number_increment)
+            n = vals.get('number_next', seq.number_next)
+            if seq.implementation == 'standard':
+                if new_implementation in ('standard', None):
+                    # Implementation has NOT changed.
+                    # Only change sequence if really requested.
+                    if vals.get('number_next'):
+                        _alter_sequence(
+                            'ir_sequence_%03d' % seq.id, number_next=n)
+                    if seq.number_increment != i:
+                        _alter_sequence(
+                            'ir_sequence_%03d' % seq.id, number_increment=i)
+                        seq.date_range_ids._alter_sequence(
+                            number_increment=i)
+                else:
+                    _drop_sequences(['ir_sequence_%03d' % seq.id])
+                    for sub_seq in seq.date_range_ids:
+                        _drop_sequences([
+                            'ir_sequence_%03d_%03d' % (seq.id, sub_seq.id)])
+            else:
+                if new_implementation in ('no_gap', None):
+                    pass
+                else:
+                    _create_sequence('ir_sequence_%03d' % seq.id, i, n)
+                    for sub_seq in seq.date_range_ids:
+                        _create_sequence(
+                            'ir_sequence_%03d_%03d' % (seq.id, sub_seq.id),
+                            i, n)
+        res = super().write(vals)
+        # DLE P179
+        self.flush_model(vals.keys())
+        return res
+
+    @api.model
     def _get_current_sequence(self, sequence_date=None):
-        """≙ ``_get_current_sequence`` (``:113-128``).
+        """≙ ``_get_current_sequence`` (``:115-128``).
 
-        Docstring de la fuente: *"Returns the object on which we can find the
-        number_next to consider for the sequence. It could be an ir.sequence or
-        an ir.sequence.date_range depending if use_date_range is checked or
-        not. This function will also create the ir.sequence.date_range if none
-        exists yet for today."*
+        Docstring de la fuente, verbatim: *"Returns the object on which we can
+        find the number_next to consider for the sequence. It could be an
+        ir.sequence or an ir.sequence.date_range depending if use_date_range is
+        checked or not. This function will also create the
+        ir.sequence.date_range if none exists yet for today"*.
         """
         if not self.use_date_range:
             return self
         sequence_date = sequence_date or timezone.now().date()
-        rango = self.date_range_ids.filter(
-            date_from__lte=sequence_date, date_to__gte=sequence_date).first()
-        if rango is not None:
-            return rango
+        seq_date = self.env['ir.sequence.date_range'].search(
+            [('sequence', '=', self.id), ('date_from', '<=', sequence_date),
+             ('date_to', '>=', sequence_date)], limit=1)
+        if seq_date:
+            return seq_date[0]
+        # no date_range sequence was found, we create a new one
         return self._create_date_range_seq(sequence_date)
 
     def _next_do(self):
-        """≙ ``_next_do`` (``:199-204``) — el número, por la vía que toque."""
+        """≙ ``_next_do`` (``:200-205``)."""
         if self.implementation == 'standard':
-            number_next = _select_nextval('ir_sequence_%03d' % self.pk)
+            number_next = _select_nextval('ir_sequence_%03d' % self.id)
         else:
             number_next = _update_nogap(self, self.number_increment)
         return self.get_next_char(number_next)
@@ -422,7 +430,7 @@ class IrSequence(TimeStampedModel):
         return prefijo + '%%0%sd' % self.padding % number_next + sufijo
 
     def _create_date_range_seq(self, date):
-        """≙ ``_create_date_range_seq`` (``:242-255``).
+        """≙ ``_create_date_range_seq`` (``:244-259``).
 
         El año natural como rango por defecto, **recortado** por los rangos
         vecinos: si ya existe uno que empieza después, éste termina el día
@@ -434,87 +442,93 @@ class IrSequence(TimeStampedModel):
         year = date.strftime('%Y')
         date_from = datetime.strptime(f'{year}-01-01', '%Y-%m-%d').date()
         date_to = datetime.strptime(f'{year}-12-31', '%Y-%m-%d').date()
-
-        posterior = self.date_range_ids.filter(
-            date_from__gte=date, date_from__lte=date_to
-        ).order_by('-date_from').first()
-        if posterior is not None:
-            date_to = posterior.date_from + timedelta(days=-1)
-        anterior = self.date_range_ids.filter(
-            date_to__gte=date_from, date_to__lte=date
-        ).order_by('-date_to').first()
-        if anterior is not None:
-            date_from = anterior.date_to + timedelta(days=1)
-
-        return IrSequenceDateRange.objects.create(
-            sequence=self, date_from=date_from, date_to=date_to)
+        date_range = self.env['ir.sequence.date_range'].search(
+            [('sequence', '=', self.id), ('date_from', '>=', date),
+             ('date_from', '<=', date_to)], order='date_from desc', limit=1)
+        if date_range:
+            date_to = date_range.date_from + timedelta(days=-1)
+        date_range = self.env['ir.sequence.date_range'].search(
+            [('sequence', '=', self.id), ('date_to', '>=', date_from),
+             ('date_to', '<=', date)], order='date_to desc', limit=1)
+        if date_range:
+            date_from = date_range.date_to + timedelta(days=1)
+        seq_date_range = self.env['ir.sequence.date_range'].sudo().create({
+            'date_from': date_from,
+            'date_to': date_to,
+            'sequence': self.id,
+        })
+        return seq_date_range
 
     def _next(self, sequence_date=None):
-        """≙ ``_next`` (``:257-268``).
+        """≙ ``_next`` (``:261-271``).
 
-        Docstring de la fuente: *"Returns the next number in the preferred
-        sequence in all the ones given in self."*
+        Docstring de la fuente, verbatim: *"Returns the next number in the
+        preferred sequence in all the ones given in self."* Las dos fechas
+        viajan por el contexto, como allá. El rango se busca por la fecha del
+        día porque sus columnas son ``Date``.
         """
         if not self.use_date_range:
             return self._next_do()
-        dt = sequence_date or timezone.now()
+        # date mode
+        dt = sequence_date or get_context().get(
+            'ir_sequence_date', timezone.now())
         the_date = dt.date() if isinstance(dt, datetime) else dt
-        rango = self.date_range_ids.filter(
-            date_from__lte=the_date, date_to__gte=the_date).first()
-        if rango is None:
-            rango = self._create_date_range_seq(the_date)
-        # La fuente entrega las dos fechas por CONTEXTO
-        # (``with_context(ir_sequence_date_range=…, ir_sequence_date=…)``),
-        # no por parámetro; por eso ``date_range._next()`` no recibe nada.
-        with context_scope(ir_sequence_date=the_date,
-                           ir_sequence_date_range=rango.date_from):
-            return rango._next()
+        seq_date = self.env['ir.sequence.date_range'].search(
+            [('sequence', '=', self.id), ('date_from', '<=', the_date),
+             ('date_to', '>=', the_date)], limit=1)
+        if not seq_date:
+            seq_date = self._create_date_range_seq(the_date)
+        ir_sequence_date = (dt.replace(tzinfo=None)
+                            if isinstance(dt, datetime) else dt)
+        with context_scope(ir_sequence_date_range=seq_date.date_from,
+                           ir_sequence_date=ir_sequence_date):
+            return seq_date._next()
 
     def next_by_id(self, sequence_date=None):
-        """≙ ``next_by_id`` (``:270-273``).
+        """≙ ``next_by_id`` (``:273-276``).
 
-        Docstring de la fuente: *"Draw an interpolated string using the
-        specified sequence."*
-
-        DIVERGENCIA DECLARADA: la fuente hace ``self.browse().check_access(
-        'read')`` antes. Aquí la autorización vive en la vista, por capacidad
-        (DEC-11), y no en el modelo — el mismo criterio con que ``remove()`` de
-        las claves de API perdió su ``@check_identity``.
+        Docstring de la fuente, verbatim: *"Draw an interpolated string using
+        the specified sequence."*
         """
+        self.browse().check_access('read')
         return self._next(sequence_date=sequence_date)
 
-    @classmethod
-    def next_by_code(cls, sequence_code, company=None, sequence_date=None):
-        """≙ ``next_by_code`` (``:275-292``).
+    @api.model
+    def next_by_code(self, sequence_code, sequence_date=None):
+        """≙ ``next_by_code`` (``:278-292``).
 
-        Docstring de la fuente: *"Draw an interpolated string using a sequence
-        with the requested code. If several sequences with the correct code are
-        available to the user (multi-company cases), the one from the user's
-        current company will be used."*
+        Docstring de la fuente, verbatim: *"Draw an interpolated string using
+        a sequence with the requested code. If several sequences with the
+        correct code are available to the user (multi-company cases), the one
+        from the user's current company will be used."*
 
-        Se conserva la desambiguación multi-empresa: la propia gana sobre la
-        global (el ``order='company_id'`` de la fuente). Sin secuencia, la
-        fuente registra un ``debug`` y devuelve ``False``; aquí ``None``, que es
-        el vacío tipado de este stack (:ref:`h-api-590`).
+        Sin secuencia, la fuente devuelve ``False``; aquí ``None``, el vacío
+        tipado de este stack (:ref:`h-api-590`).
         """
-        qs = cls.objects.filter(code=sequence_code, active=True)
-        # ≙ ``('company_id', 'in', [company_id, False])`` (``:287``): la
-        # de la empresa o la global. ``company__in=[company, None]`` no
-        # casa con la columna nula, porque ``IN (…, NULL)`` nunca es cierto.
-        qs = (qs.filter(django_models.Q(company=company)
-                        | django_models.Q(company__isnull=True))
-              if company else qs.filter(company__isnull=True))
-        secuencia = qs.order_by(
-            django_models.F('company').desc(nulls_last=True), 'id').first()
-        if secuencia is None:
+        self.browse().check_access('read')
+        company = self.env.company
+        company_id = company.id if company else False
+        # ≙ ``order='company_id'``: con el dominio acotado a la empresa y a
+        # las globales, la de la empresa queda primera porque el nulo va al
+        # final. Ordenar por la empresa resuelve el ``_order`` de
+        # ``res.company`` (``'sequence, name'``), y su ``name`` llega por
+        # delegación, que el orden del puerto aún no sigue
+        # (sucesor ``order-by-delegated-comodel-field-0397``); el orden estable
+        # sobre el ``_order`` propio da el mismo primer elemento.
+        seq_ids = self.search(
+            [('code', '=', sequence_code),
+             ('company', 'in', [company_id, False])]).sorted(
+                 key=lambda seq: not seq.company)
+        if not seq_ids:
             _logger.debug(
-                "No ir.sequence has been found for code '%s'. Please make sure "
-                "a sequence is set for current company.", sequence_code)
+                "No ir.sequence has been found for code '%s'. Please make "
+                "sure a sequence is set for current company.", sequence_code)
             return None
-        return secuencia._next(sequence_date=sequence_date)
+        seq_id = seq_ids[0]
+        return seq_id._next(sequence_date=sequence_date)
 
 
-class IrSequenceDateRange(models.DefaultGetMixin, TimeStampedModel):
+class IrSequenceDateRange(models.BaseModel, TimeStampedModel):
     """``ir.sequence.date_range`` — ≙ ``IrSequenceDate_Range`` (``:295-376``).
 
     La subsecuencia por rango: lo que hace que un folio reinicie al cambiar el
@@ -532,10 +546,16 @@ class IrSequenceDateRange(models.DefaultGetMixin, TimeStampedModel):
     date_to = fields.Date(help_text='Odoo date_to ("To").')
     sequence = fields.Many2one(
         'base.IrSequence', null=False, on_delete=models.CASCADE,
-        related_name='date_range_ids',
+        related_name='+',
         help_text='Odoo sequence_id ("Main Sequence").')
     number_next = fields.Integer(
         default=1, help_text='Odoo number_next ("Next Number").')
+    #: ≙ ``number_next_actual`` (``:331-334``): calculado con ``inverse``.
+    number_next_actual = fields.Integer(
+        compute='_get_number_next_actual', inverse='_set_number_next_actual',
+        string='Actual Next Number',
+        help="Next number that will be used. This number can be incremented "
+             "frequently so the displayed value might already be obsolete")
 
     class Meta:
         db_table = 'ir_sequence_date_range'
@@ -557,90 +577,94 @@ class IrSequenceDateRange(models.DefaultGetMixin, TimeStampedModel):
     def __str__(self):
         return f'{self.sequence_id} [{self.date_from} … {self.date_to}]'
 
-    @property
-    def number_next_actual(self):
-        """≙ ``_get_number_next_actual`` (``:306-314``)."""
-        if self.sequence.implementation != 'standard':
-            return self.number_next
-        return _predict_nextval('%03d_%03d' % (self.sequence_id, self.pk))
+    def _get_number_next_actual(self):
+        """≙ ``_get_number_next_actual`` (``:306-314``).
 
-    @number_next_actual.setter
-    def number_next_actual(self, value):
+        Docstring de la fuente, verbatim: *"Return number from ir_sequence row
+        when no_gap implementation, and number from postgres sequence when
+        standard implementation."*
+        """
+        for seq in self:
+            if seq.sequence.implementation != 'standard':
+                seq.number_next_actual = seq.number_next
+            else:
+                seq_id = '%03d_%03d' % (seq.sequence.id, seq.id)
+                seq.number_next_actual = _predict_nextval(seq_id)
+
+    def _set_number_next_actual(self):
         """≙ ``_set_number_next_actual`` (``:316-318``)."""
-        self.number_next = value or 1
-        self.save(update_fields=['number_next'])
+        for seq in self:
+            seq.write({'number_next': seq.number_next_actual or 1})
 
     @classmethod
-    def default_get(cls, campos):
-        """≙ ``default_get`` (``:320-325``).
-
-        La fuente fuerza ``number_next_actual = 1`` en el formulario de alta.
-        Aquí no hay formulario de ORM, así que el método existe para que el
-        serializer o el comando que cree un rango tenga de dónde leer el mismo
-        default sin volver a inventarlo.
-
-        > **Actualizado (tarea #113).** No llamaba a ``super()`` porque la
-        > base —``BaseModel.default_get``— no estaba portada. Ya lo está, y el
-        > cuerpo recupera la forma de la fuente: ``result = super()...`` y
-        > encima lo propio.
-        """
-        resultado = super().default_get(campos)
-        if 'number_next_actual' in campos:
-            resultado['number_next_actual'] = 1
-        return resultado
+    def default_get(cls, fields):
+        """≙ ``default_get`` (``:320-325``)."""
+        result = super().default_get(fields)
+        if 'number_next_actual' in fields:
+            result['number_next_actual'] = 1
+        return result
 
     def _next(self):
         """≙ ``_next`` (``:336-341``) — firma de la fuente, sin argumentos.
 
         El número sale de **su** secuencia nativa, y el formato lo pone la
-        madre: ``get_next_char`` es de ``ir.sequence``, no del rango. Las
-        fechas con que se interpola el prefijo llegan por el contexto que fijó
+        madre: ``get_next_char`` es de ``ir.sequence``. Las fechas con que se
+        interpola el prefijo llegan por el contexto que fijó
         ``IrSequence._next``.
         """
         if self.sequence.implementation == 'standard':
             number_next = _select_nextval(
-                'ir_sequence_%03d_%03d' % (self.sequence_id, self.pk))
+                'ir_sequence_%03d_%03d' % (self.sequence.id, self.id))
         else:
             number_next = _update_nogap(self, self.sequence.number_increment)
         return self.sequence.get_next_char(number_next)
 
-    def alter_sequence(self, number_increment=None, number_next=None):
-        """≙ ``_alter_sequence`` (``:344-346``).
+    def _alter_sequence(self, number_increment=None, number_next=None):
+        """≙ ``_alter_sequence`` (``:343-346``): sobre el conjunto."""
+        for seq in self:
+            _alter_sequence(
+                'ir_sequence_%03d_%03d' % (seq.sequence.id, seq.id),
+                number_increment=number_increment, number_next=number_next)
 
-        DESPROMOCIÓN DECLARADA, y es la única del archivo: la fuente tiene
-        **dos** símbolos con ese nombre —la función de módulo y este método— y
-        allá no chocan porque uno vive en el módulo y el otro en la clase. Aquí
-        el de módulo conserva ``_alter_sequence``; llamar igual a los dos en el
-        mismo espacio de nombres los haría indistinguibles al leer. Es la
-        excepción que ``porte-completo-no-parcial.md`` admite cuando la fuente
-        declara ambos, declarada aquí y no en silencio.
+    @api.model_create_multi
+    @classmethod
+    def create(cls, vals_list):
+        """≙ ``create`` (``:348-356``).
 
-        La fuente lo escribe sobre el **conjunto** (``for seq in self``);
-        Django no tiene recordset, así que el bucle vive en quien llama.
+        Docstring de la fuente, verbatim: *"Create a sequence, in
+        implementation == standard a fast gaps-allowed PostgreSQL sequence is
+        used."*
         """
-        _alter_sequence(
-            'ir_sequence_%03d_%03d' % (self.sequence_id, self.pk),
-            number_increment=number_increment, number_next=number_next)
-
-    def save(self, *args, **kwargs):
-        """≙ ``create`` (``:348-356``) y ``write`` (``:363-376``)."""
-        creating = self._state.adding
-        previous = None
-        if not creating:
-            previous = type(self).objects.filter(pk=self.pk).first()
-        super().save(*args, **kwargs)
-
-        if creating:
-            if self.sequence.implementation == 'standard':
+        seqs = super().create(vals_list)
+        for seq in seqs:
+            main_seq = seq.sequence
+            if main_seq.implementation == 'standard':
+                # ≙ ``seq.number_next_actual or 1``: en la fuente es el valor
+                # del alta (``default_get`` lo fija en 1) que el ``inverse``
+                # acaba de escribir en ``number_next``. El alta del puerto no
+                # pide default a un campo no almacenado
+                # (sucesor ``add-missing-defaults-nonstored-0397``), y leer el
+                # calculado consultaría una secuencia que aún no existe; se
+                # lee el número que el ``inverse`` escribe.
                 _create_sequence(
-                    'ir_sequence_%03d_%03d' % (self.sequence_id, self.pk),
-                    self.sequence.number_increment, self.number_next)
-            return
-        if (previous is not None and self.number_next != previous.number_next
-                and self.sequence.implementation == 'standard'):
-            self.alter_sequence(number_next=self.number_next)
+                    'ir_sequence_%03d_%03d' % (main_seq.id, seq.id),
+                    main_seq.number_increment, seq.number_next or 1)
+        return seqs
 
-    def delete(self, *args, **kwargs):
+    def unlink(self):
         """≙ ``unlink`` (``:358-360``)."""
-        _drop_sequences(['ir_sequence_%03d_%03d' % (self.sequence_id, self.pk)])
-        return super().delete(*args, **kwargs)
+        _drop_sequences([
+            'ir_sequence_%03d_%03d' % (x.sequence.id, x.id) for x in self])
+        return super().unlink()
+
+    def write(self, vals):
+        """≙ ``write`` (``:362-376``)."""
+        if vals.get('number_next'):
+            seq_to_alter = self.filtered(
+                lambda seq: seq.sequence.implementation == 'standard')
+            seq_to_alter._alter_sequence(number_next=vals.get('number_next'))
+        # DLE P179: el número siguiente se vuelca en la escritura y no antes
+        # de cada lectura, porque cambiarlo es raro y leerlo, frecuente.
+        res = super().write(vals)
+        self.flush_model(vals.keys())
+        return res

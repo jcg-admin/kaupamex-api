@@ -209,9 +209,9 @@ class TestObjectWrite:
         assert action._eval_value()[action.pk] == 42
 
     def test_a_sequence_evaluation_asks_the_sequence(self):
-        sequence = IrSequence.objects.create(
+        sequence = IrSequence.create(dict(
             name='Numeración', code='zy.test', prefix='ZY-', padding=3
-        )
+        ))
         action = self._write_action(
             value='', evaluation_type='sequence', sequence_id=sequence
         )

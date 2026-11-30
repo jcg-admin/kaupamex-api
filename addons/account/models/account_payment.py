@@ -12,8 +12,9 @@ from decimal import Decimal
 import api
 import fields
 import models
-from addons.base.models import IrSequence, TimeStampedModel
+from addons.base.models import TimeStampedModel
 from exceptions import ValidationError
+from orm.environments import env
 from tools.translate import _
 
 
@@ -189,9 +190,9 @@ class AccountPayment(models.BaseModel, TimeStampedModel):
         for payment in self:
             if (payment.id and not payment.name
                     and payment.state in ('in_process', 'paid')):
-                payment.name = IrSequence.next_by_code(
-                    'account.payment', company=payment.company,
-                    sequence_date=payment.date)
+                payment.name = env()['ir.sequence'].with_company(
+                    payment.company).next_by_code(
+                        'account.payment', sequence_date=payment.date)
 
     @api.depends('available_payment_method_line_ids')
     def _compute_payment_method_line_id(self):

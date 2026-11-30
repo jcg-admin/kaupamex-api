@@ -18,15 +18,25 @@ habría dado. El método portado se prueba en
 import pytest
 
 from addons.base.models import IrSequence
+from orm.environments import sudo
 
 pytestmark = pytest.mark.django_db
 
 
+@pytest.fixture(autouse=True)
+def _elevated():
+    """``create`` comprueba ``check_access('create')`` como la fuente; sin
+    usuario en contexto la ACL deniega, así que el módulo corre elevado, el
+    mismo ``sudo()`` que ``tests/unit/stock/test_stock_picking.py`` usa."""
+    with sudo():
+        yield
+
+
 class TestGetNextChar:
     def test_peek_does_not_consume(self):
-        sequence = IrSequence.objects.create(
+        sequence = IrSequence.create(dict(
             name='Test', padding=5, number_next=1
-        )
+        ))
         first_peek = sequence.get_next_char(sequence.number_next)
         second_peek = sequence.get_next_char(sequence.number_next)
         assert first_peek == second_peek == '00001'
@@ -34,21 +44,21 @@ class TestGetNextChar:
         assert sequence.number_next == 1
 
     def test_matches_the_format_next_by_id_would_produce(self):
-        sequence = IrSequence.objects.create(
+        sequence = IrSequence.create(dict(
             name='Test', padding=3, number_next=41
-        )
+        ))
         peeked = sequence.get_next_char(sequence.number_next)
         consumed = sequence.next_by_id()
         assert peeked == consumed == '041'
 
     def test_it_applies_prefix_and_suffix(self):
-        sequence = IrSequence.objects.create(
+        sequence = IrSequence.create(dict(
             name='Test', padding=4, number_next=7, prefix='CHK-', suffix='-END'
-        )
+        ))
         assert sequence.get_next_char(sequence.number_next) == 'CHK-0007-END'
 
     def test_it_pads_without_prefix(self):
-        sequence = IrSequence.objects.create(
+        sequence = IrSequence.create(dict(
             name='Test', padding=5, number_next=1
-        )
+        ))
         assert sequence.get_next_char(999) == '00999'

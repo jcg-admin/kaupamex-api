@@ -24,7 +24,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from exceptions import UserError
-from orm.environments import get_context
+from orm.environments import env, get_context
 from tools.sql import SQL
 from tools.translate import _
 
@@ -52,11 +52,15 @@ def _next_sale_name() -> str:
     aunque el llamador no tenga transacción abierta.
     """
     with transaction.atomic():
-        seq = IrSequence.objects.select_for_update().filter(
+        row = IrSequence.objects.select_for_update().filter(
             code='sale.order').first()
-        if seq is None:
-            seq = IrSequence.objects.create(
-                name='Sales Order', code='sale.order', prefix='S', padding=5)
+        sequences = env()['ir.sequence']
+        if row is None:
+            seq = sequences.sudo().create({
+                'name': 'Sales Order', 'code': 'sale.order', 'prefix': 'S',
+                'padding': 5})
+        else:
+            seq = sequences.browse(row.pk)
         return seq.next_by_id()
 
 

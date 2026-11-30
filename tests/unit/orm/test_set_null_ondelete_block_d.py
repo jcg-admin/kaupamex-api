@@ -57,7 +57,7 @@ def test_deleting_a_report_keeps_its_columns():
 
 
 def test_deleting_a_sequence_keeps_the_action_that_used_it():
-    sequence = IrSequence.objects.create(name='Secuencia D')
+    sequence = IrSequence.create(dict(name='Secuencia D'))
     action = IrActionsServer.objects.create(
         name='Acción D', type='ir.actions.server', state='code',
         model_id=IrModel._get('res.partner'), sequence_id=sequence)

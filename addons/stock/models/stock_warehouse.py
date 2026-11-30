@@ -268,6 +268,7 @@ from django.db.models import Q
 from addons.base.models import TimeStampedModel
 from exceptions import UserError, ValidationError
 from osv import expression
+from orm.environments import env
 from orm.utils import browse
 from tools.translate import _
 
@@ -1001,7 +1002,7 @@ class StockWarehouse(models.BaseModel, TimeStampedModel):
         por ``in_type`` se devuelve por ``out_type`` y viceversa.
         """
         picking_type_model = apps.get_model('stock', 'StockPickingType')
-        sequence_model = apps.get_model('base', 'IrSequence')
+        sequence_model = env()['ir.sequence'].sudo()
 
         usados = set(picking_type_model.objects.filter(
             warehouse__isnull=False, color__isnull=False
@@ -1030,7 +1031,7 @@ class StockWarehouse(models.BaseModel, TimeStampedModel):
                 existente.save()
                 continue
             valores = dict(valores, **crear[campo])
-            secuencia = sequence_model.objects.create(**sequence_data[campo])
+            secuencia = sequence_model.create(sequence_data[campo])
             valores.update(
                 warehouse=self, color=color, sequence_id=secuencia.pk
             )
@@ -1806,12 +1807,13 @@ class StockWarehouse(models.BaseModel, TimeStampedModel):
             )
             for campo in PICKING_TYPE_FIELDS:
                 tipo = getattr(warehouse, campo, None)
-                if tipo is None or tipo.sequence_id is None:
+                if tipo is None or not tipo.sequence_id:
                     continue
-                sequence_model = apps.get_model('base', 'IrSequence')
-                sequence_model.objects.filter(pk=tipo.sequence_id).update(
-                    **datos[campo]
-                )
+                # ≙ ``warehouse.<tipo>.sequence_id.write(...)``
+                # (``odoo19c: addons/stock/models/stock_warehouse.py:
+                # 932-938``); la fuente eleva para el gestor de inventario
+                # porque la escritura de ``ir.sequence`` es de sistema.
+                tipo.sequence_id.sudo().write(datos[campo])
 
     def _update_location_reception(self, new_reception_step):
         """≙ ``_update_location_reception`` (``odoo19c: :949-951``)."""

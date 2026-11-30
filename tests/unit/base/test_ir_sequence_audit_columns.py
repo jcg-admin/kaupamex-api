@@ -39,8 +39,18 @@ migración no se ejerce aquí. Eso lo mide la creación desde cero de #61.
 import pytest
 
 from addons.base.models.ir_sequence import IrSequence, IrSequenceDateRange
+from orm.environments import sudo
 
 pytestmark = [pytest.mark.unit, pytest.mark.django_db]
+
+
+@pytest.fixture(autouse=True)
+def _elevated():
+    """``create`` comprueba ``check_access('create')`` como la fuente; sin
+    usuario en contexto la ACL deniega, así que el módulo corre elevado, el
+    mismo ``sudo()`` que ``tests/unit/stock/test_stock_picking.py`` usa."""
+    with sudo():
+        yield
 
 
 @pytest.mark.parametrize('model', [IrSequence, IrSequenceDateRange])
@@ -51,15 +61,15 @@ def test_the_audit_column_is_declared(db, model, column):
 
 
 def test_a_sequence_records_when_it_was_created(db):
-    sequence = IrSequence.objects.create(name='Folio', code='folio.test')
+    sequence = IrSequence.create(dict(name='Folio', code='folio.test'))
     assert sequence.create_date is not None
     assert sequence.write_date is not None
 
 
 def test_a_date_range_records_when_it_was_created(db):
-    sequence = IrSequence.objects.create(name='Folio', code='folio.range')
-    date_range = IrSequenceDateRange.objects.create(
+    sequence = IrSequence.create(dict(name='Folio', code='folio.range'))
+    date_range = IrSequenceDateRange.create(dict(
         sequence=sequence, date_from='2026-01-01', date_to='2026-12-31'
-    )
+    ))
     assert date_range.create_date is not None
     assert date_range.write_date is not None

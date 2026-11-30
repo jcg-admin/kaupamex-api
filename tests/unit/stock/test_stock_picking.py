@@ -438,13 +438,13 @@ def test_date_category_to_domain_unknown_category_returns_none():
 
 def test_create_assigns_name_from_picking_type_sequence(company):
     """``:1117-1139`` — sin nombre y con secuencia, el nombre sale de ella."""
-    sequence = IrSequence.objects.create(
+    sequence = IrSequence.create(dict(
         name='OUT',
         code='seq_out_685',
         prefix='OUT/',
         padding=5,
         company=company,
-    )
+    ))
     tipo = StockPickingType.objects.create(
         name='Entrega',
         code='outgoing',
@@ -469,13 +469,13 @@ def test_create_leaves_name_blank_without_sequence(picking_type, company):
 
 def test_create_respects_an_explicit_name(company):
     """``:1121`` — con nombre explícito (no ``/``), no se toca."""
-    sequence = IrSequence.objects.create(
+    sequence = IrSequence.create(dict(
         name='OUT2',
         code='seq_out2_685',
         prefix='OUT2/',
         padding=5,
         company=company,
-    )
+    ))
     tipo = StockPickingType.objects.create(
         name='Entrega 2',
         code='outgoing',
@@ -509,12 +509,12 @@ def test_write_forbids_changing_picking_type_once_done(picking_type, company):
 
 def test_write_renumbers_and_relocates_on_type_change(company):
     """``:1141-1148`` — nuevo tipo: renumera y aplica sus dos ubicaciones."""
-    seq_a = IrSequence.objects.create(
+    seq_a = IrSequence.create(dict(
         name='A', code='seq_a_685', prefix='A/', padding=3, company=company
-    )
-    seq_b = IrSequence.objects.create(
+    ))
+    seq_b = IrSequence.create(dict(
         name='B', code='seq_b_685', prefix='B/', padding=3, company=company
-    )
+    ))
     origen_a = StockLocation.objects.create(name='OrigenA', usage='internal')
     destino_a = StockLocation.objects.create(name='DestinoA', usage='customer')
     origen_b = StockLocation.objects.create(name='OrigenB', usage='internal')

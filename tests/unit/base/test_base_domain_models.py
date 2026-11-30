@@ -18,7 +18,7 @@ from decimal import Decimal
 import pytest
 from django.db import IntegrityError, transaction
 
-from orm.environments import context_scope
+from orm.environments import context_scope, sudo
 
 from addons.base.models import (
     DecimalPrecision,
@@ -128,6 +128,14 @@ class TestResBank:
 
 
 class TestIrSequence:
+    @pytest.fixture(autouse=True)
+    def _elevated(self):
+        """``create`` comprueba ``check_access('create')`` como la fuente;
+        la clase corre elevada, como
+        ``tests/unit/stock/test_stock_picking.py``."""
+        with sudo():
+            yield
+
     def test_get_next_padding_prefix_suffix(self):
         """Con ``standard`` el contador vive en la secuencia NATIVA.
 
@@ -137,7 +145,7 @@ class TestIrSequence:
         afirmaba ``seq.number_next == 2`` porque el porte anterior llevaba el
         contador en la fila para las dos implementaciones.
         """
-        seq = IrSequence.objects.create(
+        seq = IrSequence.create(dict(
             name='Factura',
             code='account.invoice',
             prefix='INV/',
@@ -145,32 +153,32 @@ class TestIrSequence:
             padding=5,
             number_next=1,
             number_increment=1,
-        )
+        ))
         assert seq.next_by_id() == 'INV/00001/26'
         assert seq.number_next_actual == 2
         assert seq.next_by_id() == 'INV/00002/26'
 
     def test_get_next_increment_step(self):
-        seq = IrSequence.objects.create(
+        seq = IrSequence.create(dict(
             name='Pick',
             prefix='WH/OUT/',
             padding=4,
             number_next=10,
             number_increment=5,
-        )
+        ))
         assert seq.next_by_id() == 'WH/OUT/0010'
         assert seq.number_next_actual == 15
 
     def test_get_next_increment_step_no_gap(self):
         """La otra implementación SÍ lleva el contador en la fila."""
-        seq = IrSequence.objects.create(
+        seq = IrSequence.create(dict(
             name='Pick sin hueco',
             prefix='WH/OUT/',
             padding=4,
             number_next=10,
             number_increment=5,
             implementation='no_gap',
-        )
+        ))
         assert seq.next_by_id() == 'WH/OUT/0010'
         seq.refresh_from_db()
         assert seq.number_next == 15
@@ -183,9 +191,9 @@ class TestIrSequence:
         ``sequence_date`` de ``next_by_id`` elige el RANGO, que es otra cosa y
         sólo aplica con ``use_date_range``.
         """
-        seq = IrSequence.objects.create(
+        seq = IrSequence.create(dict(
             name='Orden', prefix='SO/%(year)s/', padding=3, number_next=7
-        )
+        ))
         with context_scope(ir_sequence_date=date(2026, 7, 18)):
             out = seq.next_by_id()
         assert out == 'SO/2026/007'

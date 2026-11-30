@@ -89,7 +89,7 @@ import api
 import models
 
 from addons.base.models import TimeStampedModel
-from addons.base.models.ir_sequence import IrSequence
+from orm.environments import env
 from addons.product.models.product_template import ProductTemplate
 
 PACKAGE_USE_DISPOSABLE = 'disposable'
@@ -302,7 +302,7 @@ class StockPackageType(models.BaseModel, TimeStampedModel):
     @property
     def sequence_code(self):
         """≙ ``sequence_code`` (``related="sequence_id.code"``, ``:21``)."""
-        return self.sequence_ref.code if self.sequence_ref is not None else ''
+        return self.sequence_ref.code if self.sequence_ref else ''
 
     @sequence_code.setter
     def sequence_code(self, value):
@@ -325,16 +325,16 @@ class StockPackageType(models.BaseModel, TimeStampedModel):
             'prefix': code,
         }
         empresa = company if company is not None else self.company
-        if self.sequence_ref is None:
-            self.sequence_ref = IrSequence.objects.create(
-                padding=SEQUENCE_PADDING, company=empresa, **valores
-            )
+        if self.sequence_ref_id is None:
+            sequence = env()['ir.sequence'].sudo().create({
+                'padding': SEQUENCE_PADDING,
+                'company_id': empresa.pk if empresa else False, **valores})
+            self.sequence_ref_id = sequence.id
         else:
-            for clave, valor in valores.items():
-                setattr(self.sequence_ref, clave, valor)
             if company is not None:
-                self.sequence_ref.company = company
-            self.sequence_ref.save()
+                valores['company_id'] = company.pk
+            env()['ir.sequence'].browse(
+                self.sequence_ref_id).sudo().write(valores)
 
     # -- create / write / copy --
 
@@ -358,12 +358,13 @@ class StockPackageType(models.BaseModel, TimeStampedModel):
         for vals in vals_list:
             code = vals.pop('sequence_code', None)
             if code and not vals.get('sequence_ref'):
-                vals['sequence_ref'] = IrSequence.objects.create(
-                    name=f'Secuencia de tipo de paquete {code}',
-                    prefix=code,
-                    padding=SEQUENCE_PADDING,
-                    company=vals.get('company'),
-                )
+                company = vals.get('company')
+                vals['sequence_ref_id'] = env()['ir.sequence'].sudo().create({
+                    'name': f'Secuencia de tipo de paquete {code}',
+                    'prefix': code,
+                    'padding': SEQUENCE_PADDING,
+                    'company_id': getattr(company, 'pk', company) or False,
+                }).id
         return super().create(vals_list)
 
     def write(self, **vals):
@@ -378,9 +379,8 @@ class StockPackageType(models.BaseModel, TimeStampedModel):
         company = vals.get('company')
         if code is not None:
             self.apply_sequence_code(code, company=company)
-        elif company is not None and self.sequence_ref is not None:
-            self.sequence_ref.company = company
-            self.sequence_ref.save(update_fields=['company'])
+        elif company is not None and self.sequence_ref:
+            self.sequence_ref.sudo().write({'company_id': company.pk})
         for clave, valor in vals.items():
             setattr(self, clave, valor)
         self.save()
@@ -425,6 +425,7 @@ class StockPackageType(models.BaseModel, TimeStampedModel):
            contrato (``porte-completo-no-parcial.md``, H-API-581). Se restaura
            aquí porque este pase toca el archivo.
         """
-        if self.sequence_ref is not None:
-            return self.sequence_ref.next_by_id()
-        return IrSequence.next_by_code('stock.package')
+        sequences = env()['ir.sequence']
+        if self.sequence_ref_id is not None:
+            return sequences.browse(self.sequence_ref_id).next_by_id()
+        return sequences.next_by_code('stock.package')

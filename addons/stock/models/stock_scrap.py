@@ -143,7 +143,7 @@ from django.utils import timezone
 
 from addons.base.models import TimeStampedModel
 from addons.base.models.decimal_precision import DecimalPrecision
-from addons.base.models.ir_sequence import IrSequence
+from orm.environments import env
 from addons.mail.models import MailThread
 from addons.stock.models.stock_location import StockLocation
 from addons.stock.models.stock_quant import StockQuant
@@ -522,9 +522,10 @@ class StockScrap(models.BaseModel, MailThread, TimeStampedModel):
         aquí se pasa como argumento a ``_action_done``.
         """
         self._check_company()
-        self.name = IrSequence.next_by_code(
-            SCRAP_SEQUENCE_CODE, company=self.company
-        ) or _('New')
+        # ≙ ``self.env['ir.sequence'].next_by_code('stock.scrap')``: la
+        # empresa del entorno de la fuente es aquí la del desecho.
+        self.name = env()['ir.sequence'].with_company(
+            self.company).next_by_code(SCRAP_SEQUENCE_CODE) or _('New')
         movimiento = self._create_scrap_move()
         movimiento._action_done()
         self.state = self.STATE_DONE

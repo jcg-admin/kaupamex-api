@@ -73,7 +73,8 @@ import models
 from django.utils import timezone
 from exceptions import UserError
 from orm.environments import (
-    company_scope, get_current_company, get_current_uid, get_current_user)
+    company_scope, env, get_current_company, get_current_uid,
+    get_current_user)
 from tools.translate import _
 
 from addons.account.models.account_document_import_mixin import (
@@ -105,13 +106,13 @@ def _next_purchase_name(company_id, sequence_date):
     with transaction.atomic():
         exists = IrSequence.objects.select_for_update().filter(
             code='purchase.order').exists()
+        sequences = env()['ir.sequence']
         if not exists:
-            IrSequence.objects.create(
-                name='Purchase Order', code='purchase.order', prefix='P',
-                padding=5)
-        return IrSequence.next_by_code(
-            'purchase.order', company=company_id,
-            sequence_date=sequence_date)
+            sequences.sudo().create({
+                'name': 'Purchase Order', 'code': 'purchase.order',
+                'prefix': 'P', 'padding': 5})
+        return sequences.with_company(company_id).next_by_code(
+            'purchase.order', sequence_date=sequence_date)
 
 
 def _default_buyer():

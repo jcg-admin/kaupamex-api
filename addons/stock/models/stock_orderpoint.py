@@ -214,7 +214,7 @@ from django.utils import timezone
 from addons.base.models import TimeStampedModel
 from addons.stock.models.stock_rule import ProcurementException
 from exceptions import UserError, ValidationError
-from orm.environments import get_current_company
+from orm.environments import env, get_current_company
 from tools.float_utils import float_compare
 from tools.misc import split_every
 from tools.translate import _
@@ -1053,9 +1053,7 @@ class StockWarehouseOrderpoint(models.BaseModel, TimeStampedModel):
         secuencia sembrada aún (alcance de #330), se cae a un nombre vacío como
         hace la fuente cuando ``next_by_code`` no encuentra código.
         """
-        sequence_model = apps.get_model('base', 'IrSequence')
-        siguiente = getattr(sequence_model, 'next_by_code', None)
-        return (siguiente('stock.orderpoint') or '') if siguiente else ''
+        return env()['ir.sequence'].next_by_code('stock.orderpoint') or ''
 
     # ------------------------------------------------------------------ #
     # Acciones (≙ :308-366) — D-3                                          #

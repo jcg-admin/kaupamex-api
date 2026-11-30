@@ -339,8 +339,11 @@ class TestWhereFalsyValueLives:
         sobre ``models.Field`` la alcanza. El ``getattr`` con defecto de la
         función responde por ella con la hipótesis conservadora.
         """
-        inversa = apps.get_model('base', 'IrSequence')._meta.get_field(
-            'date_range_ids'
+        # ``ir.sequence.date_range.sequence`` ya no publica su inversa
+        # (``date_range_ids`` es el ``One2many`` del ``BaseModel``); la de
+        # ``ir.sequence.company`` sigue siendo una ``ManyToOneRel``.
+        inversa = apps.get_model('base', 'ResCompany')._meta.get_field(
+            'sequences'
         )
         assert not isinstance(inversa, models.Field)
         assert not hasattr(inversa, 'falsy_value'), (

@@ -109,6 +109,7 @@ import models
 from django.apps import apps
 
 from addons.base.models import ResCompany
+from orm.environments import env
 from tools.translate import _
 
 #: ≙ ``annual_inventory_month`` (``odoo19c: :24-38``) — el vocabulario de la
@@ -267,8 +268,7 @@ def _create_scrap_sequence(self):
 
     La secuencia ``SP/00001`` con que se numeran los desechos de esta empresa.
     """
-    sequence_model = apps.get_model('base', 'IrSequence')
-    return sequence_model.objects.create(
+    return env()['ir.sequence'].create(dict(
         name='%s Sequence scrap' % self.name,
         code='stock.scrap',
         company=self,
@@ -276,7 +276,7 @@ def _create_scrap_sequence(self):
         padding=5,
         number_next=1,
         number_increment=1,
-    )
+    ))
 
 
 # --------------------------------------------------------------------------- #

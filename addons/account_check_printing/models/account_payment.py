@@ -279,8 +279,7 @@ class CheckPrintingPaymentInfo(TimeStampedModel):
         if value:
             journal_settings = CheckPrintingJournalSettings.ensure_check_sequence(
                 self.payment.journal)
-            journal_settings.sequence.padding = len(value)
-            journal_settings.sequence.save(update_fields=['padding'])
+            journal_settings.sequence.sudo().write({'padding': len(value)})
 
     def show_check_number(self):
         """≙ ``_compute_show_check_number``

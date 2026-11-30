@@ -57,8 +57,8 @@ def test_confirming_keeps_the_name():
 def test_the_company_sequence_wins_over_the_global_one():
     IrSequence.objects.filter(code='purchase.order').delete()
     company = ResCompany.objects.create(name='Compras SEQ')
-    IrSequence.objects.create(name='Global', code='purchase.order',
-                              prefix='G', padding=3)
-    IrSequence.objects.create(name='Propia', code='purchase.order',
-                              prefix='C', padding=3, company=company)
+    IrSequence.create(dict(name='Global', code='purchase.order',
+                           prefix='G', padding=3))
+    IrSequence.create(dict(name='Propia', code='purchase.order',
+                           prefix='C', padding=3, company=company))
     assert _create(company_id=company.pk).name == 'C001'

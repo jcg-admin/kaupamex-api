@@ -161,6 +161,7 @@ from addons.mail.models.mail_thread import MailThread
 from addons.stock.models.stock_location import USAGE_INVENTORY
 from addons.stock.models.stock_move import PROCUREMENT_PRIORITIES
 from exceptions import UserError
+from orm.environments import env
 from tools.translate import _
 
 CODE_INCOMING = 'incoming'
@@ -499,12 +500,12 @@ class StockPickingType(models.BaseModel, TimeStampedModel):
         de
         ``BaseModel.create``.
         """
-        ir_sequence = apps.get_model('base', 'IrSequence')
+        ir_sequence = env()['ir.sequence'].sudo()
         for vals in vals_list:
             if not vals.get('sequence_id') and vals.get('sequence_code'):
                 warehouse = vals.get('warehouse')
                 if warehouse is not None:
-                    vals['sequence_id'] = ir_sequence.objects.create(
+                    vals['sequence_id'] = ir_sequence.create(dict(
                         name=_('Secuencia %(code)s de %(warehouse)s')
                         % {
                             'code': vals['sequence_code'],
@@ -513,15 +514,15 @@ class StockPickingType(models.BaseModel, TimeStampedModel):
                         prefix=f"{warehouse.code}/{vals['sequence_code']}/",
                         padding=5,
                         company=warehouse.company,
-                    )
+                    )).id
                 else:
-                    vals['sequence_id'] = ir_sequence.objects.create(
+                    vals['sequence_id'] = ir_sequence.create(dict(
                         name=_('Secuencia %(code)s')
                         % {'code': vals['sequence_code']},
                         prefix=vals['sequence_code'],
                         padding=5,
                         company=vals.get('company'),
-                    )
+                    )).id
         return super().create(vals_list)
 
     def copy_data(self, default=None):
@@ -562,23 +563,28 @@ class StockPickingType(models.BaseModel, TimeStampedModel):
                 'Cambiar la empresa de este registro está prohibido en este '
                 'punto; archívelo y cree uno nuevo.'))
 
-        if 'sequence_code' in vals and self.sequence_id is not None:
+        # ≙ ``picking_type.sequence_id.sudo().write({...})``
+        # (``odoo19c: addons/stock/models/stock_picking.py:190-203``).
+        if 'sequence_code' in vals and self.sequence_id:
             if self.warehouse:
-                self.sequence_id.name = _(
-                    'Secuencia %(code)s de %(warehouse)s'
-                ) % {
-                    'code': vals['sequence_code'],
-                    'warehouse': self.warehouse.name,
-                }
-                self.sequence_id.prefix = (
-                    f"{self.warehouse.code}/{vals['sequence_code']}/")
-                self.sequence_id.company = self.warehouse.company
+                self.sequence_id.sudo().write({
+                    'name': _('Secuencia %(code)s de %(warehouse)s') % {
+                        'code': vals['sequence_code'],
+                        'warehouse': self.warehouse.name,
+                    },
+                    'prefix': (
+                        f"{self.warehouse.code}/{vals['sequence_code']}/"),
+                    'padding': 5,
+                    'company_id': self.warehouse.company_id,
+                })
             else:
-                self.sequence_id.name = _('Secuencia %(code)s') % {
-                    'code': vals['sequence_code']}
-                self.sequence_id.prefix = vals['sequence_code']
-            self.sequence_id.padding = 5
-            self.sequence_id.save()
+                self.sequence_id.sudo().write({
+                    'name': _('Secuencia %(code)s') % {
+                        'code': vals['sequence_code']},
+                    'prefix': vals['sequence_code'],
+                    'padding': 5,
+                    'company_id': self.env.company_id or False,
+                })
 
         if 'reservation_method' in vals:
             if vals['reservation_method'] == 'by_date':
@@ -1679,7 +1685,7 @@ class StockPicking(models.BaseModel, MailThread, MailActivityMixin,
         for vals in vals_list:
             picking_type = vals.get('picking_type')
             if vals.get('name', '') in ('', '/') and picking_type is not None \
-                    and picking_type.sequence_id is not None:
+                    and picking_type.sequence_id:
                 vals['name'] = picking_type.sequence_id.next_by_id()
             # ≙ ``:1126-1128``: la fecha se escribe después de crear los
             # movimientos, para que ``_set_scheduled_date`` sea determinista.
@@ -1745,7 +1751,7 @@ class StockPicking(models.BaseModel, MailThread, MailActivityMixin,
         if nuevo_tipo:
             for picking in self:
                 if picking.picking_type != nuevo_tipo:
-                    if nuevo_tipo.sequence_id is not None:
+                    if nuevo_tipo.sequence_id:
                         picking.write({
                             'name': nuevo_tipo.sequence_id.next_by_id()})
                     vals['location'] = nuevo_tipo.default_location_src
