@@ -75,6 +75,36 @@ clase y la forma de la escritura, y deja la tasa y su firma con sucesor.
    de `self.env.context`. La consulta a `res.company` va por su manager de
    Django mientras el modelo no adopte `BaseModel`.
 6. `ensure_one()` en `round`, `compare_amounts` e `is_zero`.
+7. `rate_ids` devuelve el recordset inverso `rates` (≙ el `One2many` de la
+   fuente, `:36`) en lugar de un `QuerySet`, y `_compute_date` toma
+   `rate_ids[:1]` como `:171-173`: con la clase en `BaseModel`, el inverso de
+   Django ya es un recordset y `.all()`/`.first()` dejan de existir.
+
+## Consecuencias medidas en el subconjunto derivado (2026-11-30)
+
+La primera ejecución del subconjunto (`grep -rlE "ResCurrency|res\.currency|
+res_currency" tests`, 56 archivos) dio 9 rojos de 807; los nueve son efecto de
+la adopción y se corrigen en la misma unidad:
+
+- **Lectura de un `Many2one` hacia `res.currency`.** `Many2one.__get__`
+  exige `check_access('read')` sobre un recordset de `BaseModel` fuera de
+  `su` (`src/orm/fields.py`, ≙ `fetch`, `odoo19c: odoo/orm/models.py:3775-3818`).
+  Seis pruebas del motor leían `company.currency.name` con un entorno sin
+  usuario. La fuente prueba como superusuario (`TransactionCase`), así que
+  `tests/integration/base/test_res_currency_engine.py` declara un fixture
+  `superuser` de módulo (`env()(su=True)`); el permiso no es lo que miden.
+- **`_invalidate_after_django_delete`** (`src/orm/models.py`) se saltaba todo
+  `BaseModel` suponiendo que su `unlink` ya invalida. Un `BaseModel` borrado
+  por la puerta de Django (`instance.delete()`) no pasa por `unlink`, y el
+  `Many2one` del país que la base anuló con `SET NULL` seguía en caché
+  (`tests/unit/base/test_base_geo.py::test_currency_fk_set_null_on_delete`).
+  El receptor salta ahora sólo dentro de `unlink`, que marca
+  `ONDELETE_CHECKED` alrededor de `rows.delete()`; ≙ el
+  `invalidate_all(flush=False)` final de `unlink` (`odoo19c: odoo/orm/models.py:4321-4323`).
+- **`env['res.currency']`** devuelve el recordset, no la clase:
+  `tests/integration/test_orm/test_domain.py::test_condition_optimize_any`
+  construye el valor con `Currency._search([])`, que aquí devuelve el
+  `QuerySet` de Django (el `Query` de la fuente).
 
 ## Fuera de esta unidad, con sucesor
 
