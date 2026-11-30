@@ -123,3 +123,33 @@ y el `ResPartner` del puerto sólo tiene `is_company` y `company_name`
 |---|---|---|---|
 | `ResCompany._get_company_partner_ids` | `src/addons/base/models/res_company.py` | `odoo19c: odoo/addons/base/models/res_company.py:506-508` | `tests/unit/base/test_res_bank_basemodel.py` |
 | `ResCompanyManager.create` | ídem | `odoo19c: odoo/addons/base/models/res_company.py:322` | ídem |
+
+## Consumidores con la forma de Django, medidos al ejecutar el subconjunto (2026-11-30)
+
+Con los dos modelos en `BaseModel`, el subconjunto de consumidores dio 41
+fallos. Ninguno es de la unidad nueva: todos vienen de código o pruebas que
+hablaban el idioma de Django.
+
+- `account.setup.bank.manual.config` (`AccountSetupBankManualConfig.create`)
+  y `BaseDocumentLayout._inverse_account_number` creaban la cuenta con
+  `objects.create`, que no pasa por `_sanitize_vals`, y la editaban con
+  `save()`. Pasan a `env['res.partner.bank']`:
+  - el asistente de banco busca o crea `res.bank` como en `:136-137`;
+  - el diseño de documento usa `_find_or_create_bank_account`, como su
+    fuente en `:65-77`.
+- La extensión de `hr` reemplazaba `_compute_display_name` con un cuerpo
+  para una instancia de Django: escribía `str(self)` como nombre. Pasa a
+  `overrides` con la forma de la fuente.
+- Las pruebas que llaman métodos de clase (`retrieve_acc_type`,
+  `get_supported_account_types`, `_search_display_name`), usan
+  `write(**kwargs)`, `clean()` u `objects.create` se reescriben sobre el
+  recordset, como hace la fuente.
+
+| Símbolo | Archivo | Fuente | Prueba |
+|---|---|---|---|
+| `ResBank.bic`, `ResBank.phone`, `ResPartnerBank.allow_out_payment`, `ResPartnerBank.bank_bic`, `ResPartnerBank.bank_name`, `ResPartnerBank.clearing_number` | `src/addons/base/models/res_bank.py` | `odoo19c: odoo/addons/base/models/res_bank.py:22-33,90-98` | `tests/unit/base/test_res_bank_basemodel.py` |
+| `0163_respartnerbank_basemodel` | `src/addons/base/migrations/0163_respartnerbank_basemodel.py` | `odoo19c: odoo/addons/base/models/res_bank.py:89` | `tests/unit/base/test_res_bank_basemodel.py` |
+| `apply_base_iban_extensions` | `addons/base_iban/models/res_partner_bank.py` | `odoo19c: addons/base_iban/models/res_partner_bank.py:88-141` | `tests/unit/base_iban/test_create_write_and_check.py` |
+| `_compute_display_name`, `apply_hr_res_partner_bank_extensions` (de `hr`) | `addons/hr/models/res_partner_bank.py` | `odoo19c: addons/hr/models/res_partner_bank.py:51-58` | `tests/unit/hr/test_hr_security_rule_paths.py` |
+| `AccountSetupBankManualConfig.create` | `addons/account/wizard/setup_wizards.py` | `odoo19c: addons/account/wizard/setup_wizards.py:126-141` | `tests/unit/account/test_setup_wizards.py` |
+| `BaseDocumentLayout._inverse_account_number` | `addons/account/wizard/base_document_layout.py` | `odoo19c: addons/account/wizard/base_document_layout.py:65-77` | `tests/unit/account/test_setup_wizards.py` |
