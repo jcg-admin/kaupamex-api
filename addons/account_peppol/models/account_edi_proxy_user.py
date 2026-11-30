@@ -737,7 +737,7 @@ def _generate_webhook_token(cls, company):
     """
     msg = [company.pk, company._get_peppol_webhook_endpoint()]
     with sudo():
-        return hash_sign(env(), WEBHOOK_SIGNING_SALT, msg,
+        return hash_sign(env()(su=True), WEBHOOK_SIGNING_SALT, msg,
                          expiration_hours=WEBHOOK_TOKEN_EXPIRATION_HOURS)
 
 
@@ -752,7 +752,8 @@ def _get_user_from_token(cls, token, url):
     """
     try:
         with sudo():
-            payload = verify_hash_signed(env(), WEBHOOK_SIGNING_SALT, token)
+            payload = verify_hash_signed(
+                env()(su=True), WEBHOOK_SIGNING_SALT, token)
     except ValueError:
         return None
     if not payload:

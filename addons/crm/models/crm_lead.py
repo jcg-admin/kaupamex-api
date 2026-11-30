@@ -47,7 +47,6 @@ from orm.domains import Domain, to_q
 
 from addons.base.models.timestamped_mixin import (TimeStampedModel,
                                                   record_transaction_now)
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.res_company import ResCompany
 from addons.base.models.res_country import ResCountry, ResCountryState
 from addons.base.models.res_currency import ResCurrency
@@ -71,6 +70,7 @@ from tools.mail import (
 )
 from tools.misc import groupby, split_every
 from tools.translate import _
+from orm.environments import env
 
 _logger = logging.getLogger(__name__)
 
@@ -2775,7 +2775,8 @@ class CrmLead(models.BaseModel, MailThread, MailActivityMixin, UtmMixin,
     def _is_rule_based_assignment_activated(cls):
         """≙ ``_is_rule_based_assignment_activated`` (:2070-2073)."""
         return bool(
-            SystemParameter.get_param('crm.lead.auto.assignment', False)
+            env()['ir.config_parameter'].sudo().get_param(
+                'crm.lead.auto.assignment', False)
         )
 
     # ------------------------------------------------------------
@@ -3398,7 +3399,8 @@ class CrmLead(models.BaseModel, MailThread, MailActivityMixin, UtmMixin,
         cadena y se valida que sea una fecha antes de usarla en la consulta —
         que es lo que la protege de una inyección.
         """
-        str_date = SystemParameter.get_param('crm.pls_start_date')
+        str_date = env()['ir.config_parameter'].sudo().get_param(
+            'crm.pls_start_date')
         if not str_date:
             return False
         try:
@@ -3413,7 +3415,7 @@ class CrmLead(models.BaseModel, MailThread, MailActivityMixin, UtmMixin,
         Misma guarda que el anterior: sólo se devuelven los nombres que el
         modelo declara de verdad.
         """
-        raw = SystemParameter.get_param('crm.pls_fields')
+        raw = env()['ir.config_parameter'].sudo().get_param('crm.pls_fields')
         requested = raw.split(',') if raw else []
         return [f for f in requested if cls._has_field(f)]
 

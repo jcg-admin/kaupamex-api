@@ -16,7 +16,7 @@ from django.apps import apps
 from django.utils import timezone
 
 from addons.base.models import (
-    IrActionsServer, IrCron, IrModel, SystemParameter)
+    IrActionsServer, IrCron, IrModel, ResPartner)
 from orm.environments import env, get_transaction
 from tests.factories.user_factory import UserFactory
 
@@ -32,7 +32,7 @@ def _only_our_crons(db):
 
 def _cron(user, method_name):
     action = IrActionsServer.objects.create(
-        name=method_name, model_id=IrModel._get('ir.config_parameter'),
+        name=method_name, model_id=IrModel._get('res.partner'),
         method_name=method_name, state='code',
         code=f'model.{method_name}()', path=None)
     return IrCron.objects.create(
@@ -55,9 +55,9 @@ def test_a_job_flushes_its_pending_writes_as_its_own_user(monkeypatch):
         record.name = '3->6'         # recálculo pendiente de volcar
         created.append(record.id)
 
-    monkeypatch.setattr(SystemParameter, 'fix_an_environment',
+    monkeypatch.setattr(ResPartner, 'fix_an_environment',
                         classmethod(fix_an_environment), raising=False)
-    monkeypatch.setattr(SystemParameter, 'leave_a_pending_compute',
+    monkeypatch.setattr(ResPartner, 'leave_a_pending_compute',
                         classmethod(leave_a_pending_compute), raising=False)
     _cron(first_user, 'fix_an_environment')
     _cron(second_user, 'leave_a_pending_compute')

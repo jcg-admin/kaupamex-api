@@ -11,7 +11,7 @@ cableado en las vistas: consultan estos helpers, que leen L2 y caen a "abierto"
 (default 'b2c' de un e-commerce) sólo si la clave no fue sembrada.
 """
 
-from addons.base.models import SystemParameter
+from orm.environments import env
 
 # Claves L2 (equivalentes a los config-params de Odoo auth_signup).
 PARAM_ALLOW_UNINVITED = 'authz.signup_allow_uninvited'
@@ -27,7 +27,8 @@ _TRUE = {'1', 'true', 'True', 'b2c', 'yes'}
 
 
 def _flag(key):
-    return str(SystemParameter.get_param(key, _ABSENT_OPEN)) in _TRUE
+    return str(env()['ir.config_parameter'].sudo().get_param(
+        key, _ABSENT_OPEN)) in _TRUE
 
 
 def signup_open():

@@ -96,7 +96,7 @@ from addons.base.models.timestamped_mixin import (
     LogAccessUserField, TimeStampedModel)
 from exceptions import AccessDenied, AccessError, UserError
 from orm import registry
-from orm.environments import (Environment, get_current_company,
+from orm.environments import (Environment, env, get_current_company,
                               get_current_user, is_su, sudo, user_scope)
 from orm.utils import SUPERUSER_ID
 from tools.cache import ormcache
@@ -1838,7 +1838,7 @@ class ResUsers(models.DefaultGetMixin, TimeStampedModel):
         —que serializa— costaría más que la única lectura indexada de
         ``ir.config_parameter`` que este método hace.
         """
-        config = apps.get_model('base', 'SystemParameter')  # ≙ ir.config_parameter
+        config = env()['ir.config_parameter'].sudo()
         return CryptContext(
             # kdf que el contexto sabe verificar. El primero de la lista es
             # el que cifra.
@@ -2009,7 +2009,7 @@ class ResUsers(models.DefaultGetMixin, TimeStampedModel):
         :param previous: marca de tiempo del fallo anterior.
         :returns: si el origen está en enfriamiento.
         """
-        icp = apps.get_model('base', 'SystemParameter')
+        icp = env()['ir.config_parameter'].sudo()
         try:
             min_failures = int(icp.get_param('base.login_cooldown_after', 5))
         except (TypeError, ValueError):
@@ -2224,7 +2224,7 @@ class ResUsers(models.DefaultGetMixin, TimeStampedModel):
             user = auth_info['user']
             if user._is_system():
                 try:
-                    icp = apps.get_model('base', 'SystemParameter')
+                    icp = env()['ir.config_parameter'].sudo()
                     if not icp.get_param('web.base.url.freeze'):
                         icp.set_param('web.base.url',
                                       user_agent_env['base_location'])
@@ -2990,7 +2990,7 @@ class _ResUsersApikeysBase(TimeStampedModel):
         restaurar son tres pasos no atómicos, y un fallo entre el segundo y el
         tercero dejaría la gestión abierta para todos.
         """
-        icp = apps.get_model('base', 'SystemParameter')
+        icp = env()['ir.config_parameter'].sudo()
         enabled = icp.get_param('base.enable_programmatic_api_keys', 'False')
         if not (is_su() or str(enabled).lower() in ('1', 'true', 'yes')):
             raise UserError('La gestión programática de claves de API no está habilitada.')
@@ -3030,7 +3030,7 @@ class _ResUsersApikeysBase(TimeStampedModel):
             models.Q(expiration_date__isnull=True) | models.Q(expiration_date__gte=now),
             user_id=uid,
         ).count()
-        icp = apps.get_model('base', 'SystemParameter')
+        icp = env()['ir.config_parameter'].sudo()
         try:
             nb_keys_limit = int(icp.get_param(
                 'base.programmatic_api_keys_limit',

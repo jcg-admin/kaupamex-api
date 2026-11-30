@@ -269,7 +269,6 @@ from addons.website.tools import (
     text_from_html,
 )
 import release
-from addons.base.models.ir_config_parameter import SystemParameter
 from exceptions import AccessError, UserError, ValidationError
 from modules.db import has_trigram
 from orm.domains import Domain, to_q
@@ -291,6 +290,7 @@ from orm.environments import (
     sudo,
 )
 from tools.translate import _
+from orm.environments import env
 
 #: ≙ ``logger = logging.getLogger(__name__)`` de la fuente (``odoo19c: :36``);
 #: lo consume la advertencia de ``_enumerate_pages`` sobre rutas sin
@@ -2664,7 +2664,7 @@ class Website(models.BaseModel, TimeStampedModel):
         """
         params['version'] = release.version
         with sudo():
-            api_endpoint = SystemParameter.get_param(
+            api_endpoint = env()['ir.config_parameter'].sudo().get_param(
                 endpoint_param_name, default_endpoint
             )
         if not api_endpoint:
@@ -3025,7 +3025,8 @@ class Website(models.BaseModel, TimeStampedModel):
         del bloque). Sin parámetro configurado no se inyecta script alguno.
         """
         with sudo():
-            return SystemParameter.get_param('website.plausible_script', '')
+            return env()['ir.config_parameter'].sudo().get_param(
+                'website.plausible_script', '')
 
     def _get_plausible_server(self):
         """≙ ``_get_plausible_server`` (``odoo19c: :1262-1266``).
@@ -3034,7 +3035,8 @@ class Website(models.BaseModel, TimeStampedModel):
         ``https://plausible.io`` (#416, banner del bloque).
         """
         with sudo():
-            return SystemParameter.get_param('website.plausible_server', '')
+            return env()['ir.config_parameter'].sudo().get_param(
+                'website.plausible_server', '')
 
     def _get_plausible_share_url(self):
         """≙ ``_get_plausible_share_url`` (``odoo19c: :1268-1270``).

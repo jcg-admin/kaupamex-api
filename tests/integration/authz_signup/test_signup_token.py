@@ -23,6 +23,7 @@ from addons.authz_signup.models.signup_request import SignupRequest
 from addons.base.models import SystemParameter
 from addons.base.models.res_partner import ResPartner
 from tests.mocks.mail_server import sent_mails
+from orm.environments import env
 
 User = get_user_model()
 
@@ -107,7 +108,8 @@ class TestSignupFlow:
         )
         pp.signup_prepare(partner)
         token = pp._generate_signup_token(partner)
-        SystemParameter.set_param('authz.password_minlength', '10')
+        env()['ir.config_parameter'].sudo().set_param(
+            'authz.password_minlength', '10')
         resp = api_client.get(INFO_URL, {'token': token})
         assert resp.status_code == 200, resp.data
         assert resp.data['name'] == 'Info'

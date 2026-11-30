@@ -17,9 +17,9 @@ import pytest
 from PIL import Image
 
 from addons.base.models.ir_actions_report import IrActionsReport
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.report_paperformat import ReportPaperformat
 from addons.base.report_template import UnknownImageFormat
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
 
@@ -166,7 +166,8 @@ class TestTheRenderDelayComesFromConfiguration:
         assert _args(None, False)['javascript_delay'] == '1000'
 
     def test_the_stored_parameter_wins(self):
-        SystemParameter.set_param('report.print_delay', '2500')
+        env()['ir.config_parameter'].sudo().set_param(
+            'report.print_delay', '2500')
         assert _args(None, False)['javascript_delay'] == '2500'
 
 

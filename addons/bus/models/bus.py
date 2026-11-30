@@ -40,9 +40,10 @@ import json
 
 import fields
 import models
-from addons.base.models import SystemParameter, TimeStampedModel
+from addons.base.models import TimeStampedModel
 from api import autovacuum
 from django.utils import timezone
+from orm.environments import env
 
 #: Retención por defecto de la cola: 24 h, igual que
 #: ``DEFAULT_GC_RETENTION_SECONDS`` (``bus/models/bus.py:26``).
@@ -161,7 +162,7 @@ class BusMessage(TimeStampedModel):
         :return: número de filas borradas.
         """
         withholding = int(
-            SystemParameter.get_param(
+            env()['ir.config_parameter'].sudo().get_param(
                 GC_RETENTION_PARAM,
                 default=DEFAULT_GC_RETENTION_SECONDS,
             )

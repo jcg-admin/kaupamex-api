@@ -10,7 +10,7 @@ analytic-relevant-plans.md``.
 """
 import pytest
 
-from addons.base.models import ResCompany, SystemParameter
+from addons.base.models import ResCompany
 from orm.environments import env, set_current_company, sudo
 from orm.registry import clear_cache
 
@@ -40,7 +40,8 @@ def _account(plan):
 def project():
     plan = _plans().create({'name': 'Proyecto D2',
                             'default_applicability': 'optional'})
-    SystemParameter.set_param('analytic.project_plan', str(plan.id))
+    env()['ir.config_parameter'].sudo().set_param(
+        'analytic.project_plan', str(plan.id))
     clear_cache()
     _account(plan)
     return plan

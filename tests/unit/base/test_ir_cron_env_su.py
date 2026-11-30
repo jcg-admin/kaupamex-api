@@ -9,7 +9,7 @@ ir-cron-env-su.md``.
 import pytest
 
 from addons.base.models import (
-    IrActionsServer, IrCron, IrModel, SystemParameter)
+    IrActionsServer, IrCron, IrModel, ResPartner)
 from orm.environments import SUPERUSER_ID, is_su, sudo
 
 pytestmark = pytest.mark.django_db
@@ -19,7 +19,7 @@ pytestmark = pytest.mark.django_db
 def seen(monkeypatch):
     observed = {}
     monkeypatch.setattr(
-        SystemParameter, 'su_probe',
+        ResPartner, 'su_probe',
         classmethod(lambda cls: observed.update(su=is_su())),
         raising=False,
     )
@@ -28,7 +28,7 @@ def seen(monkeypatch):
 
 def _cron(user=None):
     action = IrActionsServer.objects.create(
-        name='su probe', model_id=IrModel._get('ir.config_parameter'),
+        name='su probe', model_id=IrModel._get('res.partner'),
         method_name='su_probe', state='code',
         code='model.su_probe()', path=None)
     values = {'ir_actions_server': action}

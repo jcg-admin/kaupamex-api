@@ -53,14 +53,14 @@ Decisiones de portación (H-BASE, ver reporte del orquestador):
 """
 import json
 import logging
-import urllib.error
 import urllib.parse
 import urllib.request
 
 import fields
 import models
 
-from addons.base.models import ResCountry, SystemParameter
+from addons.base.models import ResCountry
+from orm.environments import env
 
 _logger = logging.getLogger(__name__)
 
@@ -85,7 +85,8 @@ def get_google_map_api_key():
     parámetro vive en ``SystemParameter`` y no hace falta pasarlo de mano en
     mano, que es la misma resolución que ya usa ``_get_provider``.
     """
-    return SystemParameter.get_param(GOOGLE_MAP_API_KEY_PARAM)
+    return env()['ir.config_parameter'].sudo().get_param(
+        GOOGLE_MAP_API_KEY_PARAM)
 
 # User-Agent obligatorio por la política de uso de Nominatim (Odoo hardcodea
 # 'Odoo (http://www.odoo.com/contactus)', 19:94); se adapta al proyecto.
@@ -163,7 +164,8 @@ class BaseGeocoder:
         limit=1)`` -> aquí ``order_by('pk').first()``, mismo orden implícito
         por id ascendente).
         """
-        provider_id = SystemParameter.get_param(GEO_PROVIDER_PARAM)
+        provider_id = env()['ir.config_parameter'].sudo().get_param(
+            GEO_PROVIDER_PARAM)
         provider = None
         if provider_id:
             provider = GeoProvider.objects.filter(pk=int(provider_id)).first()
@@ -171,7 +173,8 @@ class BaseGeocoder:
             provider = GeoProvider.objects.order_by('pk').first()
         return provider
 
-    # -- Construcción del string de búsqueda (Odoo geo_query_address, 19:41-58) --
+    # -- Construcción del string de búsqueda --
+    # (Odoo geo_query_address, 19:41-58)
 
     @classmethod
     def geo_query_address(cls, street=None, zip=None, city=None, state=None,

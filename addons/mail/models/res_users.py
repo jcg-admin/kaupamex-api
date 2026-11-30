@@ -31,7 +31,6 @@ from django.db import models
 import api
 import fields
 from addons.base.models import ResUsers
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.ir_mail_server import IrMailServer
 from addons.mail.models.mail_alias_domain import MailAliasDomain
 from exceptions import UserError
@@ -53,7 +52,8 @@ OUTGOING_MAIL_SERVER_TYPES = [('default', 'Default')]
 def _compute_has_external_mail_server(self):
     """≙ ``_compute_has_external_mail_server`` (``:64-66``)."""
     with sudo():
-        value = SystemParameter.get_param(EXTERNAL_SERVER_PARAM)
+        value = env()['ir.config_parameter'].sudo().get_param(
+            EXTERNAL_SERVER_PARAM)
     self.has_external_mail_server = bool(value)
     return self.has_external_mail_server
 

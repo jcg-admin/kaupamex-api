@@ -9,7 +9,6 @@ caso necesita observar el payload. El camino sin endpoint (default vacío,
 
 import pytest
 
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.res_company import ResCompany
 from addons.base.models.res_users import ResUsers
 from addons.website.models import website as website_module
@@ -17,6 +16,7 @@ from addons.website.models.website import Website
 from addons.website.models.website_menu import WebsiteMenu
 from exceptions import AccessError
 from orm.environments import company_scope
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
 
@@ -67,7 +67,7 @@ def test_api_rpc_uses_the_configured_endpoint_and_stamps_version(
 ):
     """Con endpoint declarado, el transporte recibe ``endpoint + route`` y un
     payload JSON-RPC 2.0 con la versión del producto inyectada."""
-    SystemParameter.set_param(
+    env()['ir.config_parameter'].sudo().set_param(
         'website.website_api_endpoint', 'https://svc.kaupamex.test'
     )
     seen = {}
@@ -93,7 +93,7 @@ def test_api_rpc_uses_the_configured_endpoint_and_stamps_version(
 
 def test_olg_rpc_extends_the_timeout(website, monkeypatch):
     """≙ ``timeout=45`` de ``_OLG_api_rpc`` (``odoo19c: :498``)."""
-    SystemParameter.set_param(
+    env()['ir.config_parameter'].sudo().set_param(
         'website.olg_api_endpoint', 'https://olg.kaupamex.test'
     )
     seen = {}

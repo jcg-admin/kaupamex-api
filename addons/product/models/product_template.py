@@ -94,7 +94,6 @@ from django.core.exceptions import ValidationError
 from orm.domains import Domain
 
 from addons.base.models.image_mixin import ImageMixin
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.ir_model import IrModelData
 from addons.base.models.res_company import ResCompany
 from addons.base.models.timestamped_mixin import TimeStampedModel
@@ -103,6 +102,7 @@ from addons.product.models.product_document import ProductDocument
 from addons.uom.models.uom_uom import Uom
 from exceptions import UserError
 from tools.translate import _
+from orm.environments import env
 
 #: Claves de contexto que afectan al precio calculado — verbatim de la fuente.
 #: Se conservan aunque el cálculo de precio viva en ``product.pricelist``:
@@ -625,27 +625,29 @@ class ProductTemplate(models.BaseModel, ImageMixin, TimeStampedModel):
     # ancho y peso) y ``stock.storage.category`` (etiqueta de peso máximo).
 
     @classmethod
-    def get_weight_uom_id_from_ir_config_parameter(cls):
+    def _get_weight_uom_id_from_ir_config_parameter(cls):
         """≙ ``_get_weight_uom_id_from_ir_config_parameter`` (``:354-364``).
 
         El peso se interpreta en kilogramos salvo que el parámetro
         ``product.weight_in_lbs`` valga ``'1'``, en cuyo caso son libras.
         """
-        if SystemParameter.get_param('product.weight_in_lbs') == '1':
+        if env()['ir.config_parameter'].sudo().get_param(
+                'product.weight_in_lbs') == '1':
             return IrModelData.ref(
                 'uom.product_uom_lb', raise_if_not_found=False
             )
         return IrModelData.ref('uom.product_uom_kgm', raise_if_not_found=False)
 
     @classmethod
-    def get_length_uom_id_from_ir_config_parameter(cls):
+    def _get_length_uom_id_from_ir_config_parameter(cls):
         """≙ ``_get_length_uom_id_from_ir_config_parameter`` (``:367-377``).
 
         Milímetros por defecto; pies si ``product.volume_in_cubic_feet`` es
         ``'1'``. La referencia reutiliza a propósito el parámetro del volumen:
         quien mide en pies cúbicos mide en pies.
         """
-        if SystemParameter.get_param('product.volume_in_cubic_feet') == '1':
+        if env()['ir.config_parameter'].sudo().get_param(
+                'product.volume_in_cubic_feet') == '1':
             return IrModelData.ref(
                 'uom.product_uom_foot', raise_if_not_found=False
             )
@@ -654,9 +656,10 @@ class ProductTemplate(models.BaseModel, ImageMixin, TimeStampedModel):
         )
 
     @classmethod
-    def get_volume_uom_id_from_ir_config_parameter(cls):
+    def _get_volume_uom_id_from_ir_config_parameter(cls):
         """≙ ``_get_volume_uom_id_from_ir_config_parameter`` (``:380-390``)."""
-        if SystemParameter.get_param('product.volume_in_cubic_feet') == '1':
+        if env()['ir.config_parameter'].sudo().get_param(
+                'product.volume_in_cubic_feet') == '1':
             return IrModelData.ref(
                 'uom.product_uom_cubic_foot', raise_if_not_found=False
             )
@@ -665,29 +668,29 @@ class ProductTemplate(models.BaseModel, ImageMixin, TimeStampedModel):
         )
 
     @classmethod
-    def get_weight_uom_name_from_ir_config_parameter(cls):
+    def _get_weight_uom_name_from_ir_config_parameter(cls):
         """≙ ``_get_weight_uom_name_from_ir_config_parameter`` (``:392-394``).
 
         Devuelve ``''`` si la unidad no está sembrada — la referencia devuelve
         el ``display_name`` de un recordset vacío, que también es ``''``.
         """
-        unidad = cls.get_weight_uom_id_from_ir_config_parameter()
+        unidad = cls._get_weight_uom_id_from_ir_config_parameter()
         return str(unidad) if unidad is not None else ''
 
     @classmethod
-    def get_length_uom_name_from_ir_config_parameter(cls):
+    def _get_length_uom_name_from_ir_config_parameter(cls):
         """
         ≙ ``_get_length_uom_name_from_ir_config_parameter`` (``:396-398``).
         """
-        unidad = cls.get_length_uom_id_from_ir_config_parameter()
+        unidad = cls._get_length_uom_id_from_ir_config_parameter()
         return str(unidad) if unidad is not None else ''
 
     @classmethod
-    def get_volume_uom_name_from_ir_config_parameter(cls):
+    def _get_volume_uom_name_from_ir_config_parameter(cls):
         """
         ≙ ``_get_volume_uom_name_from_ir_config_parameter`` (``:400-402``).
         """
-        unidad = cls.get_volume_uom_id_from_ir_config_parameter()
+        unidad = cls._get_volume_uom_id_from_ir_config_parameter()
         return str(unidad) if unidad is not None else ''
 
     # === GENERACIÓN DE VARIANTES =========================================
@@ -827,8 +830,9 @@ class ProductTemplate(models.BaseModel, ImageMixin, TimeStampedModel):
                     else:
                         current_variants_to_create.append(
                             tmpl_id._prepare_variant_values(combination))
-                        variant_limit = SystemParameter.get_param(
-                            'product.dynamic_variant_limit', 1000)
+                        variant_limit = (
+                            env()['ir.config_parameter'].sudo().get_param(
+                                'product.dynamic_variant_limit', 1000))
                         if len(current_variants_to_create) > int(
                                 variant_limit):
                             raise UserError(_(

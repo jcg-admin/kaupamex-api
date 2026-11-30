@@ -56,7 +56,6 @@ from django.db import models, transaction
 
 import fields
 
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.ir_mail_server import IrMailServer
 from addons.base.models.timestamped_mixin import TimeStampedModel
 from addons.mail.models.mail_alias import DOT_ATOM_TEXT, MailAlias
@@ -323,7 +322,7 @@ class MailAliasDomain(TimeStampedModel):
     # -- Búsqueda de alias por lista de correos (Odoo _find_aliases) --------
 
     @classmethod
-    def find_aliases(cls, email_list):
+    def _find_aliases(cls, email_list):
         """Odoo ``_find_aliases`` (líneas 201-252).
 
         Dada una lista de correos ya normalizados, devuelve los que
@@ -353,7 +352,8 @@ class MailAliasDomain(TimeStampedModel):
         # Dominios permitidos como catchall, de SystemParameter
         # (Odoo: ir.config_parameter 'mail.catchall.domain.allowed').
         permitidos_raw = (
-            SystemParameter.get_param('mail.catchall.domain.allowed') or ''
+            env()['ir.config_parameter'].sudo().get_param(
+                'mail.catchall.domain.allowed') or ''
         )
         permitidos = set(filter(None, permitidos_raw.split(',')))
         if permitidos:

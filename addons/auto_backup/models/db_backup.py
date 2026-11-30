@@ -102,7 +102,7 @@ from exceptions import AccessDenied, ValidationError
 from tools.translate import _
 
 from addons.auto_backup.models.db_backup_details import DbBackupDetails
-from addons.base.models import SystemParameter, TimeStampedModel
+from addons.base.models import TimeStampedModel
 from addons.base.models.ir_module import IrModule
 from addons.mail.models.email_executor import dispatch_email
 from orm.environments import ContextVar, env, get_current_uid
@@ -138,7 +138,8 @@ def notify_backup_failed(backup_name, error_detail):
     No re-lanza: un fallo al notificar no debe enmascarar el fallo del
     respaldo, que es lo que se está reportando.
     """
-    recipient = SystemParameter.get_param('backup.alert_email', '')
+    recipient = env()['ir.config_parameter'].sudo().get_param(
+        'backup.alert_email', '')
     if not recipient:
         _logger.warning(
             'El respaldo %r falló pero backup.alert_email no está configurado '
@@ -490,7 +491,8 @@ class DbBackup(models.BaseModel, TimeStampedModel):
         avisa (mismo criterio que ``_notify_backup_failed`` en la capa DRF).
         """
         try:
-            catchall = SystemParameter.get_param('mail.catchall.domain', '')
+            catchall = env()['ir.config_parameter'].sudo().get_param(
+                'mail.catchall.domain', '')
             sender = 'auto_backup@%s' % catchall if catchall else None
             dispatch_email(
                 subject='Backup from %s(%s) failed' % (

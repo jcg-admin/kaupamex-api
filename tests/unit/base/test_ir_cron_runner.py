@@ -34,7 +34,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from addons.base.models import (
-    IrActionsServer, IrCron, IrModel, SystemParameter)
+    IrActionsServer, IrCron, IrModel, ResPartner, SystemParameter)
 from orm.environments import SUPERUSER_ID, get_current_uid
 from tests.subprocess_env import subprocess_env
 
@@ -329,7 +329,8 @@ def test_cron_command_sale_limpio_ante_sigterm():
 
 # --- el scope de usuario (H-API-333, tarea #127) ----------------------------
 
-def test_callback_corre_bajo_el_usuario_del_cron(monkeypatch, django_user_model):
+def test_callback_corre_bajo_el_usuario_del_cron(
+        monkeypatch, django_user_model):
     """El equivalente del ``env = api.Environment(job_cr, job['user_id'], …)``
     de la referencia (``odoo19c: ir_cron.py:481-483``): dentro del método
     invocado, ``get_current_user()`` debe ser el ``user`` del cron.
@@ -337,14 +338,17 @@ def test_callback_corre_bajo_el_usuario_del_cron(monkeypatch, django_user_model)
     Antes de #127 este eje existía (``orm/environments.py:114``) pero el cron
     no lo poblaba: el campo se persistía y no cambiaba nada."""
     visto = {}
+    # ``res.partner`` y no ``ir.config_parameter``: la ACL de éste sólo
+    # admite ``group_system`` (``ir.model.access.csv:118``), y el usuario
+    # del cron es un usuario sin grupos.
     monkeypatch.setattr(
-        SystemParameter, 'noop_test',
+        ResPartner, 'noop_test',
         classmethod(lambda cls: visto.update(uid=get_current_uid())),
         raising=False,
     )
     usuario = django_user_model.objects.create_user(
         login='cron.operador@kaupamex.test', password='x')
-    cron = _cron_listo()
+    cron = _cron_listo(model_name='res.partner')
     cron.user = usuario
     cron.save(update_fields=['user'])
 

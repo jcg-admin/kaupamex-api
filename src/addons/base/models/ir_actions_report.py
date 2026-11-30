@@ -215,7 +215,6 @@ from addons.base.models.report_paperformat import (
 from contextlib import contextmanager
 from collections import OrderedDict
 
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.ir_model import IrModelData, _model_class
 from addons.base.models.res_groups import ResGroups
 from exceptions import AccessError, UserError, ValidationError
@@ -239,6 +238,7 @@ from tools.barcode import (
 from tools.mail import is_html_empty
 from tools.pdf import PdfFileReader, PdfFileWriter, PdfReadError
 from tools.safe_eval import const_eval, safe_eval, time
+from orm.environments import env
 
 _logger = logging.getLogger(__name__)
 
@@ -781,7 +781,8 @@ class IrActionsReport(IrActionsBase, models.BaseModel, TimeStampedModel):
         base común: sin esa universalidad el porte sería del método y no del
         mecanismo.
         """
-        report_url = SystemParameter.get_param('report.url')
+        report_url = env()['ir.config_parameter'].sudo().get_param(
+            'report.url')
         return (
             report_url or (layout or self._get_layout() or self).get_base_url()
         )
@@ -1284,7 +1285,8 @@ class IrActionsReport(IrActionsBase, models.BaseModel, TimeStampedModel):
             ),
             user=user,
             res_company=company,
-            web_base_url=SystemParameter.get_param('web.base.url', default=''),
+            web_base_url=env()['ir.config_parameter'].sudo().get_param(
+                'web.base.url', default=''),
         )
         # Respaldo: el ``builder`` del catálogo (directiva del ejecutor
         # 2026-08-05 — *"queremos usar también self.env['ir.ui.view']"*, con la
@@ -1631,9 +1633,9 @@ class IrActionsReport(IrActionsBase, models.BaseModel, TimeStampedModel):
                 command_args['disable_smart_shrinking'] = True
 
         # Margen de tiempo para que la página termine de dibujarse.
-        command_args['javascript_delay'] = SystemParameter.get_param(
-            'report.print_delay', default='1000'
-        )
+        command_args['javascript_delay'] = (
+            env()['ir.config_parameter'].sudo().get_param(
+                'report.print_delay', default='1000'))
 
         if landscape:
             command_args['orientation'] = 'landscape'

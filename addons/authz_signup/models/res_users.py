@@ -56,9 +56,9 @@ from exceptions import AccessDenied, UserError
 from addons.authz_signup.models import res_partner as partner_svc
 from addons.authz_signup.models.signup_request import SignupRequest
 from addons.authz_signup.models.policy import signup_open
-from addons.base.models import SystemParameter
 from addons.mail.models.email_executor import dispatch_email
 from addons.mail.models.mail_template import MailTemplate
+from orm.environments import env
 
 _logger = logging.getLogger(__name__)
 
@@ -155,7 +155,7 @@ def _action_reset_password(user, signup_type=SignupRequest.TYPE_RESET):
     partner_svc.signup_prepare(user.partner, signup_type=signup_type)
     token = partner_svc._generate_signup_token(user.partner)
     base = str(
-        SystemParameter.get_param(
+        env()['ir.config_parameter'].sudo().get_param(
             PARAM_SET_PASSWORD_URL, '/account/set-password'
         )
     )
@@ -214,7 +214,7 @@ def send_verification_email(user):
     )
     token = partner_svc._generate_signup_token(user.partner)
     base = str(
-        SystemParameter.get_param(
+        env()['ir.config_parameter'].sudo().get_param(
             PARAM_VERIFY_EMAIL_URL, '/account/verify-email'
         )
     )

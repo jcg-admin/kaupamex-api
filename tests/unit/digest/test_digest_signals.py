@@ -9,9 +9,9 @@ El disparo es ``base.models.signals.res_users_created``, emitida por
 
 import pytest
 
-from addons.base.models import (IrModelData, ResCompany, ResGroups, ResUsers,
-                                SystemParameter)
+from addons.base.models import (IrModelData, ResCompany, ResGroups, ResUsers)
 from addons.digest.models import DigestDigest
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
 
@@ -46,16 +46,22 @@ def _clear_default_digest_params():
     """Cada test parte sin ``digest.default_digest_*`` fijado — evita que un
     valor sembrado por un test anterior (misma clave en ``SystemParameter``,
     tabla compartida) se filtre entre pruebas."""
-    SystemParameter.set_param('digest.default_digest_emails', None)
-    SystemParameter.set_param('digest.default_digest_id', None)
+    env()['ir.config_parameter'].sudo().set_param(
+        'digest.default_digest_emails', None)
+    env()['ir.config_parameter'].sudo().set_param(
+        'digest.default_digest_id', None)
     yield
-    SystemParameter.set_param('digest.default_digest_emails', None)
-    SystemParameter.set_param('digest.default_digest_id', None)
+    env()['ir.config_parameter'].sudo().set_param(
+        'digest.default_digest_emails', None)
+    env()['ir.config_parameter'].sudo().set_param(
+        'digest.default_digest_id', None)
 
 
 def _configurar(digest):
-    SystemParameter.set_param('digest.default_digest_emails', '1')
-    SystemParameter.set_param('digest.default_digest_id', str(digest.pk))
+    env()['ir.config_parameter'].sudo().set_param(
+        'digest.default_digest_emails', '1')
+    env()['ir.config_parameter'].sudo().set_param(
+        'digest.default_digest_id', str(digest.pk))
 
 
 class TestAutoSubscribeNewUser:
@@ -66,7 +72,8 @@ class TestAutoSubscribeNewUser:
         assert not digest.user_ids.filter(pk=user.pk).exists()
 
     def test_noop_when_no_default_digest_configured(self, grupo_interno):
-        SystemParameter.set_param('digest.default_digest_emails', '1')
+        env()['ir.config_parameter'].sudo().set_param(
+            'digest.default_digest_emails', '1')
         user = ResUsers.objects.create_user(
             login='sin-default@kaupamex.mx', group_ids=[grupo_interno]
         )

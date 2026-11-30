@@ -14,7 +14,7 @@ from addons.base.models.ir_model import IrModelData
 from addons.mail.models.mail_alias_domain import MailAliasDomain
 from addons.mail.models.res_users import EXTERNAL_SERVER_PARAM
 from exceptions import UserError
-from orm.environments import SUPERUSER_ID, Environment, sudo, user_scope
+from orm.environments import Environment, SUPERUSER_ID, env, sudo, user_scope
 
 pytestmark = pytest.mark.django_db
 
@@ -41,7 +41,8 @@ def _server(**values):
 
 @pytest.fixture
 def external_allowed():
-    SystemParameter.set_param(EXTERNAL_SERVER_PARAM, 'True')
+    env()['ir.config_parameter'].sudo().set_param(
+        EXTERNAL_SERVER_PARAM, 'True')
 
 
 def test_the_user_reads_its_personal_server():
@@ -62,7 +63,8 @@ def test_the_external_server_flag_follows_the_parameter():
     user = _user('carla@kaupamex.mx')
     SystemParameter.objects.filter(key=EXTERNAL_SERVER_PARAM).delete()
     assert not user.has_external_mail_server
-    SystemParameter.set_param(EXTERNAL_SERVER_PARAM, 'True')
+    env()['ir.config_parameter'].sudo().set_param(
+        EXTERNAL_SERVER_PARAM, 'True')
     # el valor no almacenado queda en la caché de la transacción por
     # registro, como en la fuente: lo lee un usuario aún no leído
     assert _user('carla2@kaupamex.mx').has_external_mail_server

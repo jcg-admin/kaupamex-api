@@ -67,6 +67,7 @@ from addons.mail.data import seed as mail_subtypes_seed
 from addons.mail.models import MailMessageSubtype
 
 import tests.conftest as conftest
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
 
@@ -144,9 +145,9 @@ class TestSeedEsIdempotente:
         """L2 es editable en caliente: ``seed()`` no revierte la edición."""
         key = next(iter(PASSWORD_POLICY_PARAMETERS))
         password_policy_seed()
-        SystemParameter.set_param(key, '12')
+        env()['ir.config_parameter'].sudo().set_param(key, '12')
         password_policy_seed()
-        assert SystemParameter.get_param(key) == '12'
+        assert env()['ir.config_parameter'].sudo().get_param(key) == '12'
 
 
 class TestRestauracionTrasElFlush:
@@ -170,7 +171,10 @@ class TestRestauracionTrasElFlush:
     """
 
     def test_borrar_y_re_sembrar_restaura_el_estado_de_migracion(self):
-        SystemParameter.objects.filter(key__in=_SEED_KEYS).delete()
+        # El flush es un TRUNCATE: no pasa por la guarda
+        # ``unlink_default_parameters``. ``_raw_delete`` es lo más cercano.
+        SystemParameter.objects.filter(
+            key__in=_SEED_KEYS)._raw_delete('default')
         MailMessageSubtype.objects.filter(res_model='').delete()
         GeoProvider.objects.all().delete()
         IrCron.objects.all().delete()

@@ -36,9 +36,9 @@ from addons.authz_totp_mail.models.res_users import (
     PARAM_TOTP_POLICY,
     totp_mail_policy_applies,
 )
-from addons.base.models import SystemParameter
 from addons.base.models.res_groups import ResGroups
 from addons.base.models.res_users import ResUsers
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
 
@@ -64,7 +64,7 @@ def _enable_app_totp(user):
 
 def _set_policy(value):
     """Fija la política L2 que gobierna el fallback por correo."""
-    SystemParameter.set_param(PARAM_TOTP_POLICY, value)
+    env()['ir.config_parameter'].sudo().set_param(PARAM_TOTP_POLICY, value)
 
 
 def _mfa_type_default_relay(self):

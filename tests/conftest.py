@@ -359,7 +359,7 @@ def _reset_system_parameter_cache():
 #
 # Cada addon expone su ``data.seed()`` idempotente — el equivalente nativo del
 # ``data/*.xml`` que Odoo re-aplica al actualizar el módulo, y el mismo patrón
-# que ``base`` ya usaba (``_DEFAULT_PARAMETERS`` + ``SystemParameter.seed()``).
+# que ``base`` ya usaba (``_default_parameters`` + ``SystemParameter.seed()``).
 # La migración importa **el mismo spec**, así que no hay dos copias que puedan
 # divergir.
 #
@@ -426,6 +426,12 @@ def _project_plan_seed():
     seed_project_plan(django_apps, DEFAULT_DB_ALIAS)
 
 
+def _config_parameters_seed():
+    """Re-aplica ``base/0094``: ``init()`` sobre el recordset, como el
+    ``post_init`` de ``base`` en la fuente."""
+    env()[SystemParameter._name].sudo().init()
+
+
 def _crons_seed():
     """Re-aplica las nueve siembras de cron. Idempotente por clave natural."""
     for spec in _CRON_SPECS:
@@ -433,7 +439,7 @@ def _crons_seed():
 
 
 _SEEDERS = (
-    SystemParameter.seed,       # base/0094 (_DEFAULT_PARAMETERS)
+    _config_parameters_seed,    # base/0094 (_default_parameters)
     countries_seed,             # base/0017 (251 países + 8 agrupaciones)
     langs_seed,                 # base/0026 (93 idiomas, en_US activo)
     base_groups_seed,           # base/0027 (12 grupos + 2 privilegios)

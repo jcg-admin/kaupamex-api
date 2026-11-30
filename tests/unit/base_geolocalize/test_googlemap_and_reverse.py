@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import pytest
 
-from addons.base.models import ResCountry, ResPartner, SystemParameter
+from addons.base.models import ResCountry, ResPartner
 from addons.base_geolocalize.models import (
     BaseGeocoder,
     GeoProvider,
@@ -25,6 +25,7 @@ from addons.base_geolocalize.models.base_geocoder import (
     GOOGLE_MAP_API_KEY_PARAM,
 )
 from orm.registry import clear_cache
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
 
@@ -47,8 +48,10 @@ def googlemap_active():
     provider = GeoProvider.objects.get_or_create(
         tech_name='googlemap', defaults={'name': 'Google Place Map'}
     )[0]
-    SystemParameter.set_param(GEO_PROVIDER_PARAM, str(provider.pk))
-    SystemParameter.set_param(GOOGLE_MAP_API_KEY_PARAM, 'clave-de-prueba')
+    env()['ir.config_parameter'].sudo().set_param(
+        GEO_PROVIDER_PARAM, str(provider.pk))
+    env()['ir.config_parameter'].sudo().set_param(
+        GOOGLE_MAP_API_KEY_PARAM, 'clave-de-prueba')
     clear_cache('stable')
     return provider
 
@@ -57,7 +60,8 @@ class TestGetGoogleMapApiKey:
     """≙ ``get_google_map_api_key`` (``odoo19c: :12-13``)."""
 
     def test_it_reads_the_configuration_key(self):
-        SystemParameter.set_param(GOOGLE_MAP_API_KEY_PARAM, 'abc123')
+        env()['ir.config_parameter'].sudo().set_param(
+            GOOGLE_MAP_API_KEY_PARAM, 'abc123')
         clear_cache('stable')
         assert get_google_map_api_key() == 'abc123'
 
@@ -117,7 +121,8 @@ class TestCallGooglemap:
         ``metrica-decide-la-conclusion.md``. Con el ``patch``, la única forma
         de ver ese texto es que la guarda esté.
         """
-        SystemParameter.set_param(GOOGLE_MAP_API_KEY_PARAM, '')
+        env()['ir.config_parameter'].sudo().set_param(
+            GOOGLE_MAP_API_KEY_PARAM, '')
         clear_cache('stable')
         with patch(
             _RUTA_HTTP,

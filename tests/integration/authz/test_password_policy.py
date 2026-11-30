@@ -19,12 +19,12 @@ import pytest
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
-from addons.base.models import SystemParameter
 from orm.registry import clear_cache
 from addons.authz_password_policy.validators import (
     ConfigurablePasswordPolicyValidator,
     get_password_policy,
 )
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
 
@@ -42,7 +42,8 @@ def _reset_param_cache():
 def test_policy_seeded_to_8_not_hardcoded():
     """La política se lee de L2 (sembrada por la migración), no del código."""
     assert get_password_policy()['minlength'] == 8
-    assert SystemParameter.get_param('authz.password_minlength') == '8'
+    assert env()['ir.config_parameter'].sudo().get_param(
+        'authz.password_minlength') == '8'
 
 
 def test_validator_rejects_below_configured_minlength():
@@ -60,7 +61,8 @@ def test_validator_accepts_at_or_above_minlength():
 
 def test_policy_is_hot_editable_via_systemparameter():
     """Subir la cota a 12 en L2 rechaza una contraseña de 8 sin redeploy."""
-    SystemParameter.set_param('authz.password_minlength', '12')
+    env()['ir.config_parameter'].sudo().set_param(
+        'authz.password_minlength', '12')
     v = ConfigurablePasswordPolicyValidator()
     with pytest.raises(ValidationError):
         v.validate('Abcd3fg!')  # 8 < 12
@@ -71,7 +73,8 @@ def test_absent_param_disables_policy_like_reference():
     """
     Borrar la clave L2 deshabilita el enforcement (fallback 0, fiel a Odoo).
     """
-    SystemParameter.set_param('authz.password_minlength', None)  # delete
+    env()['ir.config_parameter'].sudo().set_param(
+        'authz.password_minlength', None)  # delete
     v = ConfigurablePasswordPolicyValidator()
     assert v.validate('a') is None  # 1 char pasa: política off
     assert get_password_policy()['minlength'] == 0
@@ -83,6 +86,7 @@ def test_integration_with_django_validate_password():
     Contraseña que pasa los otros validadores (no común, no numérica pura) pero
     falla la longitud cuando la cota L2 sube a 20.
     """
-    SystemParameter.set_param('authz.password_minlength', '20')
+    env()['ir.config_parameter'].sudo().set_param(
+        'authz.password_minlength', '20')
     with pytest.raises(ValidationError):
         validate_password('Abcd3fg!x')  # 9 < 20, pero no común/numérica

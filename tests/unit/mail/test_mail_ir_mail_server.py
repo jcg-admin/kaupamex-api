@@ -15,7 +15,7 @@ from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.ir_mail_server import IrMailServer
 from addons.mail.models.mail_alias_domain import MailAliasDomain
 from orm.domains import Domain
-from orm.environments import SUPERUSER_ID, Environment, sudo
+from orm.environments import Environment, SUPERUSER_ID, env, sudo
 
 pytestmark = pytest.mark.django_db
 
@@ -116,5 +116,6 @@ def test_the_personal_limit_defaults_to_30():
     SystemParameter.objects.filter(
         key='mail.server.personal.limit.minutes').delete()
     assert IrMailServer()._get_personal_mail_servers_limit() == 30
-    SystemParameter.set_param('mail.server.personal.limit.minutes', '10')
+    env()['ir.config_parameter'].sudo().set_param(
+        'mail.server.personal.limit.minutes', '10')
     assert IrMailServer()._get_personal_mail_servers_limit() == 10

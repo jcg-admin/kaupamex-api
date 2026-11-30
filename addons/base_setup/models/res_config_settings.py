@@ -122,7 +122,7 @@ def _coerce(raw, caster, default):
     default en vez de reventar, porque la clave-valor no tiene esquema que
     garantice el tipo.
     """
-    if raw is None or raw == '':
+    if raw is None or raw is False or raw == '':
         return default
     try:
         return caster(raw)

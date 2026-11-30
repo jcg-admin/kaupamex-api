@@ -9,8 +9,8 @@ que el modelo NO crea tabla (``managed = False``, formulario transitorio).
 
 import pytest
 
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.web.models.res_config_settings import WebConfigSettings
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
 
@@ -41,7 +41,8 @@ class TestWebConfigSettingsRoundTrip:
         settings = WebConfigSettings(web_app_name='Kaupamex Tienda')
         settings.apply_values()
         assert (
-            SystemParameter.get_param('web.web_app_name') == 'Kaupamex Tienda'
+            env()['ir.config_parameter'].sudo().get_param(
+                'web.web_app_name') == 'Kaupamex Tienda'
         )
 
     def test_current_values_reads_back_what_was_written(self):
@@ -50,10 +51,10 @@ class TestWebConfigSettingsRoundTrip:
         values = WebConfigSettings.current_values()
         assert values['web_app_name'] == 'Kaupamex App'
 
-    def test_unset_parameter_reads_back_as_none(self):
-        """``current_values`` no cae al default del campo Django — es el
-        contrato del motor base (``ResConfigSettings.current_values``, sin
-        ``or default``); el formulario del cliente aplica su propio default
-        de UI cuando el valor llega ``None``."""
+    def test_unset_parameter_reads_back_as_the_field_default(self):
+        """Un parámetro ausente se lee como el default de su campo, como en
+        la fuente (``odoo19c: odoo/addons/base/models/res_config.py:265-267``,
+        ``get_param(icp, field.default(self) if field.default else False)``).
+        El campo declara ``default=''``, el vacío que allá es ``False``."""
         values = WebConfigSettings.current_values()
-        assert values['web_app_name'] is None
+        assert values['web_app_name'] == ''

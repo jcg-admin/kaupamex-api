@@ -40,7 +40,6 @@ import fields
 import models
 
 from addons.base.models.res_company import ResCompany
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.res_country import ResCountry
 from addons.base.models.res_country_group import ResCountryGroup
 from addons.base.models.res_currency import ResCurrency
@@ -407,7 +406,8 @@ class ProductPricelist(models.BaseModel, MailThread, MailActivityMixin,
         ``search`` y ``get_param``.
         """
         def get_param_id(key):
-            string_value = SystemParameter.get_param(key, False)
+            string_value = env()['ir.config_parameter'].sudo().get_param(
+                key, False)
             try:
                 return int(string_value)
             except (TypeError, ValueError, OverflowError):

@@ -16,7 +16,6 @@ basemodel-reverse-queryset.md``.
 """
 import pytest
 
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.crm.models import CrmLead
 from orm.environments import env, sudo
 
@@ -66,7 +65,7 @@ def test_merge_collects_the_tags_of_the_leads(lead_with_tags):
 
 def test_pls_values_carry_each_tag(lead_with_tags):
     lead, tags = lead_with_tags
-    SystemParameter.set_param('crm.pls_fields', 'tag_ids')
+    env()['ir.config_parameter'].sudo().set_param('crm.pls_fields', 'tag_ids')
     with sudo():
         values = CrmLead._pls_get_lead_pls_values(lead)[lead.id]['values']
     assert sorted(v for f, v in values if f == 'tag_id') == sorted(tags.ids)

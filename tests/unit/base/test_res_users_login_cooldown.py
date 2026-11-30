@@ -41,8 +41,8 @@ from django.test import RequestFactory
 from addons.base.models import res_users as mod
 from addons.base.models.ir_http import set_current_request
 from addons.base.models.res_users import ResUsers
-from addons.base.models.ir_config_parameter import SystemParameter
 from exceptions import AccessDenied
+from orm.environments import env
 
 PUBLIC_IP = '203.0.113.7'
 PRIVATE_IP = '10.0.0.4'
@@ -74,8 +74,10 @@ def policy(db):
     """Fija ``base.login_cooldown_after`` / ``_duration`` para el caso."""
 
     def _set(after=2, duration=60):
-        SystemParameter.set_param('base.login_cooldown_after', after)
-        SystemParameter.set_param('base.login_cooldown_duration', duration)
+        env()['ir.config_parameter'].sudo().set_param(
+            'base.login_cooldown_after', after)
+        env()['ir.config_parameter'].sudo().set_param(
+            'base.login_cooldown_duration', duration)
 
     return _set
 

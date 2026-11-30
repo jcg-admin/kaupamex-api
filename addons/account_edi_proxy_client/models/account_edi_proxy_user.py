@@ -92,10 +92,10 @@ from addons.account_edi.models.account_edi_document import lock_for_update
 from addons.account_edi_proxy_client.models.account_edi_proxy_auth import (
     KaupaMexEdiProxyAuth,
 )
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.certificate.models.key import CertificateKey
 from exceptions import LockError, UserError
 from tools.translate import _
+from orm.environments import env
 
 _logger = logging.getLogger(__name__)
 
@@ -337,13 +337,14 @@ class AccountEdiProxyUser(models.BaseModel):
 
     def _get_iap_params(self, company, proxy_type, private_key):
         """≙ ``_get_iap_params`` (``odoo19c: :139-147``). ``company.env[
-        'ir.config_parameter']`` → ``SystemParameter`` directo (sin ``env``
-        en este ORM)."""
+        'ir.config_parameter'].sudo()`` → ``env()['ir.config_parameter']
+        .sudo()``."""
         edi_identification = self._get_proxy_identification(
             company, proxy_type
         )
         return {
-            'dbuuid': SystemParameter.get_param('database.uuid'),
+            'dbuuid': env()['ir.config_parameter'].sudo().get_param(
+                'database.uuid'),
             'company_id': company.pk,
             'edi_identification': edi_identification,
             'public_key': (

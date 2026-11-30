@@ -15,7 +15,7 @@ Contrato:
 """
 import pytest
 from decimal import Decimal
-from addons.base.models.ir_config_parameter import SystemParameter
+from orm.environments import env
 
 pytestmark = [pytest.mark.api, pytest.mark.django_db]
 
@@ -91,7 +91,8 @@ class TestSiteSettingsEndpointPatch:
             {'payment_timeout_minutes': 60},
             format='json',
         )
-        assert SystemParameter.get_param('payment.timeout_minutes') == '60' 
+        assert env()['ir.config_parameter'].sudo().get_param(
+            'payment.timeout_minutes') == '60'
 
     def test_invalid_iva_rate_returns_400(self, admin_client):
         """Negative test: iva_rate out of valid bounds should return 400."""

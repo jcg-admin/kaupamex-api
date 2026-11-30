@@ -21,7 +21,7 @@ from unittest.mock import patch
 
 import pytest
 
-from addons.base.models import ResPartner, SystemParameter
+from addons.base.models import ResPartner
 from orm.registry import clear_cache
 from addons.base_geolocalize.models import (
     BaseGeocoder,
@@ -30,6 +30,7 @@ from addons.base_geolocalize.models import (
     PartnerGeolocation,
 )
 from addons.base_geolocalize.models.base_geocoder import GEO_PROVIDER_PARAM
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
 
@@ -70,7 +71,8 @@ class TestGeoProvider:
         assert str(provider) == 'Open Street Map'
 
     def test_str_falls_back_to_tech_name_without_name(self):
-        provider = GeoProvider.objects.create(tech_name='openstreetmap', name='')
+        provider = GeoProvider.objects.create(
+            tech_name='openstreetmap', name='')
         assert str(provider) == 'openstreetmap'
 
 
@@ -90,13 +92,15 @@ class TestGetProvider:
         assert BaseGeocoder._get_provider() == first
 
     def test_falls_back_to_first_when_param_points_to_missing_id(self):
-        SystemParameter.set_param(GEO_PROVIDER_PARAM, '999999')
+        env()['ir.config_parameter'].sudo().set_param(
+            GEO_PROVIDER_PARAM, '999999')
         first = GeoProvider.objects.order_by('pk').first()
         assert BaseGeocoder._get_provider() == first
 
     def test_uses_param_when_valid(self):
         googlemap = GeoProvider.objects.get(tech_name='googlemap')
-        SystemParameter.set_param(GEO_PROVIDER_PARAM, str(googlemap.pk))
+        env()['ir.config_parameter'].sudo().set_param(
+            GEO_PROVIDER_PARAM, str(googlemap.pk))
         assert BaseGeocoder._get_provider() == googlemap
 
 
@@ -171,14 +175,15 @@ class TestGeoFind:
         """
         with patch(
             'addons.base_geolocalize.models.base_geocoder._http_get_json',
-            return_value=[{'sin': 'lat ni lon'}],
+            return_value=[{'unexpected': 'neither lat nor lon'}],
         ):
             assert BaseGeocoder.geo_find('Zocalo, CDMX, MX') is None
 
     def test_unknown_provider_raises_not_implemented(self):
         unknown = GeoProvider.objects.create(
             tech_name='unknown_provider_xyz', name='Unknown')
-        SystemParameter.set_param(GEO_PROVIDER_PARAM, str(unknown.pk))
+        env()['ir.config_parameter'].sudo().set_param(
+            GEO_PROVIDER_PARAM, str(unknown.pk))
         with pytest.raises(GeoProviderNotImplemented):
             BaseGeocoder.geo_find('Zocalo, CDMX, MX')
 
@@ -191,8 +196,8 @@ class TestGeoFind:
 class TestPartnerGeolocation:
     def test_one_to_one_on_partner(self):
         partner = _make_partner()
-        geo = PartnerGeolocation.objects.create(partner=partner, latitude=19.4,
-                                                 longitude=-99.1)
+        geo = PartnerGeolocation.objects.create(
+            partner=partner, latitude=19.4, longitude=-99.1)
         partner.refresh_from_db()
         assert partner.geolocation == geo
         assert partner.geolocation.latitude == 19.4
@@ -206,8 +211,8 @@ class TestPartnerGeolocation:
 
     def test_str(self):
         partner = _make_partner()
-        geo = PartnerGeolocation.objects.create(partner=partner, latitude=1.0,
-                                                 longitude=2.0)
+        geo = PartnerGeolocation.objects.create(
+            partner=partner, latitude=1.0, longitude=2.0)
         assert str(geo) == f'{partner.pk}: (1.0, 2.0)'
 
     def test_write_reset_clears_lat_lng_on_address_field_change(self):
@@ -275,7 +280,8 @@ class TestPartnerGeolocation:
 
 
 class TestPartnerWriteResetsGeolocation:
-    """≙ ``ResPartner.write`` (``odoo19c: base_geolocalize/models/res_partner.py:12-21``).
+    """≙ ``ResPartner.write``
+    (``odoo19c: base_geolocalize/models/res_partner.py:12-21``).
 
     La puerta que la fuente vigila es el ``write`` del **contacto**, no el de
     la fila RELATED: quien muda una dirección escribe en ``res.partner``.
@@ -325,7 +331,8 @@ class TestPartnerWriteResetsGeolocation:
         assert geo.latitude == 19.4326
 
     def test_the_write_still_persists_the_partner(self):
-        """El override delega en la previa — sin eso el contacto no se guarda."""
+        """El override delega en la previa — sin eso el contacto no se
+        guarda."""
         partner = _make_partner()
         partner.write({'street': 'Otra calle 99'})
         partner.refresh_from_db()

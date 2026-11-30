@@ -13,12 +13,12 @@ comportamiento cableado en las vistas. Verifica:
 import pytest
 from rest_framework.test import APIClient
 
-from addons.base.models import SystemParameter
 from orm.registry import clear_cache
 from addons.authz_signup.models.policy import (
     password_reset_enabled,
     signup_open,
 )
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
 
@@ -40,8 +40,10 @@ def _reset_param_cache():
 def test_defaults_seeded_open_not_hardcoded():
     assert signup_open() is True
     assert password_reset_enabled() is True
-    assert SystemParameter.get_param('authz.signup_allow_uninvited') == '1'
-    assert SystemParameter.get_param('authz.signup_reset_password') == '1'
+    assert env()['ir.config_parameter'].sudo().get_param(
+        'authz.signup_allow_uninvited') == '1'
+    assert env()['ir.config_parameter'].sudo().get_param(
+        'authz.signup_reset_password') == '1'
 
 
 def test_register_open_by_default_not_403():
@@ -53,7 +55,8 @@ def test_register_open_by_default_not_403():
 
 
 def test_register_403_when_signup_closed():
-    SystemParameter.set_param('authz.signup_allow_uninvited', '0')
+    env()['ir.config_parameter'].sudo().set_param(
+        'authz.signup_allow_uninvited', '0')
     resp = APIClient().post(REGISTER_URL, {}, format='json')
     assert resp.status_code == 403
     assert resp.data['codigo_error'] == 'SIGNUP_CLOSED'
@@ -65,7 +68,8 @@ def test_reset_open_by_default_not_403():
 
 
 def test_reset_403_when_reset_disabled():
-    SystemParameter.set_param('authz.signup_reset_password', '0')
+    env()['ir.config_parameter'].sudo().set_param(
+        'authz.signup_reset_password', '0')
     resp = APIClient().post(RESET_URL, {}, format='json')
     assert resp.status_code == 403
     assert resp.data['codigo_error'] == 'PASSWORD_RESET_DISABLED'

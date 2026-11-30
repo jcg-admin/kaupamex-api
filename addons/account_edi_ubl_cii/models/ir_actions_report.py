@@ -28,9 +28,9 @@ lo desbloquea, no heredado de la medición anterior:
        previa a la que ``wrap_method`` entrega el ``super()``.
    * - ``env['ir.config_parameter'].sudo().get_param`` — el proxy de ``env``
        de este addon no emula ``sudo()``
-     - **no hace falta el proxy**: ``SystemParameter.get_param`` es un
-       ``classmethod`` que se invoca directo. La elevación de la fuente tampoco
-       añade nada aquí — el parámetro no está acotado por fila.
+     - **resuelto**: ``env()['ir.config_parameter']`` es un recordset y
+       ``sudo()`` eleva como en la fuente; sin él la ACL de ``group_system``
+       rehúsa la lectura a un usuario interno.
    * - ``env['account.move.send'].with_context(...)`` — ídem con
        ``with_context``, y el método que invoca está bloqueado por ``pypdf``
      - ``context_scope`` es el ``with_context`` de este árbol y
@@ -58,8 +58,8 @@ from orm.method_chain import wrap_method
 from orm.registry import model_by_name
 
 from addons.base.models.ir_actions_report import IrActionsReport
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.account.models.account_move_send import AccountMoveSend
+from orm.environments import env
 
 #: Clave del parámetro de sistema con la lista de plantillas personalizadas que
 #: sí llevan Factur-X — separada por comas, como la fuente.
@@ -82,7 +82,7 @@ def _render_qweb_pdf_prepare_streams(
     """
     collected_streams = previous(report_ref, data, res_ids=res_ids)
 
-    custom_templates = SystemParameter.get_param(
+    custom_templates = env()['ir.config_parameter'].sudo().get_param(
         CUSTOM_TEMPLATES_PARAM, default=''
     )
     custom_templates = [

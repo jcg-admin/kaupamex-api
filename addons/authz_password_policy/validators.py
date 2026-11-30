@@ -23,7 +23,7 @@ validate_password`` (registro y cambio de contraseña en ``users.serializers``).
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
-from addons.base.models import SystemParameter
+from orm.environments import env
 
 # Clave de config L2 (equivalente a ``auth_password_policy.minlength``
 # de Odoo).
@@ -43,7 +43,8 @@ def get_password_policy():
     está cableado en el código."""
     return {
         'minlength': int(
-            SystemParameter.get_param(PARAM_MINLENGTH, _ABSENT_POLICY)
+            env()['ir.config_parameter'].sudo().get_param(
+                PARAM_MINLENGTH, _ABSENT_POLICY)
         ),
     }
 

@@ -64,7 +64,6 @@ from rest_framework.views import APIView
 from addons.authz.permissions import HasCapability
 from addons.authz_ldap.models.res_users import change_password as ldap_change_password
 from addons.authz_password_policy.validators import get_password_policy
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.res_partner import ResPartner
 from addons.base.models.res_users import ResUsers
 from addons.portal.controllers.serializers import (
@@ -77,6 +76,7 @@ from addons.portal.models.res_partner import (
     can_be_edited_by,
     current_partner,
 )
+from orm.environments import env
 
 
 class PortalAccountView(APIView):
@@ -266,7 +266,8 @@ class PortalSecurityView(APIView):
             description='login · allow_api_keys · password_minimum_length')},
     )
     def get(self, request):
-        from_param = SystemParameter.get_param('portal.allow_api_keys', '')
+        from_param = env()['ir.config_parameter'].sudo().get_param(
+            'portal.allow_api_keys', '')
         return Response({
             'login': request.user.login,
             'allow_api_keys': bool(from_param),

@@ -20,9 +20,9 @@ from decimal import Decimal
 
 import pytest
 
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base_setup.models import SiteConfigSettings
 from addons.base_setup.settings_access import get_setting
+from orm.environments import env
 
 pytestmark = pytest.mark.unit
 
@@ -67,7 +67,8 @@ class TestEscrituraLlegaASuDestino:
             **SiteConfigSettings.current_values(),
             'payment_timeout_minutes': 45,
         }).apply_values()
-        assert SystemParameter.get_param('payment.timeout_minutes') == '45'
+        assert env()['ir.config_parameter'].sudo().get_param(
+            'payment.timeout_minutes') == '45'
 
     def test_el_lector_ve_lo_escrito_con_su_tipo(self, db):
         SiteConfigSettings(**{

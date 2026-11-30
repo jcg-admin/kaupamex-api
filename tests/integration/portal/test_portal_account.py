@@ -14,7 +14,6 @@ import logging
 
 from addons.authz.models import Role, RoleAssignment
 from addons.authz.services import invalidate_capabilities
-from addons.base.models import SystemParameter
 from addons.base.models.res_partner import ResPartner
 from addons.base.models.res_users_deletion import ResUsersDeletion
 
@@ -22,6 +21,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from rest_framework.test import APIClient
+from orm.environments import env
 
 pytestmark = pytest.mark.integration
 
@@ -147,7 +147,8 @@ class TestSeguridad:
     """≙ el GET y el POST de ``/my/security`` (``_update_password``)."""
 
     def test_get_devuelve_login_y_bandera_de_api_keys(self, comprador):
-        SystemParameter.set_param('authz.password_minlength', '10')
+        env()['ir.config_parameter'].sudo().set_param(
+            'authz.password_minlength', '10')
         r = _customer(comprador).get(SECURITY)
         assert r.status_code == 200, r.data
         assert r.data['login'] == 'ana@portal.test'

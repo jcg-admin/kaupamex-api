@@ -1,61 +1,50 @@
 """
 SystemParameter (L2) — config runtime global key/value (app ``addons.base``).
 
-Portación **fiel** de Odoo ``ir.config_parameter``
-(``scratchpad/odoo19x/odoo/addons/base/models/ir_config_parameter.py`` y
-``scratchpad/odoo18/extracted/odoo/addons/base/models/ir_config_parameter.py``
-—
-arquitectura idéntica en v19 y v18). Diseño: capa L2 de
-``analisis-estrategia-configuracion-capas``. Hallazgos de la portación:
-``hallazgos-implementar-systemparameter-l2``.
+Portación de ``ir.config_parameter``
+(``odoo19c: odoo/addons/base/models/ir_config_parameter.py``, 125 líneas).
+Diseño: capa L2 de ``analisis-estrategia-configuracion-capas``; la adopción
+de ``BaseModel`` está en
+``scripts/workbench/orm-continuation-plan-20261103T095630/designs/
+basemodel-adoption-ir-config-parameter.md``.
 
-Correspondencia Odoo -> Django (adaptación sin azúcar sintáctica):
+Correspondencia con la fuente:
 
-- ``_name='ir.config_parameter'`` / ``_description='System Parameter'`` ->
-  modelo ``SystemParameter`` (``verbose_name='System Parameter'``).
-- ``key = Char(required=True)`` + ``unique (key)`` ->
-  ``CharField(unique=True)``.
-  Odoo ``Char`` no fija longitud; en MariaDB un índice único requiere longitud,
-  así que se fija ``max_length=255`` (adaptación de motor, H-CFG-IMPL-05).
+- ``key = Char(required=True)`` + ``_key_uniq`` -> ``CharField(unique=True)``
+  con ``max_length=255``. El objeto de tabla ``_key_uniq`` con su nombre va
+  con la tarea de objetos de tabla (sucesor registrado en el diseño).
 - ``value = Text(required=True)`` -> ``TextField``.
-- ``_order='key'`` -> ``Meta.ordering=['key']``; ``_rec_name='key'`` ->
-  ``__str__`` devuelve ``key``.
-- ``_default_parameters`` (dict clave->callable) -> ``_DEFAULT_PARAMETERS``
-  módulo-nivel. **Fuente de verdad de la protección**: NO existe una columna
-  ``is_system`` en Odoo (H-CFG-IMPL-01 corrige el análisis, que la había
-  especulado). Una clave está protegida ssi pertenece a este dict.
-- ``get_param``/``set_param``/``init`` (``@api.model``) -> ``classmethod`` s
-  (``seed`` == ``init``).
+- ``_default_parameters`` (``:18-25``) con su nombre; pertenecer al dict
+  protege la clave contra borrado y renombrado. No existe una columna
+  ``is_system`` en la fuente (H-CFG-IMPL-01).
+- ``init``, ``get_param``, ``_get_param`` y ``set_param`` son métodos de
+  instancia (``@api.model``) como en la fuente; la base es la de
+  ``self.env``. Los consumidores leen con
+  ``env()['ir.config_parameter'].sudo().get_param(...)`` porque la ACL sólo
+  admite ``group_system`` (``ir.model.access.csv:118``).
 - ``@ormcache('key', cache='stable')`` + ``clear_cache('stable')`` -> los
-  MISMOS (H-API-864). Hasta ``api@c636e68c`` este archivo construía un
-  ``_PARAM_CACHE`` de módulo con su propio ``_clear_cache()``, y lo declaraba
-  como el equivalente del decorador «porque el stack no lo trae». Esa razón
-  dejó de ser cierta: ``tools/cache.py``, ``tools/lru.py`` y los contenedores
-  de ``orm/registry.py`` existen, así que se adopta el mecanismo y la
-  invalidación deja de ser global para ser la de la familia ``stable``.
-- ``write`` rechaza renombrar una clave protegida;
-  ``unlink_default_parameters``
-  (``@api.ondelete``) rechaza borrar una clave protegida. Los dos se portan con
-  su nombre, y los enganches de Django (``save``/``delete``) delegan en ellos:
-  así la guarda protege también a quien escriba por la vía del ORM de Django.
-
-La clave es la de la referencia, ``@ormcache('key', cache='stable')``, sin la
-base: el contenedor es el del ``Registry`` de la base que ``using`` designa
-(``ormcache.registry_of`` en ``tools/cache.py``), como allá lo es el de
-``self.env``.
+  mismos (H-API-864); el contenedor es el ``Registry`` de la base de
+  ``self.env``.
+- Clase ``SystemParameter`` y tabla ``system_parameter`` frente a
+  ``IrConfig_Parameter`` / ``ir_config_parameter`` de la fuente: sucesor
+  ``ir-config-parameter-class-and-table-0397`` registrado en el diseño.
 """
 
-import api
 import datetime
 import uuid
 
-from django.core.exceptions import ValidationError
-from django.db import DEFAULT_DB_ALIAS, models
+from django.db import models as django_models
 
+import api
+import models
+from exceptions import ValidationError
 from orm import registry
+from orm.environments import Environment, env
+from orm.models import RecordLoaderMixin
+from orm.utils import SUPERUSER_ID
 from tools import config
 from tools.cache import ormcache
-from orm.models import RecordLoaderMixin
+from tools.sql import SQL
 
 # Parámetros sembrados al inicializar la instancia (Odoo
 # ``_default_parameters``,
@@ -71,7 +60,7 @@ from orm.models import RecordLoaderMixin
 # stale — ``kaupamex.com`` tras el rename L0 a Kaupamex, SOL-087). Se
 # preserva el valor operativo previo (900 s) y se corrige el dominio del
 # email a ``kaupamex.com``.
-_DEFAULT_PARAMETERS = {
+_default_parameters = {
     'database.secret': lambda: str(uuid.uuid4()),
     'database.uuid': lambda: str(uuid.uuid1()),
     # ≙ ``fields.Datetime.now``: la hora local sin microsegundos.
@@ -85,45 +74,16 @@ _DEFAULT_PARAMETERS = {
 }
 
 
-class SystemParameter(RecordLoaderMixin, models.Model):
-    """Almacén per-instancia de pares clave/valor de configuración (L2 global).
+class SystemParameter(models.BaseModel, RecordLoaderMixin):
+    """Per-database storage of configuration key-value pairs.
 
-    Equivalente a ``ir.config_parameter``. Vive en el plano de control
+    Docstring de la fuente, verbatim (``:29``). Vive en el plano de control
     (``default``); no es per-empresa (eso es L3).
 
     Cabecera — los 5 atributos de clase que la referencia declara
-    (``odoo19c: odoo/addons/base/models/ir_config_parameter.py:28-34``),
-    portados verbatim junto a su forma Django derivada
-    (``atributos-de-clase-de-modelo.md``, H-API-580):
-
-    - ``_name`` -> en la referencia, ``Meta.db_table`` se derivaria de él
-      (``_name.replace('.', '_')`` = ``'ir_config_parameter'``). Aquí
-      **diverge**: la tabla es ``'system_parameter'`` (el nombre de la
-      clase Django, ya migrado en ``0001_initial``). Divergencia
-      **declarada**, no símbolo omitido — renombrar la tabla excede el
-      alcance de esta tarea (T-387 sólo admite migración nueva para
-      campo/índice agregado, no para renombrar una tabla ya migrada).
-      Ver ``test_table_diverges_from_name_dot_replaced_by_declared_naming``.
-    - ``_description`` -> convive con ``Meta.verbose_name`` (no lo
-      sustituye).
-    - ``_rec_name`` -> el campo que etiqueta el registro; lo consume
-      ``__str__``.
-    - ``_order`` -> convive con ``Meta.ordering``.
-    - ``_allow_sudo_commands`` -> Odoo lo usa para permitir comandos con
-      privilegio elevado sobre este modelo incluso en contexto ``sudo``
-      restringido; se declara verbatim como documentación del contrato de
-      la referencia. Este puerto no tiene un mecanismo de sudo-restringido
-      equivalente al de Odoo (no hay ``env.su`` ni un modo "sudo command"
-      separado del superusuario de Django) — divergencia de mecanismo, no
-      símbolo omitido.
-
-    Divergencia declarada (NO ausente): ``_key_uniq`` (Odoo
-    ``models.Constraint('unique (key)', ...)``, un **objeto de tabla**, no
-    un atributo de ORM per ``atributos-de-clase-de-modelo.md``) ya está
-    cubierto por ``key = CharField(unique=True)`` abajo — unicidad
-    funcionalmente equivalente, sin el nombre de la referencia preservado
-    en un ``Meta.constraints`` explícito porque no requiere migración
-    nueva para un mecanismo ya presente.
+    (``:30-34``), portados verbatim junto a su forma Django derivada
+    (``atributos-de-clase-de-modelo.md``). ``_allow_sudo_commands = False``
+    lo consume ``_check_sudo_commands`` de los comandos x2many.
     """
 
     _name = 'ir.config_parameter'
@@ -131,9 +91,13 @@ class SystemParameter(RecordLoaderMixin, models.Model):
     _rec_name = 'key'
     _order = 'key'
     _allow_sudo_commands = False
+    #: La tabla sigue siendo la del puerto mientras el sucesor
+    #: ``ir-config-parameter-class-and-table-0397`` no la renombre; el SQL de
+    #: :meth:`_get_param` la lee de aquí, como allá de ``self._table``.
+    _table = 'system_parameter'
 
-    key = models.CharField(max_length=255, unique=True)
-    value = models.TextField()
+    key = django_models.CharField(max_length=255, unique=True)
+    value = django_models.TextField()
 
     class Meta:
         db_table = 'system_parameter'
@@ -141,197 +105,131 @@ class SystemParameter(RecordLoaderMixin, models.Model):
         verbose_name = 'System Parameter'
         verbose_name_plural = 'System Parameters'
 
-    def __str__(self):
-        return self.key
-
-    # -- Lectura (Odoo get_param / _get_param) ------------------------------
-
     @classmethod
-    def get_param(cls, key, default=None, using=DEFAULT_DB_ALIAS):
-        """Devuelve el valor de ``key``, o ``default`` si no existe.
+    def init(cls, force=False, using=None):
+        """≙ ``init`` (``:45-56``). Docstring de la fuente, verbatim:
+        *"Initializes the parameters listed in _default_parameters. It
+        overrides existing parameters if force is True."*
 
-        Fiel a Odoo ``get_param`` (línea 60): ``return self._get_param(key) or
-        default``. El ``or default`` implica que un valor almacenado *falsy*
-        (cadena vacía) también devuelve ``default`` — quirk heredado de Odoo
-        (H-CFG-IMPL-03), documentado y preservado por fidelidad.
+        Lleva la forma de :meth:`orm.models.BaseModel.init` de este árbol:
+        ``classmethod`` con ``using``, porque ``Registry.init_models`` lo
+        llama así sobre cada modelo dentro de su entorno de superusuario. El
+        cuerpo es el de la fuente sobre el recordset de ese entorno (o de la
+        base ``using`` si se pide otra).
+
+        La fuente lo decora con ``@mute_logger`` sobre su propio logger; este
+        módulo no registra nada, así que no hay salida que silenciar.
         """
-        return cls._get_param(key, using=using) or default
+        current = env()
+        if using and current.db_alias != using:
+            current = Environment(using, SUPERUSER_ID, {})
+        # avoid prefetching during module installation, as the res_users
+        # table may not have all prescribed columns
+        self = current[cls._name].with_context(prefetch_fields=False)
+        # ``search`` es de clase y lee los canales: el ``sudo()`` de la fuente
+        # se aplica entrando en su entorno (sucesor
+        # ``create-returns-caller-env-0397``).
+        with self.sudo().env:
+            for key, func in _default_parameters.items():
+                # force=True skips search and always performs the 'if' body
+                # (because ids=False)
+                params = self.sudo().search([('key', '=', key)])
+                if force or not params:
+                    params.set_param(key, func())
 
-    @classmethod
+    #: Alias de :meth:`init` que conservan sus llamadores de test; ``init``
+    #: existe con el nombre de la fuente y lleva el cuerpo.
+    seed = init
+
+    @api.model
+    def get_param(self, key, default=False):
+        """≙ ``get_param`` (``:59-71``). Docstring de la fuente, verbatim:
+        *"Retrieve the value for a given key."*
+
+        El ``or default`` implica que un valor almacenado vacío también
+        devuelve ``default`` (H-CFG-IMPL-03), como en la fuente.
+        """
+        self.browse().check_access('read')
+        return self._get_param(key) or default
+
+    @api.model
     @ormcache('key', cache='stable')
-    def _get_param(cls, key, using=DEFAULT_DB_ALIAS):
-        """Lee el valor crudo, memorizado en la familia ``stable``.
+    def _get_param(self, key):
+        """≙ ``_get_param`` (``:73-80``)."""
+        # we bypass the ORM because get_param() is used in some field's
+        # depends, and must therefore work even when the ORM is not ready to
+        # work
+        self.flush_model(['key', 'value'])
+        rows = self.env.execute_query(SQL(
+            'SELECT value FROM %s WHERE key = %s',
+            SQL.identifier(self._table), key))
+        return rows[0][0] if rows else None
 
-        ≙ ``odoo19c: ir_config_parameter.py:68-77``. Odoo bypassa el ORM con
-        SQL
-        directo porque ``get_param`` se usa en ``@api.depends`` con el ORM a
-        medio inicializar; Django no tiene esa restricción, así que se usa el
-        ORM normal (H-CFG-IMPL-04). Cachea también la ausencia (``None``),
-        igual
-        que la fuente cachea el resultado del SELECT incluyendo el vacío.
-
-        El decorador nombra ``using`` además de ``key`` — ver la divergencia de
-        clave declarada en la cabecera del módulo.
-        """
-        return (
-            cls.objects.using(using)
-            .filter(key=key)
-            .values_list('value', flat=True)
-            .first()
-        )
-
-    # -- Escritura (Odoo set_param) -----------------------------------------
-
-    @classmethod
-    def set_param(cls, key, value, using=DEFAULT_DB_ALIAS):
-        """Fija el valor de ``key``; devuelve el valor previo (o ``None``).
-
-        ≙ ``odoo19c: ir_config_parameter.py:79-99``: si la clave existe y el
-        valor es *None/False* -> borra; si cambió -> actualiza; devuelve el
-        valor previo. Si no existe y el valor no es *None/False* -> crea;
-        devuelve ``None`` (la fuente devuelve ``False``).
-
-        No invalida por su cuenta: delega en ``write``/``unlink``/``create``,
-        que son quienes vacían la familia — igual que la fuente.
-        """
-        param = cls.objects.using(using).filter(key=key).first()
-        if param is not None:
-            old = param.value
-            if value is not None and value is not False:
-                if str(value) != old:
-                    param.write({'value': str(value)}, using=using)
+    @api.model
+    def set_param(self, key, value):
+        """≙ ``set_param`` (``:82-104``). Docstring de la fuente, verbatim:
+        *"Sets the value of a parameter. Returns the previous value of the
+        parameter or False if it did not exist."*"""
+        # ``search`` y ``create`` son de clase en este ORM y leen el entorno
+        # de los canales; entrar en ``self.env`` les pasa el ``sudo()`` del
+        # llamador, como el ``self.search``/``self.create`` de la fuente. El
+        # arreglo general es el sucesor ``create-returns-caller-env-0397``.
+        with self.env:
+            param = self.search([('key', '=', key)])
+            if param:
+                old = param.value
+                if value is not False and value is not None:
+                    if str(value) != old:
+                        param.write({'value': value})
+                else:
+                    param.unlink()
+                return old
             else:
-                param.unlink(using=using)
-            return old
-        if value is not None and value is not False:
-            cls.create({'key': key, 'value': str(value)}, using=using)
-        return None
-
-    # -- Los cuatro enganches de mutación de la referencia -------------------
+                if value is not False and value is not None:
+                    self.create({'key': key, 'value': value})
+                return False
 
     @api.model_create_multi
     @classmethod
-    def create(cls, vals_list, using=DEFAULT_DB_ALIAS):
-        """
-        ≙ ``odoo19c: ir_config_parameter.py:101-104``
-        (``@api.model_create_multi``).
+    def create(cls, vals_list):
+        """≙ ``create`` (``:106-108``)."""
+        env().registry.clear_cache('stable')
+        return super().create(vals_list)
 
-        Vacía la familia ``stable`` y delega. Un dict suelto lo envuelve el
-        decorador, como en la fuente; devuelve la lista de instancias.
-        """
-        registry.clear_cache('stable')
-        return [cls.objects.using(using).create(**vals) for vals in vals_list]
-
-    def write(self, vals, using=None):
-        """≙ ``odoo19c: ir_config_parameter.py:106-112``.
-
-        Si ``vals`` cambia ``key`` y la clave actual está protegida, rechaza
-        nombrándola. Después vacía la familia ``stable`` y persiste.
-        """
-        using = using or self._state.db or DEFAULT_DB_ALIAS
+    def write(self, vals):
+        """≙ ``write`` (``:110-116``)."""
         if 'key' in vals:
-            illegal = _DEFAULT_PARAMETERS.keys() & {self.key}
+            illegal = _default_parameters.keys() & set(self.mapped('key'))
             if illegal:
-                raise ValidationError(
-                    'No se pueden renombrar los parámetros de configuración '
-                    'con claves %s.'
-                    % ', '.join(sorted(illegal))
-                )
-        for field, value in vals.items():
-            setattr(self, field, value)
-        # ``save`` es quien vacía la familia; no se duplica aquí ni se bypassa
-        # el enganche, para que un mixin futuro siga entrando en la cadena.
-        return self.save(using=using)
+                raise ValidationError(self.env._(
+                    "You cannot rename config parameters with keys %s",
+                    ', '.join(illegal)))
+        self.env.registry.clear_cache('stable')
+        return super().write(vals)
 
-    def unlink(self, using=None):
-        """≙ ``odoo19c: ir_config_parameter.py:114-116``.
+    def unlink(self):
+        """≙ ``unlink`` (``:118-120``)."""
+        self.env.registry.clear_cache('stable')
+        return super().unlink()
 
-        Corre la guarda de ``@api.ondelete``, vacía la familia y borra.
-        """
-        using = using or self._state.db or DEFAULT_DB_ALIAS
-        # ``delete`` corre la guarda y vacía la familia; aquí sólo se delega.
-        return self.delete(using=using)
-
+    @api.ondelete(at_uninstall=False)
     def unlink_default_parameters(self):
-        """≙ ``odoo19c: ir_config_parameter.py:118-121`` (``@api.ondelete``).
-
-        Una clave de ``_DEFAULT_PARAMETERS`` no se puede eliminar.
-        """
-        if self.key in _DEFAULT_PARAMETERS:
-            raise ValidationError(
-                'No se puede eliminar el registro %s.' % self.key
-            )
-
-    # -- Sembrado (Odoo init) -----------------------------------------------
-
-    @classmethod
-    def init(cls, force=False, using=DEFAULT_DB_ALIAS):
-        """
-        Siembra ``_DEFAULT_PARAMETERS`` ≙ ``odoo19c:
-        ir_config_parameter.py:43-56``.
-
-        Idempotente: sólo crea las claves ausentes; ``force=True`` sobreescribe
-        las existentes.
-        """
-        for key, func in _DEFAULT_PARAMETERS.items():
-            exists = cls.objects.using(using).filter(key=key).exists()
-            if force or not exists:
-                cls.set_param(key, func(), using=using)
-
-    #: Alias histórico de :meth:`init`. El nombre de la referencia es ``init``;
-    #: ``seed`` es como se llamó al portarlo y lo consumen la sembradora de
-    #: ``conftest`` y las migraciones de datos. Se conserva como alias
-    #: en vez de
-    #: renombrar sus llamadores en este pase — no es un símbolo omitido:
-    #: ``init``
-    #: existe con el nombre de la fuente y es quien lleva el cuerpo.
-    seed = init
-
-    # -- Enganches de Django: delegan en los métodos de la referencia --------
-
-    def save(self, *args, **kwargs):
-        """Enganche de Django. Corre la guarda de rename de :meth:`write` y
-        vacía la familia ``stable``, para que escribir por la vía del ORM de
-        Django quede igual de protegido que por :meth:`write`."""
-        if self.pk is not None:
-            using = kwargs.get('using') or self._state.db or DEFAULT_DB_ALIAS
-            previous_key = (
-                type(self)
-                .objects.using(using)
-                .filter(pk=self.pk)
-                .values_list('key', flat=True)
-                .first()
-            )
-            if (
-                previous_key is not None
-                and previous_key != self.key
-                and previous_key in _DEFAULT_PARAMETERS
-            ):
-                raise ValidationError(
-                    'No se pueden renombrar los parámetros de configuración '
-                    'con claves %s.' % previous_key
-                )
-        registry.registry_of_row(self).clear_cache('stable')
-        return super().save(*args, **kwargs)
-
-    def delete(self, *args, **kwargs):
-        """Enganche de Django. Corre :meth:`unlink_default_parameters` y vacía
-        la familia ``stable``."""
-        self.unlink_default_parameters()
-        # vacía la caché: _clear_caches_after_unlink
-        return super().delete(*args, **kwargs)
+        """≙ ``unlink_default_parameters`` (``:122-125``)."""
+        for record in self.filtered(
+                lambda p: p.key in _default_parameters.keys()):
+            raise ValidationError(self.env._(
+                "You cannot delete the %s record.", record.key))
 
 
 def _clear_caches_after_unlink(sender, instance, using, **kwargs):
-    """≙ el vaciado de ``unlink`` en el registro de la base de la fila.
+    """Vacía la familia ``stable`` del registro de la base de la fila.
 
-    Va en ``post_delete`` y no en ``delete()``: Django emite la señal también
-    por cada fila de un ``QuerySet.delete()``, que no llama a ``delete()``.
+    Va en ``post_delete``: Django emite la señal también por cada fila de un
+    ``QuerySet.delete()``, que no pasa por :meth:`SystemParameter.unlink`.
     """
     registry.registry_of_row(instance, using).clear_cache('stable')
 
 
-models.signals.post_delete.connect(
+django_models.signals.post_delete.connect(
     _clear_caches_after_unlink, sender=SystemParameter,
     dispatch_uid='ir_config_parameter_unlink_caches')
-

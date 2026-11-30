@@ -12,7 +12,7 @@ analytic-plan-methods.md``.
 import pytest
 
 from addons.analytic.models import AccountAnalyticPlan
-from addons.base.models import ResCompany, SystemParameter
+from addons.base.models import ResCompany
 from exceptions import UserError
 from orm.environments import env, set_current_company, sudo
 from orm.registry import clear_cache
@@ -46,18 +46,20 @@ def project_plan():
     # (``analytic_data.xml:16``); el campo no tiene default.
     plan = _plans().create({'name': 'Proyecto D1',
                             'default_applicability': 'optional'})
-    SystemParameter.set_param('analytic.project_plan', str(plan.id))
+    env()['ir.config_parameter'].sudo().set_param(
+        'analytic.project_plan', str(plan.id))
     clear_cache()
     return plan
 
 
 def test_the_migration_seeds_a_project_plan():
-    value = SystemParameter.get_param('analytic.project_plan')
+    value = env()['ir.config_parameter'].sudo().get_param(
+        'analytic.project_plan')
     assert value and _plans().browse(int(value)).exists()
 
 
 def test_without_the_parameter_get_all_plans_refuses():
-    SystemParameter.set_param('analytic.project_plan', '0')
+    env()['ir.config_parameter'].sudo().set_param('analytic.project_plan', '0')
     clear_cache()
     with pytest.raises(UserError):
         list(_plans()._get_all_plans())

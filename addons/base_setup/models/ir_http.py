@@ -26,10 +26,10 @@ Divergencias declaradas
   extensores, igual que ``ir.http`` no conoce quién lo hereda.
 """
 
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.ir_http import IrHttp as BaseIrHttp
 
 from .res_config_settings import SHOW_EFFECT_PARAM
+from orm.environments import env
 
 
 class IrHttp(BaseIrHttp):
@@ -60,6 +60,7 @@ class IrHttp(BaseIrHttp):
             and user._is_internal()
         ):
             session_info_dict['show_effect'] = bool(
-                SystemParameter.get_param(SHOW_EFFECT_PARAM)
+                env()['ir.config_parameter'].sudo().get_param(
+                    SHOW_EFFECT_PARAM)
             )
         return session_info_dict

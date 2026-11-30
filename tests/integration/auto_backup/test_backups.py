@@ -24,10 +24,11 @@ import pytest
 
 from addons.auto_backup.models import DbBackup, DbBackupDetails
 from addons.auto_backup.models import db_backup as db_backup_model
-from addons.base.models import IrModel, SystemParameter
+from addons.base.models import IrModel
 from orm.registry import clear_cache
 from addons.base.models.ir_cron import IrCron
 from tests.mocks.mail_server import sent_mails
+from orm.environments import env
 
 pytestmark = pytest.mark.integration
 
@@ -190,7 +191,8 @@ class TestBackupFailAlert:
     def test_notifies_the_configured_address(
         self, db, mock_smtplib_connection
     ):
-        SystemParameter.set_param('backup.alert_email', 'ops@kaupamex.com')
+        env()['ir.config_parameter'].sudo().set_param(
+            'backup.alert_email', 'ops@kaupamex.com')
         db_backup_model.notify_backup_failed('kaupamex_core_qa', 'boom')
         assert len(sent_mails(mock_smtplib_connection)) == 1
         assert (sent_mails(mock_smtplib_connection)[0].smtp_to_list
@@ -201,11 +203,11 @@ class TestBackupFailAlert:
     def test_without_a_recipient_it_neither_sends_nor_breaks(
         self, db, mock_smtplib_connection
     ):
-        # 'backup.alert_email' está en _DEFAULT_PARAMETERS -> protegida
+        # 'backup.alert_email' está en _default_parameters -> protegida
         # contra borrado (H-CFG-IMPL-01); no se puede simular "ausente" con
         # delete. Un valor vacío activa el quirk ``or default`` (H-CFG-IMPL-03)
         # y get_param cae al default explícito ('') que pasa el modelo.
-        SystemParameter.set_param('backup.alert_email', '')
+        env()['ir.config_parameter'].sudo().set_param('backup.alert_email', '')
         db_backup_model.notify_backup_failed('kaupamex_core_qa', 'boom')
         assert len(sent_mails(mock_smtplib_connection)) == 0
 
@@ -217,10 +219,11 @@ class TestBackupFailAlert:
         # ``settings.BACKUP_ALERT_EMAIL``. Reseed idempotente (== la
         # migración) para no depender de que un test transaction=True previo
         # no haya hecho flush de la fila sembrada.
-        SystemParameter.seed()
+        env()['ir.config_parameter'].sudo().seed()
         db_backup_model.notify_backup_failed('kaupamex_core_qa', 'boom')
         assert len(sent_mails(mock_smtplib_connection)) == 1
-        seeded = SystemParameter.get_param('backup.alert_email')
+        seeded = env()['ir.config_parameter'].sudo().get_param(
+            'backup.alert_email')
         assert seeded is not None
         assert sent_mails(mock_smtplib_connection)[0].smtp_to_list == [seeded]
 

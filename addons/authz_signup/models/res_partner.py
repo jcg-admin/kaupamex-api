@@ -60,7 +60,7 @@ from addons.authz_signup.models.token import (
     read_signup_payload_unchecked_age,
     sign_signup_payload,
 )
-from addons.base.models import SystemParameter
+from orm.environments import env
 
 #: ≙ la cabecera que la fuente declara en su clase (la extensión aquí no
 #: es clase).
@@ -81,19 +81,19 @@ _DEFAULT_VERIFY_HOURS = 24
 def _validity_seconds(signup_type):
     if signup_type == SignupRequest.TYPE_RESET:
         hours = int(
-            SystemParameter.get_param(
+            env()['ir.config_parameter'].sudo().get_param(
                 PARAM_RESET_VALIDITY_HOURS, str(_DEFAULT_RESET_HOURS)
             )
         )
     elif signup_type == SignupRequest.TYPE_VERIFY:
         hours = int(
-            SystemParameter.get_param(
+            env()['ir.config_parameter'].sudo().get_param(
                 PARAM_VERIFY_VALIDITY_HOURS, str(_DEFAULT_VERIFY_HOURS)
             )
         )
     else:
         hours = int(
-            SystemParameter.get_param(
+            env()['ir.config_parameter'].sudo().get_param(
                 PARAM_SIGNUP_VALIDITY_HOURS, str(_DEFAULT_SIGNUP_HOURS)
             )
         )

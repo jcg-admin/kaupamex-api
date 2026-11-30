@@ -16,8 +16,8 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base_setup.models import SiteConfigSettings
+from orm.environments import env
 
 _SOCIAL_KEYS = {
     'facebook',
@@ -94,7 +94,7 @@ class SiteSettingsSerializer(serializers.Serializer):
             for name in SiteSettingsSerializer().fields
             if name in state
         }
-        raw = SystemParameter.get_param(SOCIAL_LINKS_KEY)
+        raw = env()['ir.config_parameter'].sudo().get_param(SOCIAL_LINKS_KEY)
         values['social_links'] = json.loads(raw) if raw else {}
         return SiteSettingsSerializer(values).data
 
@@ -122,7 +122,8 @@ class SiteSettingsSerializer(serializers.Serializer):
         form.apply_values()
 
         if social is not None:
-            SystemParameter.set_param(SOCIAL_LINKS_KEY, json.dumps(social))
+            env()['ir.config_parameter'].sudo().set_param(
+                SOCIAL_LINKS_KEY, json.dumps(social))
 
         return SiteSettingsSerializer.read_current()
 

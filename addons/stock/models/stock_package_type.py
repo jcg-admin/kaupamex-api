@@ -16,42 +16,42 @@ Porte símbolo por símbolo — 20 de 20
 Medido sobre ``odoo19c: addons/stock/models/stock_package_type.py``
 (131 líneas): 1 clase, 17 campos, 5 restricciones y 9 métodos.
 
-===========================================  ==========================================
-Símbolo de la referencia (línea)             Aquí
-===========================================  ==========================================
-``_get_default_length_uom`` (12-13)          ``get_default_length_uom`` (classmethod)
-``_get_default_weight_uom`` (15-16)          ``get_default_weight_uom`` (classmethod)
-``name`` (18)                                ``name``
-``sequence`` (19)                            ``sequence``
-``sequence_id`` (20)                         ``sequence``→ FK ``sequence_ref``
-``sequence_code`` (21)                       property + setter ``sequence_code``
-``height`` (22)                              ``height``
-``width`` (23)                               ``width``
-``packaging_length`` (24)                    ``packaging_length``
-``base_weight`` (25)                         ``base_weight``
-``max_weight`` (26)                          ``max_weight``
-``barcode`` (27)                             ``barcode``
-``weight_uom_name`` (28)                     property ``weight_uom_name``
-``length_uom_name`` (29)                     property ``length_uom_name``
-``company_id`` (30)                          ``company``
-``package_use`` (31-36)                      ``package_use``
-``has_quants`` (37)                          property ``has_quants``
-``storage_category_capacity_ids`` (38)       reverso homónimo de la capacidad
-``route_ids`` (39)                           ``route_ids`` (M2M)
-``_barcode_uniq`` (41-44)                    ``UniqueConstraint`` homónimo
-``_positive_height`` (45-48)                 ``CheckConstraint`` homónimo
-``_positive_width`` (49-52)                  ``CheckConstraint`` homónimo
-``_positive_length`` (53-56)                 ``CheckConstraint`` homónimo
-``_positive_max_weight`` (57-60)             ``CheckConstraint`` homónimo
-``_compute_display_name`` (62-72)            ``__str__``
-``_compute_has_quants`` (74-79)              property ``has_quants``
-``_compute_length_uom_name`` (81-83)         property ``length_uom_name``
-``_compute_weight_uom_name`` (85-87)         property ``weight_uom_name``
-``copy_data`` (89-91)                        ``copy_data``
-``create`` (93-103)                          ``create`` (classmethod)
-``write`` (105-127)                          ``write``
-``_get_next_name_by_sequence`` (129-131)     ``_get_next_name_by_sequence``
-===========================================  ==========================================
+========================================  ===================================
+Símbolo de la referencia (línea)          Aquí
+========================================  ===================================
+``_get_default_length_uom`` (12-13)       classmethod homónimo
+``_get_default_weight_uom`` (15-16)       classmethod homónimo
+``name`` (18)                             ``name``
+``sequence`` (19)                         ``sequence``
+``sequence_id`` (20)                      ``sequence``→ FK ``sequence_ref``
+``sequence_code`` (21)                    property + setter ``sequence_code``
+``height`` (22)                           ``height``
+``width`` (23)                            ``width``
+``packaging_length`` (24)                 ``packaging_length``
+``base_weight`` (25)                      ``base_weight``
+``max_weight`` (26)                       ``max_weight``
+``barcode`` (27)                          ``barcode``
+``weight_uom_name`` (28)                  property ``weight_uom_name``
+``length_uom_name`` (29)                  property ``length_uom_name``
+``company_id`` (30)                       ``company``
+``package_use`` (31-36)                   ``package_use``
+``has_quants`` (37)                       property ``has_quants``
+``storage_category_capacity_ids`` (38)    reverso homónimo de la capacidad
+``route_ids`` (39)                        ``route_ids`` (M2M)
+``_barcode_uniq`` (41-44)                 ``UniqueConstraint`` homónimo
+``_positive_height`` (45-48)              ``CheckConstraint`` homónimo
+``_positive_width`` (49-52)               ``CheckConstraint`` homónimo
+``_positive_length`` (53-56)              ``CheckConstraint`` homónimo
+``_positive_max_weight`` (57-60)          ``CheckConstraint`` homónimo
+``_compute_display_name`` (62-72)         ``__str__``
+``_compute_has_quants`` (74-79)           property ``has_quants``
+``_compute_length_uom_name`` (81-83)      property ``length_uom_name``
+``_compute_weight_uom_name`` (85-87)      property ``weight_uom_name``
+``copy_data`` (89-91)                     ``copy_data``
+``create`` (93-103)                       ``create`` (classmethod)
+``write`` (105-127)                       ``write``
+``_get_next_name_by_sequence`` (129-131)  ``_get_next_name_by_sequence``
+========================================  ===================================
 
 Divergencias declaradas
 =========================
@@ -259,14 +259,14 @@ class StockPackageType(models.BaseModel, TimeStampedModel):
     # -- los dos defaults de unidad --
 
     @classmethod
-    def get_default_length_uom(cls):
+    def _get_default_length_uom(cls):
         """≙ ``_get_default_length_uom`` (``odoo19c: :12-13``)."""
-        return ProductTemplate.get_length_uom_name_from_ir_config_parameter()
+        return ProductTemplate._get_length_uom_name_from_ir_config_parameter()
 
     @classmethod
-    def get_default_weight_uom(cls):
+    def _get_default_weight_uom(cls):
         """≙ ``_get_default_weight_uom`` (``odoo19c: :15-16``)."""
-        return ProductTemplate.get_weight_uom_name_from_ir_config_parameter()
+        return ProductTemplate._get_weight_uom_name_from_ir_config_parameter()
 
     # -- los tres compute --
 
@@ -276,7 +276,7 @@ class StockPackageType(models.BaseModel, TimeStampedModel):
         ≙ ``weight_uom_name`` / ``_compute_weight_uom_name`` (``:28``,
         ``:85-87``).
         """
-        return self.get_default_weight_uom()
+        return self._get_default_weight_uom()
 
     @property
     def length_uom_name(self):
@@ -284,7 +284,7 @@ class StockPackageType(models.BaseModel, TimeStampedModel):
         ≙ ``length_uom_name`` / ``_compute_length_uom_name`` (``:29``,
         ``:81-83``).
         """
-        return self.get_default_length_uom()
+        return self._get_default_length_uom()
 
     @property
     def has_quants(self):

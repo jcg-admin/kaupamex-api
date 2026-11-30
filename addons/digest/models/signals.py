@@ -40,9 +40,9 @@ estado en que la referencia lo devuelve. Este receptor escucha ahí.
 
 from django.dispatch import receiver
 
-from addons.base.models import SystemParameter
 from addons.base.models.signals import res_users_created
 from addons.digest.models.digest import DigestDigest
+from orm.environments import env
 
 
 @receiver(res_users_created, dispatch_uid='digest_auto_subscribe_new_user')
@@ -62,9 +62,11 @@ def auto_subscribe_new_user_to_default_digest(sender, user, **kwargs):
     if user.share:
         return
 
-    if not SystemParameter.get_param('digest.default_digest_emails'):
+    if not env()['ir.config_parameter'].sudo().get_param(
+            'digest.default_digest_emails'):
         return
-    default_digest_id = SystemParameter.get_param('digest.default_digest_id')
+    default_digest_id = env()['ir.config_parameter'].sudo().get_param(
+        'digest.default_digest_id')
     if not default_digest_id:
         return
     digest = DigestDigest.objects.filter(pk=int(default_digest_id)).first()

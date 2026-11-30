@@ -116,7 +116,6 @@ import re
 import models
 from django.core.exceptions import ValidationError
 
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.ir_module import IrModule
 from addons.base.models.res_groups import ResGroups
 from orm.environments import env
@@ -326,8 +325,14 @@ class ResConfigSettings(ResConfig):
                 module is not None and module.state == IrModule.STATE_INSTALLED
             )
 
+        # ≙ ``IrConfigParameter.get_param(icp, field.default(self) if
+        # field.default else False)`` (``odoo19c: res_config.py:265-267``):
+        # un parámetro ausente se lee como el default de su campo.
+        params = env()['ir.config_parameter'].sudo()
         for name, param in classified['config']:
-            values[name] = SystemParameter.get_param(param)
+            field = cls._meta.get_field(name)
+            default = field.get_default() if field.has_default() else False
+            values[name] = params.get_param(param, default)
 
         values.update(cls.get_values())
         return values
@@ -412,10 +417,10 @@ class ResConfigSettings(ResConfig):
                 # La fuente recorta los espacios: guardar una clave de API con
                 # espacios alrededor produce fallos difíciles de ver.
                 value = value.strip()
-            stored = SystemParameter.get_param(param)
+            stored = env()['ir.config_parameter'].sudo().get_param(param)
             if stored == value or stored == str(value):
                 continue
-            SystemParameter.set_param(param, value)
+            env()['ir.config_parameter'].sudo().set_param(param, value)
 
         self.set_values()
 

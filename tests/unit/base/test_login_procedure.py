@@ -62,12 +62,13 @@ import datetime
 import pytest
 from django.test import RequestFactory
 
-from addons.base.models import ResPartner, ResUsers, SystemParameter
+from addons.base.models import ResPartner, ResUsers
 from addons.base.models import res_users as mod
 from addons.base.models.ir_http import set_current_request
 from addons.base.models.res_users import ResUsersLog
 from exceptions import AccessDenied
 from orm.utils import SUPERUSER_ID
+from orm.environments import env
 
 pytestmark = [pytest.mark.unit, pytest.mark.django_db]
 
@@ -323,10 +324,11 @@ def test_repeated_failures_put_the_source_on_cooldown(
     """Cierra la tarea #26: ``_assert_can_auth`` envuelve el acceso.
 
     Al fallo número ``base.login_cooldown_after`` —10, sembrado por
-    ``_DEFAULT_PARAMETERS`` como en la fuente— el intento siguiente se rechaza
-    **sin llegar a la credencial**, y el mensaje lo dice.
+    ``_default_parameters`` como en la fuente— el intento siguiente se
+    rechaza **sin llegar a la credencial**, y el mensaje lo dice.
     """
-    threshold = int(SystemParameter.get_param('base.login_cooldown_after'))
+    threshold = int(env()['ir.config_parameter'].sudo().get_param(
+        'base.login_cooldown_after'))
     assert threshold == 10
     request_in_context()
     credencial = {

@@ -17,7 +17,7 @@ from addons.authz.exceptions import ReauthRequired
 from addons.authz_audit.audit import _session_key, audit_authz_event
 from addons.authz_audit.models import AuthzEvent
 from addons.authz_reauth.models import ReauthSession
-from addons.base.models import SystemParameter
+from orm.environments import env
 
 # Código de auditoría de la re-autenticación (no es una Capability
 # gateada; es la
@@ -34,7 +34,8 @@ def _reauth_ttl():
     operativo global con ``default=`` cableado en código; ahora vive editable
     en caliente en L2, sembrado por la migración de datos de ``addons.base``.
     """
-    return int(SystemParameter.get_param('authz.reauth_ttl', 900))
+    return int(env()['ir.config_parameter'].sudo().get_param(
+        'authz.reauth_ttl', 900))
 
 
 def has_active_reauth_session(user, session_key):

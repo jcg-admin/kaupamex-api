@@ -184,7 +184,7 @@ class StockStorageCategory(models.BaseModel, TimeStampedModel):
         que la referencia, que delega en
         ``product.template._get_weight_uom_name_from_ir_config_parameter``.
         """
-        return ProductTemplate.get_weight_uom_name_from_ir_config_parameter()
+        return ProductTemplate._get_weight_uom_name_from_ir_config_parameter()
 
     def _set_storage_capacity_ids(self, product_capacities=(),
                                   package_capacities=()):

@@ -25,13 +25,13 @@ Los casos cubren:
 import pytest
 from django.test import RequestFactory
 
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.res_company import ResCompany
 from addons.base.models.res_users import ResUsers
 from addons.base.models.ir_http import set_current_request
 from addons.base.models.ir_ui_view import IrUiView
 from addons.website.models.website import Website
 from addons.website.models.website_menu import WebsiteMenu
+from orm.environments import env
 
 pytestmark = [pytest.mark.django_db]
 
@@ -160,7 +160,7 @@ class TestPlausible:
         website = _make_website(
             plausible_site='b6.example.test', plausible_shared_key='k3y'
         )
-        SystemParameter.set_param(
+        env()['ir.config_parameter'].sudo().set_param(
             'website.plausible_server', 'https://plausible.example.test'
         )
         share_url = website._get_plausible_share_url()

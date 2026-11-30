@@ -196,7 +196,6 @@ from django.utils import timezone
 import fields
 import models
 from addons.base.models.ir_actions import IrActionsServer
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.ir_module import IrModule
 from addons.base.models.timestamped_mixin import TimeStampedModel
 from orm import registry
@@ -205,6 +204,7 @@ from orm.environments import (SUPERUSER_ID, Environment, context_scope,
                               current_uid_or_superuser, get_context, sudo,
                               user_scope)
 from tools.constants import GC_UNLINK_LIMIT
+from orm.environments import env
 
 _logger = logging.getLogger(__name__)
 
@@ -1508,7 +1508,8 @@ class IrCron(models.DefaultGetMixin, models.RecordLoaderMixin,
         comentario: *"Prevent deactivated cron jobs from being re-enabled
         through side effects on neutralized databases."*
         """
-        if SystemParameter.get_param('database.is_neutralized'):
+        if env()['ir.config_parameter'].sudo().get_param(
+                'database.is_neutralized'):
             return True
         activo = bool(registry.model_by_key(model).objects
                       .filter(**domain).exists())

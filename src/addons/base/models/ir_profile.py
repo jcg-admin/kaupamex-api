@@ -90,7 +90,6 @@ import api
 import fields
 import models
 
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.timestamped_mixin import TimeStampedModel
 from exceptions import UserError
 from orm.environments import get_context
@@ -100,6 +99,7 @@ from tools.misc import str2bool
 from tools.profiler import make_session
 from tools.speedscope import Speedscope
 from tools.translate import _
+from orm.environments import env
 
 _logger = logging.getLogger(__name__)
 
@@ -446,7 +446,8 @@ class IrProfile(models.BaseModel, TimeStampedModel):
         Fiel a la referencia (``:166-172``): lee el parámetro y lo devuelve
         **sólo** si la hora actual aún no lo alcanzó.
         """
-        limit = SystemParameter.get_param(PROFILING_ENABLED_UNTIL, default='')
+        limit = env()['ir.config_parameter'].sudo().get_param(
+            PROFILING_ENABLED_UNTIL, default='')
         if not limit:
             return None
         return limit if str(timezone.now()) < str(limit) else None
@@ -607,7 +608,7 @@ class BaseEnableProfilingWizard(TransientModel):
         dialogo y no navegues a ningun lado*. Se conserva el valor: es el
         contrato de la accion, no un detalle de su interfaz.
         """
-        SystemParameter.set_param(
+        env()['ir.config_parameter'].sudo().set_param(
             PROFILING_ENABLED_UNTIL, str(self.expiration)
         )
         _logger.info('Perfilado habilitado hasta %s', self.expiration)

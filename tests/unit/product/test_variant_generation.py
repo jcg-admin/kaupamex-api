@@ -14,7 +14,6 @@ plantillas, exclusiones y archivar.
 """
 import pytest
 
-from addons.base.models import SystemParameter
 from addons.product.models import (
     ProductAttribute,
     ProductAttributeValue,
@@ -127,6 +126,7 @@ def test_the_variant_limit_is_enforced():
     template = ProductTemplate.objects.create(name='Límite VG')
     size, sizes = _attribute('Grande VG', values=('A', 'B', 'C'))
     _line(template, size, sizes)
-    SystemParameter.set_param('product.dynamic_variant_limit', '2')
+    env()['ir.config_parameter'].sudo().set_param(
+        'product.dynamic_variant_limit', '2')
     with pytest.raises(UserError):
         template._create_variant_ids()

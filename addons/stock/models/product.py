@@ -90,7 +90,7 @@ from django.utils import timezone
 
 from exceptions import UserError
 from orm.domains import FALSE_DOMAIN, OR
-from orm.environments import get_current_companies
+from orm.environments import env, get_current_companies
 from orm.method_chain import chain_method, wrap_method
 from tools.barcode import check_barcode_encoding
 from tools.mail import html2plaintext, is_html_empty
@@ -401,8 +401,8 @@ def _adjust_uom_quantities(self, qty, quant_uom):
     despromoción que tenía el addon ``uom`` se corrigió en la unidad
     ``purchase-add-supplier-to-product-0397``.
     """
-    SystemParameter = apps.get_model('base', 'SystemParameter')
-    if SystemParameter.get_param('stock.propagate_uom') != '1':
+    if env()['ir.config_parameter'].sudo().get_param(
+            'stock.propagate_uom') != '1':
         return (self._compute_quantity(qty, quant_uom,
                                        rounding_method='HALF-UP'),
                 quant_uom)

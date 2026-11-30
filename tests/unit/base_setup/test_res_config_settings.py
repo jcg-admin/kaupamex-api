@@ -9,7 +9,6 @@ método y comprueba la misma población que la fuente consulta.
 
 import pytest
 
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.ir_model import IrModelData
 from addons.base.models.res_company import ResCompany
 from addons.base.models.ir_ui_view import IrUiView
@@ -25,6 +24,7 @@ from addons.base_setup.models.res_config_settings import (
     SiteConfigSettings,
 )
 from orm.registry import clear_cache
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
 
@@ -228,11 +228,13 @@ class TestActions:
 
 class TestShowEffectParameter:
     def test_absent_parameter_reads_as_false(self):
-        assert bool(SystemParameter.get_param(SHOW_EFFECT_PARAM)) is False
+        assert bool(env()['ir.config_parameter'].sudo().get_param(
+            SHOW_EFFECT_PARAM)) is False
 
     def test_set_and_read_back(self):
-        SystemParameter.set_param(SHOW_EFFECT_PARAM, '1')
-        assert bool(SystemParameter.get_param(SHOW_EFFECT_PARAM)) is True
+        env()['ir.config_parameter'].sudo().set_param(SHOW_EFFECT_PARAM, '1')
+        assert bool(env()['ir.config_parameter'].sudo().get_param(
+            SHOW_EFFECT_PARAM)) is True
 
 
 class TestTheFieldsReadThroughTheirCompute:

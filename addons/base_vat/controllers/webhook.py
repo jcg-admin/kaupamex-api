@@ -67,7 +67,8 @@ class BaseVatWebhookController(APIView):
         status = params.get('status')
         with sudo():
             try:
-                vat = verify_hash_signed(env(), 'vies_check', webhook_token)
+                vat = verify_hash_signed(
+                    env()(su=True), 'vies_check', webhook_token)
             except ValueError:
                 vat = None
             if not vat:

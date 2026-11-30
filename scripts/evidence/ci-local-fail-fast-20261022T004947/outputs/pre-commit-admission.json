@@ -1,16 +1,4209 @@
 {
   "command": [
-    "/home/user/kaupamex-api-wt-mc2b/.venv/bin/python3",
-    "/home/user/kaupamex-api-wt-mc2b/scripts/check_python_style_increment.py",
+    "/home/user/kaupamex-api/.venv/bin/python3",
+    "/home/user/kaupamex-api/scripts/check_python_style_increment.py",
     "--base",
-    "0d8ed4b4ef899da4340884f87a852954b9af3f0f",
+    "d2d1540659edc753d1550311591a6f74eb155c2a",
     "--index-tree",
-    "365d6d85512140554cdc8942a3091a0eb63a88fe",
+    "669d30c80709b307f2d92f5c386635d073d90d88",
     "--qualify-checkers",
     "--report",
-    "/home/user/kaupamex-api-wt-mc2b/scripts/evidence/ci-local-fail-fast-20261022T004947/outputs/pre-commit-admission.json"
+    "/home/user/kaupamex-api/scripts/evidence/ci-local-fail-fast-20261022T004947/outputs/pre-commit-admission.json"
   ],
-  "files": [],
+  "files": [
+    {
+      "path": "addons/account/controllers/terms.py",
+      "old_path": "addons/account/controllers/terms.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "4189d5f458d4b23a6d1183cac061b68409f2bb47",
+      "new_blob": "6544dace3e64a400567b012c16b35bf2f713a1ec",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/account/controllers/tests_shared_js_python.py",
+      "old_path": "addons/account/controllers/tests_shared_js_python.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "2247320f9a497beede5735f0c2486fa904a1bfae",
+      "new_blob": "b59c897069a9fe32a375b5f643015ebd088f250b",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/account_edi_proxy_client/models/account_edi_proxy_user.py",
+      "old_path": "addons/account_edi_proxy_client/models/account_edi_proxy_user.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "0e42865a33e55911ff2127e2f391521dc95b66ae",
+      "new_blob": "5a05260307523c16d163cfad68f98bedf9bc9a8e",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/account_edi_ubl_cii/models/ir_actions_report.py",
+      "old_path": "addons/account_edi_ubl_cii/models/ir_actions_report.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "7cd2b46dacf75e332864c7eb6366a1735bbf8db2",
+      "new_blob": "07ae2dd1caff36df4dbc493cd6d487d1e86b5872",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/account_peppol/models/account_edi_proxy_user.py",
+      "old_path": "addons/account_peppol/models/account_edi_proxy_user.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "0d0deab12b5fe29a67ada575ee47c9ffdee0b83b",
+      "new_blob": "a807997101a24c7b8a61728378522931c83519d3",
+      "inherited": [
+        {
+          "line": 379,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "c5740ee2a3bb0552accfd57214004993a2d097a46252e109eb7f3193a713c840"
+        }
+      ],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/account_peppol/models/res_company.py",
+      "old_path": "addons/account_peppol/models/res_company.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "af74ae556532db3c0cc7552107fa93ff60a9538a",
+      "new_blob": "eca12aa4937f3055f5a98b09fbfda3afec51d292",
+      "inherited": [
+        {
+          "line": 1,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "047f23ee286de865db5659989ee0392780c5685a7ea25d2ab051bbd95895177e"
+        },
+        {
+          "line": 27,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (83 > 79 characters)",
+          "fingerprint": "25e034a980ee5147c28764e3d3a9660e1ce2c9e73ce4cc23e60f3c721da30aba"
+        },
+        {
+          "line": 79,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "c52fa368836e36a8aacc1c5a69a561e14601f84791584d1a420402d3ba92ea01"
+        }
+      ],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/analytic/models/analytic_plan.py",
+      "old_path": "addons/analytic/models/analytic_plan.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "2909839e6f1ba744de7ef2c65b3390e42fde25e3",
+      "new_blob": "d1087ed22011b56a5a80c63cf4fe4a8301116a32",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/authz_ldap/models/res_company_ldap.py",
+      "old_path": "addons/authz_ldap/models/res_company_ldap.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "5fe348571c32d1c5d85eb8a08f23ae1d74e49af8",
+      "new_blob": "e9905fb285cd756237f8a7801fd5b30c26688434",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [
+        {
+          "line": 95,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (86 > 79 characters)",
+          "fingerprint": "30caac9af7e137ddedfe893029a1556fcbdfba943c131f6c280130c3c692bc3c"
+        },
+        {
+          "line": 218,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "abfad410e6ff5b87ecafea00607b4518ca67dbb86f318485add45ae6fb886c08"
+        },
+        {
+          "line": 345,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "55fc200d0ac4f527bf2746571438b5fc039033f3dd891316082981297175b5c3"
+        }
+      ],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/authz_oauth/models/res_users.py",
+      "old_path": "addons/authz_oauth/models/res_users.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "65513159f9795afd0e6f46c8d95713f3f184ca2d",
+      "new_blob": "05f5284f7295ae9902fda92b1882647f5a49b79b",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/authz_passkey/models/auth_passkey_key.py",
+      "old_path": "addons/authz_passkey/models/auth_passkey_key.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "f849f70cb03dfc7a6d7b5132d3dfd811f697a19f",
+      "new_blob": "a47ed3c762ecd796e9ee8d5e1911d34361aebf93",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/authz_password_policy/data.py",
+      "old_path": "addons/authz_password_policy/data.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "c34d24002dfc6acce4323c049e85811f2373364a",
+      "new_blob": "a45bf4be74b0fc521378e7c227ba52bd843582e5",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/authz_password_policy/validators.py",
+      "old_path": "addons/authz_password_policy/validators.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "372a45a709f64cf17f04e46d905fd37e673a91db",
+      "new_blob": "b4309d376f085c8a17c56216a129d8746f509298",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/authz_reauth/reauth.py",
+      "old_path": "addons/authz_reauth/reauth.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "65750f33cb9bfbb5c4120e5b27ae0e0286db72d6",
+      "new_blob": "8feb3805dbf812f4d170b642ede53a1197c8a080",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/authz_signup/models/policy.py",
+      "old_path": "addons/authz_signup/models/policy.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "beba3f4bab3f9156424bb62bd217a2809e4e5054",
+      "new_blob": "23c6aad67ef409da11323154b66c7feb0ce15eef",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/authz_signup/models/res_partner.py",
+      "old_path": "addons/authz_signup/models/res_partner.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "15c539e8542bdf7fe2ae05ca4ddd99355f2f8293",
+      "new_blob": "c10250cce5518aebf57fca8f8fcc37c249da11a1",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/authz_signup/models/res_users.py",
+      "old_path": "addons/authz_signup/models/res_users.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "9f261fb47181d582ebd720f8a29a62366e728374",
+      "new_blob": "2793a37d5def63aae47780d09d399b34a9f21d0c",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/authz_totp/models/auth_totp.py",
+      "old_path": "addons/authz_totp/models/auth_totp.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "9f287fd617c155bf7a29fa5dc56dbdc53bb9a234",
+      "new_blob": "eac2aea4d37fd08da2fefb88d171a45741165fa8",
+      "inherited": [
+        {
+          "line": 14,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "d473bb8a35f53353399162c13d4ccb16d1128986f006426f0f00e5a32c3bfacf"
+        }
+      ],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/authz_totp/services.py",
+      "old_path": "addons/authz_totp/services.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "9e835aab9af04ee62a25fba0322d581618182fa9",
+      "new_blob": "5cbfd3d69b35d6ac6d8193832caefd406e5859bf",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/authz_totp_mail/models/res_users.py",
+      "old_path": "addons/authz_totp_mail/models/res_users.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "33d3b8d41536660fb990f1255875948b2c834c95",
+      "new_blob": "168416a057fc1b4a304b6a714f75786bf3cb459f",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/auto_backup/models/db_backup.py",
+      "old_path": "addons/auto_backup/models/db_backup.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "4770ddd8b3f4ad84e8caf7fabd37508e7fd0a709",
+      "new_blob": "95304be4ff82d13259a5de5e61a0e7d529104c4a",
+      "inherited": [
+        {
+          "line": 62,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "51a1f8537ba58dceac73bf62b455f270af65d7e6994cd895cea89aad08e36c1f"
+        }
+      ],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/base_geolocalize/models/base_geocoder.py",
+      "old_path": "addons/base_geolocalize/models/base_geocoder.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "180c3e5aea72b0d318a218161b3a5ae119c814cc",
+      "new_blob": "9f78f88240216db3c4beba3cd9c030d660020115",
+      "inherited": [
+        {
+          "line": 15,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "372755a8414d00163f0bcabc36da4ec7e0933454d0ac49c9ceba3c1780c45e8b"
+        },
+        {
+          "line": 17,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "90f8029abf2b78603091b453afd724b0defa095b1f5ab49d4590948bd6e1abd9"
+        },
+        {
+          "line": 30,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "8587eb255d787f0852f340f89b6dc32afea5079a65722cebb5b5dbf8cf90e3cf"
+        },
+        {
+          "line": 33,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "9f87ee8acf8151168f998b705923dbeb2f210e4a1ec01ddd7aa31013ca9f0b9c"
+        },
+        {
+          "line": 93,
+          "column": 1,
+          "code": "E305",
+          "message": "expected 2 blank lines after class or function definition, found 1",
+          "fingerprint": "552bb91ec7342de254f8aabb0b31029b920326956a77b577b5e8ba3cd4dfd334"
+        },
+        {
+          "line": 138,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (84 > 79 characters)",
+          "fingerprint": "f3b078f47e3ed12326ea22f31391bcffc1843e9f83959a5cb058558738520e2f"
+        },
+        {
+          "line": 138,
+          "column": 70,
+          "code": "E701",
+          "message": "multiple statements on one line (colon)",
+          "fingerprint": "b59e5774899de22baf0dae98003a0580d0869154d7e0ae5924ecf5e14a1bdc6c"
+        },
+        {
+          "line": 138,
+          "column": 79,
+          "code": "E701",
+          "message": "multiple statements on one line (colon)",
+          "fingerprint": "7c44ce98b9da4b21a80aa8210c5147d39d18af1e6e322659f89142d9e1b8f083"
+        },
+        {
+          "line": 138,
+          "column": 71,
+          "code": "E241",
+          "message": "multiple spaces after ':'",
+          "fingerprint": "d41d6faf9c2ba293b632bc6e361601a00f8e478c8242203b34713c74222abf9a"
+        },
+        {
+          "line": 139,
+          "column": 9,
+          "code": "E113",
+          "message": "unexpected indentation",
+          "fingerprint": "47e9e6d9be89db3d52970129728379508bcd2d303939a159bd8e01dc6f8d4fa8"
+        },
+        {
+          "line": 181,
+          "column": 28,
+          "code": "E127",
+          "message": "continuation line over-indented for visual indent",
+          "fingerprint": "6ba45ed546867245759a7264b6143ff4e81cf3094049214192c23649ddafa944"
+        },
+        {
+          "line": 194,
+          "column": 28,
+          "code": "E127",
+          "message": "continuation line over-indented for visual indent",
+          "fingerprint": "be68ebf574eadda7bd9f0c39b0c12c8261ac63102ddda91e0cfc3941e3f3646b"
+        },
+        {
+          "line": 200,
+          "column": 37,
+          "code": "E127",
+          "message": "continuation line over-indented for visual indent",
+          "fingerprint": "2ce423a9a2a97e7122dbdf0fd6a615a2cb99e3a7f7a3d83ca2d468298f7d73d2"
+        },
+        {
+          "line": 225,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "4ee9ba0393569477d4f9608c7924351dbaa73773b7baa1d7f366b21851fb7b78"
+        },
+        {
+          "line": 255,
+          "column": 34,
+          "code": "E701",
+          "message": "multiple statements on one line (colon)",
+          "fingerprint": "eaa47567ace3c105ad726e764bddaec2438ebe612065d6f7f2ea16cdd56db7b5"
+        },
+        {
+          "line": 255,
+          "column": 43,
+          "code": "E701",
+          "message": "multiple statements on one line (colon)",
+          "fingerprint": "6025256899ed77a82fc31a2156b26f26d1f948ad5fb43f3e4ac828bdcfcc9357"
+        },
+        {
+          "line": 255,
+          "column": 35,
+          "code": "E241",
+          "message": "multiple spaces after ':'",
+          "fingerprint": "53c057c1de6878f7d95b3795cd1fb84d4ee26501e35d6bf52e74651b1161cd14"
+        },
+        {
+          "line": 256,
+          "column": 13,
+          "code": "E113",
+          "message": "unexpected indentation",
+          "fingerprint": "da0b37894f52de0d70db00488682c9043ed9fcd57e24b8e8b8e6520207fc3faf"
+        },
+        {
+          "line": 286,
+          "column": 34,
+          "code": "E701",
+          "message": "multiple statements on one line (colon)",
+          "fingerprint": "2b69efcb39c3c1728385f8b628ab3742cc36883e068a4b46ab923c6dd8212d05"
+        },
+        {
+          "line": 286,
+          "column": 43,
+          "code": "E701",
+          "message": "multiple statements on one line (colon)",
+          "fingerprint": "a711e6f00cb83984ed3eec27c68e6eb9bac2134a4f8eb79fa607c2084231c6da"
+        },
+        {
+          "line": 286,
+          "column": 35,
+          "code": "E241",
+          "message": "multiple spaces after ':'",
+          "fingerprint": "c0c0b8f0bb5446482e301a6ff95d2c267d1a14f970937cec670b568c46c4da3a"
+        },
+        {
+          "line": 287,
+          "column": 13,
+          "code": "E113",
+          "message": "unexpected indentation",
+          "fingerprint": "cf15ff6a867cf650cf54ec40872608940fbdf85fc6e28b5f62995a31d8e5ab0c"
+        },
+        {
+          "line": 317,
+          "column": 34,
+          "code": "E701",
+          "message": "multiple statements on one line (colon)",
+          "fingerprint": "86d2602664d44e141bba9fa47e08aed652bb72f9c67f4b3aff325dc63e5bc39a"
+        },
+        {
+          "line": 317,
+          "column": 43,
+          "code": "E701",
+          "message": "multiple statements on one line (colon)",
+          "fingerprint": "95276444162e854739dc332e2f6ef35f857bb693a62f574666c38d1e69b65028"
+        },
+        {
+          "line": 317,
+          "column": 35,
+          "code": "E241",
+          "message": "multiple spaces after ':'",
+          "fingerprint": "71942a673265fc120ea06055e35e25e17753fa19dad75807142dce7b765db925"
+        },
+        {
+          "line": 318,
+          "column": 13,
+          "code": "E113",
+          "message": "unexpected indentation",
+          "fingerprint": "4cd7fc465fbe5e8fe2f937c438e3bd972e285540c4672c7d6ad8e5ca200326f6"
+        },
+        {
+          "line": 138,
+          "column": 73,
+          "code": "SUPPRESSION",
+          "message": "# noqa: S310",
+          "fingerprint": "b666e2fd97ce2c0468d3698ec6f6ffdef697117c176c39a0d693c76ffd07e377"
+        },
+        {
+          "line": 255,
+          "column": 37,
+          "code": "SUPPRESSION",
+          "message": "# noqa: BLE001 \u2014 \u2259 el except de la fuente",
+          "fingerprint": "3daec895e53481759b81e3e742b324eec931be86a250248dbec4b7feaa536935"
+        },
+        {
+          "line": 286,
+          "column": 37,
+          "code": "SUPPRESSION",
+          "message": "# noqa: BLE001 \u2014 \u2259 el except de la fuente",
+          "fingerprint": "3a45f4321e385cc235d26037fd99c6a54b029b9ec254c7a9aaf3f6db46f048af"
+        },
+        {
+          "line": 317,
+          "column": 37,
+          "code": "SUPPRESSION",
+          "message": "# noqa: BLE001 \u2014 \u2259 el except de la fuente",
+          "fingerprint": "3bd997838ce18a9892646fbce0eb8a3570fdcdea6ef72f45a4ec0156c87d40b9"
+        }
+      ],
+      "introduced": [],
+      "corrected": [
+        {
+          "line": 174,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "3eaa1c5108fd68846ccf85f315ef332f3eabf233a09edb60abf164047668c3e1"
+        }
+      ],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/base_setup/controllers/serializers.py",
+      "old_path": "addons/base_setup/controllers/serializers.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "e309be5a600732560e4923f482364eff5e7a8eb3",
+      "new_blob": "6e6789d6fcb3f95695396fa659bf80643b438a28",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/base_setup/models/ir_http.py",
+      "old_path": "addons/base_setup/models/ir_http.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "a37579ee8aeb4106b27ac2e823fe88383e6f5129",
+      "new_blob": "2439a396221b8b49df320210f5d91d85ff6dde57",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/base_setup/models/res_config_settings.py",
+      "old_path": "addons/base_setup/models/res_config_settings.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "c6a1d8f705b8d6a2748abc4d18d0a057c3cdb233",
+      "new_blob": "6ef311aac364c44f290196aafb89e22be6370e87",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/base_vat/controllers/webhook.py",
+      "old_path": "addons/base_vat/controllers/webhook.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "e3ffa5554502bfe5249553c22306bfdf95e536f9",
+      "new_blob": "52105b4d0d45dbdace5f12c669d0a58153797724",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/base_vat/models/res_partner.py",
+      "old_path": "addons/base_vat/models/res_partner.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "1cf6e52a22a48849119bdcd69b1e7e3ad1174674",
+      "new_blob": "65ad7926b21acf7bdcfad250fcebdd38547817c7",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/bus/models/bus.py",
+      "old_path": "addons/bus/models/bus.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "bd876773269cabf7be6b7f7656b01fb4c8cb2d19",
+      "new_blob": "b95315d60aa8fe150d484828df56d2cedaf6a197",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/crm/models/crm_lead.py",
+      "old_path": "addons/crm/models/crm_lead.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "bb6d6620eb64f2934bd5a638c4d091543de39fff",
+      "new_blob": "82af6a0a84da1f50028cb33230ef4bfe63bbb5a3",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/crm/models/crm_team.py",
+      "old_path": "addons/crm/models/crm_team.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "68f64fa033e42b037b3034be24c18a2f7c536d86",
+      "new_blob": "79ea6dbdf196e113debf6826a06be4bab5e2b426",
+      "inherited": [
+        {
+          "line": 145,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (84 > 79 characters)",
+          "fingerprint": "92dfccb2f121e6fc5dccc9dea136a82fcea6eae72555c56d549da8018803ba29"
+        },
+        {
+          "line": 320,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (85 > 79 characters)",
+          "fingerprint": "eba0db79357b4ea554529081a37ba436bb570f29e4be732bec6c98d9dbe1f25d"
+        },
+        {
+          "line": 321,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (88 > 79 characters)",
+          "fingerprint": "63bf77c2cdf4e7264fd8d7c9d8e383d3b830a662edd456239c68d322fc37cf8a"
+        },
+        {
+          "line": 372,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (84 > 79 characters)",
+          "fingerprint": "ed524d251b9d4278a7be862706d5aacff3329d565235c5e6c36acac9f3b990ed"
+        },
+        {
+          "line": 374,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "633d8e202d3c81481337e6022187d191e813961f698e33a111de49bd29ddfe0b"
+        },
+        {
+          "line": 499,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "bd1048cdfb103f347c0a97db72b8860322f0416a3a92bce1f778652096562389"
+        },
+        {
+          "line": 534,
+          "column": 37,
+          "code": "E741",
+          "message": "ambiguous variable name 'l'",
+          "fingerprint": "2820f3de91078b0b053d76398134421d795f733a4b2a79640f629d8a27903fac"
+        },
+        {
+          "line": 535,
+          "column": 27,
+          "code": "E128",
+          "message": "continuation line under-indented for visual indent",
+          "fingerprint": "85ba2a494faa8e11107d715af181718ef5d6c32abe8c7c93223c7092163aee25"
+        },
+        {
+          "line": 563,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "78ded507cbee42fbbc5925474e3e37b35a7926c00cbc0b31f2ce99a3ec637ffe"
+        },
+        {
+          "line": 564,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "28cc1a7668fa12680cd4fc266d6866a0991184916172357096e903d54c75075a"
+        },
+        {
+          "line": 614,
+          "column": 31,
+          "code": "E741",
+          "message": "ambiguous variable name 'l'",
+          "fingerprint": "a5129ac2604c4884283cb9b472622ebd5a7bb4d152e0a90cae96be12089f8d0f"
+        },
+        {
+          "line": 651,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "51164db266e7e1d6067662a5c51935e25c7d5898549c3a7c694ba5463b53b938"
+        },
+        {
+          "line": 655,
+          "column": 41,
+          "code": "E741",
+          "message": "ambiguous variable name 'l'",
+          "fingerprint": "a45c9a46ab8aacd3ce187a972c918e208a3913ee2027c16ab480bb826762e31c"
+        },
+        {
+          "line": 697,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "5f412c52455ca8f55bd5df45a985ff87901da0c251a8ad6f96b561f736f09c59"
+        },
+        {
+          "line": 699,
+          "column": 23,
+          "code": "E741",
+          "message": "ambiguous variable name 'l'",
+          "fingerprint": "3629a1d361e3021bec5141bc6e8743ac84dd14656dd50091e443ccd36760acef"
+        },
+        {
+          "line": 711,
+          "column": 39,
+          "code": "E741",
+          "message": "ambiguous variable name 'l'",
+          "fingerprint": "65a1ccb58f95ec2948d985be925eb5b0b0a1064d722408c1124051d213a93af0"
+        },
+        {
+          "line": 719,
+          "column": 24,
+          "code": "E741",
+          "message": "ambiguous variable name 'l'",
+          "fingerprint": "a8a2397e962cb142922f9578bc6a05d78d943727b097bfc96ebf55fe9f0a07a2"
+        },
+        {
+          "line": 720,
+          "column": 28,
+          "code": "E741",
+          "message": "ambiguous variable name 'l'",
+          "fingerprint": "53b7d28117b2e3e2cba4306a1f3f42cfeccf765f098c31da7c225a2b3ea0c969"
+        },
+        {
+          "line": 727,
+          "column": 49,
+          "code": "E741",
+          "message": "ambiguous variable name 'l'",
+          "fingerprint": "7a2329ed9bc94fe52785d6472e5aa667c3e1b3286428ce4b1c5ac58c97eb1e8f"
+        },
+        {
+          "line": 732,
+          "column": 39,
+          "code": "E741",
+          "message": "ambiguous variable name 'l'",
+          "fingerprint": "78509d42c4da12a27b89af2e5bee5807fb946c1d2c06ba88b540e3e9f1b11bc1"
+        },
+        {
+          "line": 839,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "d66bd6261af75ab7de36329bad8fd5caadeaf0d3ece0f60fdcc7a3f688287a1f"
+        },
+        {
+          "line": 860,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "a4a6889a5e53b1ba2eb2216e960c9a9ece65caaaf343a22b039296659899b908"
+        },
+        {
+          "line": 863,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "b7125d35c23301969e11d5d83b29630ca76179a27e2213a4e93ad2c756ba2ad4"
+        },
+        {
+          "line": 864,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "142f6e20559e0dd1cfaafaee34392e1f5d7585850a83c4dde489486972247ae2"
+        },
+        {
+          "line": 888,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "7d0caa3ca10232d2182441fd7cc6703c7339840093177e95fd2dec1e44c4971f"
+        },
+        {
+          "line": 890,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (84 > 79 characters)",
+          "fingerprint": "7d56bcd3f62252a4e62722bc600f7caf041d945cc6a9d64b0ca18c8f83675f11"
+        },
+        {
+          "line": 891,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "8ad6c3788199b95a7dcc476dacd1696570d5f4419bc3828b9192cec63bb457a0"
+        },
+        {
+          "line": 892,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "bc8467f7e9c2c2a422f80a17124f3c5cd41b3bfb83226f4c99ee010ffd90cd3d"
+        },
+        {
+          "line": 894,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (84 > 79 characters)",
+          "fingerprint": "f7f737e50141a4cb89de6e98f4301b9e09cfad49310f416bd898b95a9ccafb73"
+        },
+        {
+          "line": 895,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "4fc3f396b434f13045ee108ea44e0c78fae262096aef47cc808da5219b4c6510"
+        }
+      ],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/digest/models/signals.py",
+      "old_path": "addons/digest/models/signals.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "250dc2c7afd5465a6f763b162deca6c07f84b5c0",
+      "new_blob": "beaf389dbace504391bb5adf19c54512c545b05f",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/fleet/models/fleet_vehicle.py",
+      "old_path": "addons/fleet/models/fleet_vehicle.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "6e86a35e8134b1b736c1cdb2d9c96edba13ef78f",
+      "new_blob": "596d34fe1abe2a3e13f315955c3504fa4ee769a0",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/html_editor/controllers/main.py",
+      "old_path": "addons/html_editor/controllers/main.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "284ae54350c41c59ed352ec721c87a4dc58a7689",
+      "new_blob": "c2d0d2af5e5e2ec120a36e4510bc7aa98f0bcfba",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [
+        {
+          "line": 1255,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "2fef9288dfbba612fef0738e2018ac8ed2882a7c6aadf95e220f1b9f6bab7d00"
+        },
+        {
+          "line": 1276,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "dc8e5e652a6dad29d204b640cdda9c1b448ba7500ae3c8241b24e28373cae18a"
+        },
+        {
+          "line": 1414,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "7b3c86a8344b82b351f9f2dc1128817d31c544011a615992b22b9555031d3277"
+        }
+      ],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/mail/models/ir_mail_server.py",
+      "old_path": "addons/mail/models/ir_mail_server.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "41965a567d53ffe8af0e3e949f0db137e7b78cef",
+      "new_blob": "6f50d0f7f83f6185ee149ad9ecb8e0bb08fec837",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/mail/models/mail_alias_domain.py",
+      "old_path": "addons/mail/models/mail_alias_domain.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "680c5e064bb8c3bc2913585aa525d1d7b61a7750",
+      "new_blob": "16867221bc12e23178e6a2cabe7094a2f6111b22",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/mail/models/res_users.py",
+      "old_path": "addons/mail/models/res_users.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "554225e96765cae0d05eab31c2fd60b07f77c2e6",
+      "new_blob": "aa9aea1dec7eeaf802dc3445b6692cc9d0cafedc",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/portal/controllers/main.py",
+      "old_path": "addons/portal/controllers/main.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "39c49069cb50c04c4fca04859d2bd7159628292d",
+      "new_blob": "ab7f1383babccd31f2b696e6d71b474f1e40bf9a",
+      "inherited": [
+        {
+          "line": 65,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (86 > 79 characters)",
+          "fingerprint": "ed3af3616bc641751ab80b40d2f579336fc3fea04727ceb4eb37034407c165de"
+        }
+      ],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/product/models/product_pricelist.py",
+      "old_path": "addons/product/models/product_pricelist.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "e16d82ab2e9387d11de5c77710e31c0c94728c54",
+      "new_blob": "92e7bfafde90b0656a2c0a3cb07602edc2447470",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/product/models/product_template.py",
+      "old_path": "addons/product/models/product_template.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "db5ae21d29e8da726e3823e07509e621e9605302",
+      "new_blob": "38165aa9ec0acd5c7368e3865e0e65b5101fee7a",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/sale/models/ir_config_parameter.py",
+      "old_path": "addons/sale/models/ir_config_parameter.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "f906eec0927e38f623842c5112984f507de714f7",
+      "new_blob": "73a54d72a8d23b0dd9c5eaca9f7ac84cd7949101",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/stock/models/product.py",
+      "old_path": "addons/stock/models/product.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "36fb3d3440ed428ce29571b430f7849d95decc85",
+      "new_blob": "f3d88c2cb8ddb2140519062d891a48b9ef549cdd",
+      "inherited": [
+        {
+          "line": 1,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (83 > 79 characters)",
+          "fingerprint": "adaef3dba7d6b2ce509d27f3ba17f7703291c0dd869b160d9ddfcf3b29fb7ea9"
+        },
+        {
+          "line": 58,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (83 > 79 characters)",
+          "fingerprint": "ef8888740dc544e98e0819dc189c6ecc8638a22a24e8c89dafc6821da61a8e0b"
+        },
+        {
+          "line": 99,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "58fa2e77c5a1f16c4c7671794bdcbda9a09ad7e8d2edbd303cf1f98f2a4e0f1b"
+        },
+        {
+          "line": 135,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "96c2d9f2e7d17f2b2dc40a5b646bc35bc1360133dc976d88bd110f865c0e7931"
+        },
+        {
+          "line": 170,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "ce0b4543fc99d975fef3ec3ce4068e87e43bfd5b75eb9db6b3a9d5843167b130"
+        },
+        {
+          "line": 186,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "569a1c8beaa313166331ca2319e8b92e12e1a3e7420d965d7d37ef7751d095ba"
+        },
+        {
+          "line": 219,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (85 > 79 characters)",
+          "fingerprint": "bc1a01ada22400f00ae797b523a05ee15d56d6a2e7775ace1893adb45353bb55"
+        },
+        {
+          "line": 243,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "2843291b1216b3f1a7835dda5097d9c6c3a4fbb4823ff46ef5f1fa02ad039183"
+        },
+        {
+          "line": 298,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (84 > 79 characters)",
+          "fingerprint": "1954a3c4d23e66a7a10ede26e3e5362433c28f06a14fa3bd9cc4973d0b7eefed"
+        },
+        {
+          "line": 300,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (94 > 79 characters)",
+          "fingerprint": "01629d8b38ece87a7d1715a2563b3aa2d82b588c8a98bed0fc614e7b3cc88d58"
+        },
+        {
+          "line": 301,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (87 > 79 characters)",
+          "fingerprint": "8fd6a717a77d0e1123553ad5022520e2543aabc57e004a981458b5b49470d684"
+        },
+        {
+          "line": 306,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "8eb5e440755c3196651e6cd4a53b7b57e2ac46d04b9bc7c9c47db11bb9c48453"
+        },
+        {
+          "line": 316,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (85 > 79 characters)",
+          "fingerprint": "70f7a22f89d0c81b47d50d7407ab3a4be40fbd29817f606ee29eb70bd941a0d3"
+        },
+        {
+          "line": 388,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "ef96ef627dc6723c90acbca75dea426cb9d248412920ea61575dcedba053e262"
+        },
+        {
+          "line": 479,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (87 > 79 characters)",
+          "fingerprint": "1197cdb9effeab66a169ae398e18a3667760d5cb59061a7710712b2c8a9ecf03"
+        },
+        {
+          "line": 528,
+          "column": 25,
+          "code": "E127",
+          "message": "continuation line over-indented for visual indent",
+          "fingerprint": "ceb3eb5f4045198971c21796fcdca8c9bd0179aff5723bb0887a113c222ea8a1"
+        },
+        {
+          "line": 533,
+          "column": 23,
+          "code": "E128",
+          "message": "continuation line under-indented for visual indent",
+          "fingerprint": "32dcfd057b2d0eb7429f2f3f5a0b2ed85c533d53f042cac5b31f7d6076810333"
+        },
+        {
+          "line": 534,
+          "column": 23,
+          "code": "E128",
+          "message": "continuation line under-indented for visual indent",
+          "fingerprint": "77666e4d6fe23ca6bbefa08fe4eb095b415715a8b31b1acf563e4b5bc657f030"
+        },
+        {
+          "line": 549,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "496a843ad8381b9902e2f72186787ad8b09762ebd318b3a745c2f471af7e1165"
+        },
+        {
+          "line": 667,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (88 > 79 characters)",
+          "fingerprint": "b16bf8989a8f54f34adbd2756f23388852d16a636da8b7d7ce135a7a50352df6"
+        },
+        {
+          "line": 694,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "b6c6ad0d9b7dfbf1ff715e8f49216b858c75dbcf4c72187fa5a512c55b55fa95"
+        },
+        {
+          "line": 772,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "0ce6a2a70bdb983df1dd710ab47734da34dedc04ae892293bd6b739378c0f3c4"
+        },
+        {
+          "line": 905,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "b974e697e640b2282a4c7134fa05e6ffd30cdbd299b1785d44062865984e2220"
+        },
+        {
+          "line": 1000,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "510f4f744d9cccc9173c92924ce7ce9d38f0760161a9ab5c50d981fe1f1f253a"
+        },
+        {
+          "line": 1084,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "5a9b47a7a4a56272afcc2a1bb10c61ca1994bdb0a12149c4a7808ec8fe84c171"
+        },
+        {
+          "line": 1115,
+          "column": 17,
+          "code": "E127",
+          "message": "continuation line over-indented for visual indent",
+          "fingerprint": "18c0a2a4cb3304b2ffafc368a84ed7ea595cb3dfe3a9794ec7b713ef93c7673e"
+        },
+        {
+          "line": 1129,
+          "column": 30,
+          "code": "E127",
+          "message": "continuation line over-indented for visual indent",
+          "fingerprint": "bd67dbffb10174c194dc452da486ac8ec7ea488f481e88ca33e9337b9400c56e"
+        },
+        {
+          "line": 1221,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (84 > 79 characters)",
+          "fingerprint": "18974ba89f06f7180390bf9a0e7bcfe14e40e45f337475d31ce98535188c18b1"
+        },
+        {
+          "line": 1237,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "e1d18f39e41984307d998ad6736b10734aed0ccf031042395082ef7bbf385823"
+        },
+        {
+          "line": 1310,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "3d660b175921a630d222e315e580e2b8da0d5a322ef604017e54625f065b736b"
+        },
+        {
+          "line": 1341,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "71c0fae3db67cab9bba6ab3c3e6e06ed8c1460561523fb845e80aabd76efe19d"
+        }
+      ],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/stock/models/stock_package_type.py",
+      "old_path": "addons/stock/models/stock_package_type.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "8bfe5f83c8998f2a82e9f415b42ee6e5786affaf",
+      "new_blob": "c893ea852bc57c2a5f87c1071b21d54cb51a45bd",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [
+        {
+          "line": 19,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (87 > 79 characters)",
+          "fingerprint": "6af7d17a72e94cdc5a33a57e31457a7b38e9212c9b37771d733913c80928a9aa"
+        },
+        {
+          "line": 21,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (87 > 79 characters)",
+          "fingerprint": "f439dde111c7a75483e2cdcac91a1426495bacb0578d488bb16b6593844deb6d"
+        },
+        {
+          "line": 22,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (85 > 79 characters)",
+          "fingerprint": "0b617daf38d22d1e8b5e385a3e4450b6c5a790973db8f1ebccd0614e8f7ad636"
+        },
+        {
+          "line": 23,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (85 > 79 characters)",
+          "fingerprint": "a7f8afee5243b50833959dce44f51e79ab01b29359f74f190998e6558f6f3a68"
+        },
+        {
+          "line": 27,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "c70e4256f4caf82e971f271cf716bdacf59af016f77a97656126b33dd2766e28"
+        },
+        {
+          "line": 54,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (87 > 79 characters)",
+          "fingerprint": "c803bfe8f3d6e3e8acb71082845cd9cd88a8a62d852af9dfa5c61d81d8782542"
+        }
+      ],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/stock/models/stock_storage_category.py",
+      "old_path": "addons/stock/models/stock_storage_category.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "b8ed14e243d752dfe948f637588ba52e08f4715d",
+      "new_blob": "eface862851fb1822298a62a41a66727cdf92882",
+      "inherited": [
+        {
+          "line": 22,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (88 > 79 characters)",
+          "fingerprint": "3228544d47b607f3535d7504b4d83994d14366f3d74519ab791347599c49820b"
+        },
+        {
+          "line": 24,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (88 > 79 characters)",
+          "fingerprint": "1e8772c491ad0cc81a6344ec295719f409f2e2296ffef4585e779849203105c8"
+        },
+        {
+          "line": 27,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (86 > 79 characters)",
+          "fingerprint": "8af89e259be6a3dfe2973508f9abd0313b1a9049811441dc067649790b345ed3"
+        },
+        {
+          "line": 30,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (87 > 79 characters)",
+          "fingerprint": "2c99103943d87e6c2d10520b7f7a03e9d5eb5368b98f56563153d9caec6832b3"
+        },
+        {
+          "line": 31,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "395958de69b258623541de3c2139f6f302895acd92fd140be6c741cd8732fee2"
+        },
+        {
+          "line": 32,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "9058d0f561551a88a917705e26e2d72a5ea9a38ad60dff81bf914a7a66616713"
+        },
+        {
+          "line": 34,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (87 > 79 characters)",
+          "fingerprint": "801415af541e30b524426996536d543f2c716216ee51072fbc84a058017a85b8"
+        },
+        {
+          "line": 42,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (88 > 79 characters)",
+          "fingerprint": "d570b998f97b543ce8564ef1a995eda16a6f7301dccf2cfb9374cc076119e62a"
+        },
+        {
+          "line": 44,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (84 > 79 characters)",
+          "fingerprint": "b8c879ea31cd798617451f9092c7bdb4ddfffdeb7b9bbc16281b0254be5cce1f"
+        },
+        {
+          "line": 47,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (88 > 79 characters)",
+          "fingerprint": "ab8c23221ca0c6b0e5f07ecc27e976b9c8b187c8facdfc141ddc1a82b84b5ec3"
+        },
+        {
+          "line": 49,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (88 > 79 characters)",
+          "fingerprint": "ff497924616fdfe0bf225fc137cac4f090ad189ce807c3344c3b88b309083d0c"
+        },
+        {
+          "line": 53,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (86 > 79 characters)",
+          "fingerprint": "b9ab262fe334f052b98359b85f95400eb7a624c9bf34df34538ab65f260ef7da"
+        },
+        {
+          "line": 63,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (88 > 79 characters)",
+          "fingerprint": "a3f5b8e84ebc593b82c906aca6abe5ff7dafd5238bf141ce562ed9b1ebe932da"
+        },
+        {
+          "line": 68,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "b40fba20770f4cd59418f0086c3258a8f4104d162164debb19bd4fec8b41ce74"
+        },
+        {
+          "line": 86,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "79b81bd8cd4d9c6e3777c75c62521c5d7da3ac09fa7a4a80991b9e09ea501df8"
+        }
+      ],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/web/controllers/json.py",
+      "old_path": "addons/web/controllers/json.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "a4d1db6d760dc776fce246f19cb646708cc985ae",
+      "new_blob": "e7ff539d7e7ea33e966a1f1577e960cb866cf2f8",
+      "inherited": [
+        {
+          "line": 17,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "daccb70314ce073c5899f9c7eb3ec51a9db51902c84b421c183e18ee238f710c"
+        },
+        {
+          "line": 53,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "fa5ead3dcba259dc89412d44f931483c06a93d27d4ceebb406e09bd5e405106b"
+        },
+        {
+          "line": 55,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "06c1710810e32e134e93425e66180a15e0ef4694757d1180aec556708dbfca66"
+        },
+        {
+          "line": 61,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (83 > 79 characters)",
+          "fingerprint": "fa5d34b98246f88e1666380744ce0a6657a0e61e58722e25a6ede9d01a5c7c17"
+        },
+        {
+          "line": 64,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (83 > 79 characters)",
+          "fingerprint": "a2d42c8c003cad73cc677a2f0767544e80ca1d34ff8158cab250abfc896999c8"
+        },
+        {
+          "line": 68,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (83 > 79 characters)",
+          "fingerprint": "ccfc7ff47af4e2276b2892eae8d4f3b04f11de54e9329fe2a18286e0c118cfd7"
+        },
+        {
+          "line": 77,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "9a5c34f5e3878d1c820c0716fb1199508bd27023b02c7278cb544d59cdb69ca6"
+        },
+        {
+          "line": 95,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "b15cae6f525f621a752ed3b69114fedf35c5792d8c5402727264208a6734cd13"
+        },
+        {
+          "line": 125,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "a3b1b2986a7b65507c8c6fc642042a19e25c4ab00a7084ab8b31a45e9873d960"
+        }
+      ],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/web/controllers/webmanifest.py",
+      "old_path": "addons/web/controllers/webmanifest.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "6eafba1270c86af78aa90879fe5e0f8be8e557b2",
+      "new_blob": "84cba8ff87bb54edc0bf7da036a46ce92c24d9b6",
+      "inherited": [
+        {
+          "line": 184,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "8634505d07099e17c67a9dfa19eb6cdb32ff7d16bbf0d95490d86dc7d4ff5da5"
+        }
+      ],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "addons/website/models/website.py",
+      "old_path": "addons/website/models/website.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "3b8b2e494176f8efa0fe4e2993db606626bae211",
+      "new_blob": "60dc06a3ed93904f64816e7e756d5f93d7167ebd",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "src/addons/base/migrations/0094_seed_default_parameters.py",
+      "old_path": "src/addons/base/migrations/0094_seed_default_parameters.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "d9a8c3218511761a79a7bbc8b5e86d07d60bbeed",
+      "new_blob": "0fa571734d6f5a348ac8564acea7c794343d882f",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "src/addons/base/models/__init__.py",
+      "old_path": "src/addons/base/models/__init__.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "7f6ae346e832d2db0ff953a4f4cef703c3a5e22e",
+      "new_blob": "14d4ccce59e5ae97af39a60ec0ae4a3b84b60a14",
+      "inherited": [
+        {
+          "line": 346,
+          "column": 48,
+          "code": "SUPPRESSION",
+          "message": "# noqa: E402",
+          "fingerprint": "bd8a027528a504f2c2e431eb400e24465dd8d333443629d8fb3d9c92416b44c1"
+        }
+      ],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "src/addons/base/models/ir_actions_report.py",
+      "old_path": "src/addons/base/models/ir_actions_report.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "3e7afd141e619b4b47647623ff57c79cbbbb9830",
+      "new_blob": "6d5ff30c65a8fe7bc61f9a59ec4b91c2be7c5172",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "src/addons/base/models/ir_config_parameter.py",
+      "old_path": "src/addons/base/models/ir_config_parameter.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "33016a16b384cacd4ad036c146fa93f2d26ad1af",
+      "new_blob": "64134f525e7936885682f7d00edc6feabafed066",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "src/addons/base/models/ir_cron.py",
+      "old_path": "src/addons/base/models/ir_cron.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "c91610e340a38cc727799cefb24b0cc0a2ba8076",
+      "new_blob": "cf204d52ef9ec1d9af7d7ab033bdf5e3610ee8d9",
+      "inherited": [
+        {
+          "line": 244,
+          "column": 1,
+          "code": "E303",
+          "message": "too many blank lines (3)",
+          "fingerprint": "e563e3ef1795d59f99a234b476e4520addd5023b658b55484ff6b056a817b812"
+        },
+        {
+          "line": 306,
+          "column": 1,
+          "code": "E305",
+          "message": "expected 2 blank lines after class or function definition, found 1",
+          "fingerprint": "f0c6f00a301c9fd50f6d1993f4fdc2c514d9a534bc6929bdabe9a2cda9a24626"
+        },
+        {
+          "line": 547,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (85 > 79 characters)",
+          "fingerprint": "472dd7ee1623373244ffbacb5399a6ee20cbf3d56afaa8d775ce98af84d27f9d"
+        },
+        {
+          "line": 733,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (90 > 79 characters)",
+          "fingerprint": "cab9799d765044d5ee1d845c28fe54f49b76e8cc21dd5cb8441067f2b371a6db"
+        },
+        {
+          "line": 1108,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "e65551b633ea4c31718f6c878b2c17111f80eb3ec6d3760fdbb016c11c6cdced"
+        },
+        {
+          "line": 1284,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "e7693aa0a9af3a81c8d712fa7e6d5f63679d9a9f30851c0e17f25beaad3a1a2d"
+        },
+        {
+          "line": 1334,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "1276ffc3489f073c7b0b5c0b76fa8fb783bc9015951985a87c7b325f4f02db56"
+        },
+        {
+          "line": 1370,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "63fe7823e918bcf5c250b9793b0a38c2f436e0d87018a573eec2a0042e1c7aac"
+        },
+        {
+          "line": 1374,
+          "column": 25,
+          "code": "E701",
+          "message": "multiple statements on one line (colon)",
+          "fingerprint": "31bdc44b44709c5c6b7048671f4403e5976ddf005fcd9f4ef028c94d33cb71ca"
+        },
+        {
+          "line": 1374,
+          "column": 34,
+          "code": "E701",
+          "message": "multiple statements on one line (colon)",
+          "fingerprint": "5f1440cf120d03fa3ff39e49fdf66df8e5694fad689cbcec3bbea0d640a674f2"
+        },
+        {
+          "line": 1374,
+          "column": 26,
+          "code": "E241",
+          "message": "multiple spaces after ':'",
+          "fingerprint": "b3db4e937c545cd9794ec9311d29953905f2fcae5edc43be30dc677e611cb099"
+        },
+        {
+          "line": 1375,
+          "column": 13,
+          "code": "E113",
+          "message": "unexpected indentation",
+          "fingerprint": "a5934ee1eeb45f2192a770f8cc3f444d9222d5b3211b8e3655671538d6f99c7c"
+        },
+        {
+          "line": 1374,
+          "column": 28,
+          "code": "SUPPRESSION",
+          "message": "# noqa: BLE001 \u2014 la fuente atrapa igual de ancho",
+          "fingerprint": "612e066f007d48c801d1bfd6d1f85b25095baff6ca6ef80c30944f324de0ef4e"
+        }
+      ],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "src/addons/base/models/ir_mail_server.py",
+      "old_path": "src/addons/base/models/ir_mail_server.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "a6fe150cf190c3954f5bd7d6c18b22604cc50802",
+      "new_blob": "058c9f4de24d88bd92867acec6bdd338ec92c18c",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "src/addons/base/models/ir_profile.py",
+      "old_path": "src/addons/base/models/ir_profile.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "507cb481f2d961058c588270a39c29ca5aee55ee",
+      "new_blob": "921561ec26d0b56cc0e02e7f02acd4dd9ef5339b",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "src/addons/base/models/res_config.py",
+      "old_path": "src/addons/base/models/res_config.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "3aeda1b92baa9fffd0f6c53f2f9783cd69ea18f6",
+      "new_blob": "21694d39d654bf3dc272e86f007aec05cc7d8044",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "src/addons/base/models/res_device.py",
+      "old_path": "src/addons/base/models/res_device.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "6162197ff51667a8c301966e5c25a5152fd358f9",
+      "new_blob": "4fef9cba33a2b62d5f5696febb355a8baa088162",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "src/addons/base/models/res_users.py",
+      "old_path": "src/addons/base/models/res_users.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "7097fd0eb300ae9fb510d33b7623a3cc21145187",
+      "new_blob": "7ef3e4e854b0d9fd308fa043c7ac1bde5ad39f77",
+      "inherited": [
+        {
+          "line": 162,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (107 > 79 characters)",
+          "fingerprint": "823eaf210c8370b83b84d8a63da29332912678fcdc5554df52cacf529eb37502"
+        },
+        {
+          "line": 689,
+          "column": 10,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "33ab8f7fd2e0acf42b494e2bf93dd849155f6d921f691bee352f9e93fbc520bd"
+        },
+        {
+          "line": 690,
+          "column": 17,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "bd2cbcfe90e4345bc35d8ab319ab053574a49d5fa01026dfae4ed5a61cef48de"
+        },
+        {
+          "line": 691,
+          "column": 14,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "8ee63f35c1e94a2ae59e740e3a0811bbe9d94f55dfbf4ce9d7a5ece290e2ac50"
+        },
+        {
+          "line": 692,
+          "column": 11,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "1c0258b83d0c57c83316b811edaa09cc07af35a68bdb80b86663260025e186ea"
+        },
+        {
+          "line": 693,
+          "column": 25,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "882fd5735dd3f70a9fce88312b1d143e7c93747d0b55e632fdcd95c8828dc8f0"
+        },
+        {
+          "line": 699,
+          "column": 28,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "997536724a2805a37a0101dda54c1cb45794118525e93f86aa91811c79611c72"
+        },
+        {
+          "line": 700,
+          "column": 27,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "a0c14ff1437270b37e72b5b41279807be00d91bc9310318cd76b8b816ed29b9b"
+        },
+        {
+          "line": 703,
+          "column": 34,
+          "code": "E241",
+          "message": "multiple spaces after ','",
+          "fingerprint": "b8985823fdc49c2f3d7f7be840cd487791be2c8c06a3cf69db9e39f54bbf046b"
+        },
+        {
+          "line": 704,
+          "column": 33,
+          "code": "E241",
+          "message": "multiple spaces after ','",
+          "fingerprint": "671be981b400dc91318f836d4ab4d3a3c361ff668467ebf4e93da234498c415a"
+        },
+        {
+          "line": 713,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (86 > 79 characters)",
+          "fingerprint": "788613a3ad53181cebbdb730dcb864bfc2508d052ff5c0eab8f1c15c262dd612"
+        },
+        {
+          "line": 712,
+          "column": 12,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "0df77d892fa01511ae8becd771e9a32de2cb22c9a0908f2ad9a0891b0e5878cf"
+        },
+        {
+          "line": 719,
+          "column": 10,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "5537951559040f8c5737f1f83bd7b0a870f34cf41230d5a4f03c065ebd2f2e29"
+        },
+        {
+          "line": 729,
+          "column": 13,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "7ba096c4f6b0d9ffdac939d3506cf632c667ddce7f2aa590cb19a74403bc4205"
+        },
+        {
+          "line": 730,
+          "column": 11,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "8639bdd058cf5eb5a18d8f10e6464e88e835fb7084badfe8a83bdc1856110ab5"
+        },
+        {
+          "line": 734,
+          "column": 15,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "a251781a64a54b1a745764a40b6db7031c86717f595376825a5a7648049dc0d1"
+        },
+        {
+          "line": 740,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "1ae3e11e8eb7399cb83a2105911732993fdceb59f675bf72af0553077d482f1f"
+        },
+        {
+          "line": 741,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "75943a270856f68be016f79519d36e74a87e2f9b4e43ef04308d3e21c40e8ad5"
+        },
+        {
+          "line": 746,
+          "column": 12,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "34158289a29d6cae0d9a3b704ab5b2afcab8f4d14f8d6697d0f17e6a14ce4dd7"
+        },
+        {
+          "line": 758,
+          "column": 16,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "9a1b36fa39a5c84e2004e7961fb9cbc2b62310f1f8a4457077c5d7c3db5d087c"
+        },
+        {
+          "line": 765,
+          "column": 17,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "88366250428703020b71930a98deba001bb80ccfb52fbcbaba1b48d0891abe63"
+        },
+        {
+          "line": 768,
+          "column": 17,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "75cdc2c65fb413df14389890a4f5099ac7ce98e8f49e8d40fca65ee01644d190"
+        },
+        {
+          "line": 769,
+          "column": 21,
+          "code": "E221",
+          "message": "multiple spaces before operator",
+          "fingerprint": "b2e97043eae3fb720c0600220cf77b0c0ebf44d1743e23755961a2704c30709f"
+        },
+        {
+          "line": 813,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "acf5b8e8a3d952451ff7c2fb5f6b69747d5bca9eefdca8e9c8b7972077c7da06"
+        },
+        {
+          "line": 898,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "7231c2a0360bf39727d2c1c732d20cd6a08a0f336a99b54bfbce3a19f55b42da"
+        },
+        {
+          "line": 907,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "9a8bead76f7f67fc0d9e99740a6c20f129a5a6a4b6e69c7c9436b2a0cbb74c5b"
+        },
+        {
+          "line": 981,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "02d625b9c2e9352e38bc8eb83b574889ef84b44c39b718d4a375fe59173852f9"
+        },
+        {
+          "line": 1025,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "dae5ccdfa9d9b7c415e5db09b35b6ed28a3ed2e6e4c52f316923070da3d1b3f4"
+        },
+        {
+          "line": 1026,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "8822a8e15a3c81621b9369b3b431c92635f51982edad5d7f3ee5a6fb5bf1efd9"
+        },
+        {
+          "line": 1063,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "a0e5474cc991ab11d088d3bdf2ddef407a3bb891a0f43c8f35583b401a2c86cc"
+        },
+        {
+          "line": 1071,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "47511a26246ee7238932878a07b93222b282bcb5181de3f8886a8b90f79c7cdb"
+        },
+        {
+          "line": 1117,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "58ac8b4f8eb1e36397f0a99b1dc4bf37577c201d0719e6669847cb6e36ef39e7"
+        },
+        {
+          "line": 1168,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "6b2a0064157e8afbce2af2c4dc4aaff8d03f6a0a09c3df3992c7f3967c78b99b"
+        },
+        {
+          "line": 1195,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "6bcd715f2f8bf27eec4dce636c9638364b5b6f2003c52fcb5d7f73d054d49b05"
+        },
+        {
+          "line": 1224,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "a87bdbd7a35f8fd7aa69e736f805e216ac7828ed0b85f3460957f31a30a894d6"
+        },
+        {
+          "line": 1230,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "9df70167fee6d8d36fd8f5d2634b9891263cd042f85c3abe78d0b346d94147cd"
+        },
+        {
+          "line": 1351,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (83 > 79 characters)",
+          "fingerprint": "3d4ea9b36c730d0afe75457eb6fedd9c174f5b9b7c435af6e7bd58b221b9a23c"
+        },
+        {
+          "line": 1592,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "7412be4a180426100e5becbca39601659153b775cfb590eb294e4daa314394d5"
+        },
+        {
+          "line": 1651,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "5e2253bf864b4b23e5f65d688aeeee3679fb28a8d006e6fcb2af6ec11c8f5877"
+        },
+        {
+          "line": 1673,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "38d0b1b73b98131b1603fb364a593d357dede098af5f5658f8151b8074e141bf"
+        },
+        {
+          "line": 1800,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "a0d7ceb6b5c0ef231680aa27b0e4cb73cf04b2d22982c3f8ad4ad613a25cc83a"
+        },
+        {
+          "line": 1832,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (83 > 79 characters)",
+          "fingerprint": "fb93d71fbb045e7a4dc63b263ce20804cdf1050d427a5742723d2b2795003f1f"
+        },
+        {
+          "line": 1850,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "b9e111caa6470cd319a9ca1ff6cdbad4500ff38d21986b143ec004728e30f4e9"
+        },
+        {
+          "line": 1891,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "a3d616aa2ac1e9f20ad9de28a73672737329828e7aa2ae216e2365e9556503ca"
+        },
+        {
+          "line": 1912,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "f0ed78acbc76c39ac1075046496ca94832401477b7b4427c3d15452f18680925"
+        },
+        {
+          "line": 1960,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (84 > 79 characters)",
+          "fingerprint": "74a8840581083bb524ba241ae1b999655970afce477beedfb8f072f8bb78c0f0"
+        },
+        {
+          "line": 1990,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "ef25a9ffc330ed6bc892baca79bc8c2224c65295393bbf819714876452bfa021"
+        },
+        {
+          "line": 2118,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "3e027d63688f5959f36a12d9336a12d28d9bb3e71dc68c9c253af7bbfc38faf8"
+        },
+        {
+          "line": 2154,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "6100a364453cbc81ae0deeaf67ee54b4aed09215bc76c9934e42a425e26c4564"
+        },
+        {
+          "line": 2178,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "711705a8cdc8f4707c27a5ac24ceb487b6715b59bcd8de9ec719b590a532146e"
+        },
+        {
+          "line": 2180,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (354 > 79 characters)",
+          "fingerprint": "9345f5829a36a4afcf6c8fd57b729576d6a61fb6e69221c8c2eec0b0032a662e"
+        },
+        {
+          "line": 2191,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "049bbd515d378a778ffc6e762d4aecb0851678c44f6577ce171dc49060e9d199"
+        },
+        {
+          "line": 2233,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "60d7ae48d9d343a78c56c3539b0f20d08928e34ec48cbef8c177fa9cdade07f9"
+        },
+        {
+          "line": 2249,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "b46d64d2b2637367336508c5fe6a0133860d73316c4b7bf30c89fea1d4c099fd"
+        },
+        {
+          "line": 2697,
+          "column": 1,
+          "code": "E305",
+          "message": "expected 2 blank lines after class or function definition, found 1",
+          "fingerprint": "8fee3709eab804b68faba58e542fc2d8a307c92affc111859e0535ef4cb3860b"
+        },
+        {
+          "line": 2716,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (84 > 79 characters)",
+          "fingerprint": "b08cab4ee108efce16ee058b613403a8eaeb4c5ff25bd5ab0faa180ef8476dfa"
+        },
+        {
+          "line": 2911,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (83 > 79 characters)",
+          "fingerprint": "91282fa3b0951a3c6cd0095235dbd5e783320f8b6ccfb9ff4ae6e0e078aa6330"
+        },
+        {
+          "line": 2980,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "aa6b093e4888f954138fdc6192e620ab640ca9cdb65a1954a336381148af5e20"
+        },
+        {
+          "line": 2996,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (91 > 79 characters)",
+          "fingerprint": "a29c4d5a92942e8d792568d4865fa6f09618f069eeb777d67d525f91ae3134a8"
+        },
+        {
+          "line": 3001,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (83 > 79 characters)",
+          "fingerprint": "7517e40fb674bba20a9d9578c3b5303772b1eb5f257a5deeb6c7f9a4761cb7ce"
+        },
+        {
+          "line": 3023,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "0318c00d446b0164b8d8b08333295e71872c95547061578d8dbc495bc2f4dae5"
+        },
+        {
+          "line": 3030,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (88 > 79 characters)",
+          "fingerprint": "25af28da3d627af23b8080a8c2ee37d2d7844e28d4b50cc4a021e1de2ceacad8"
+        },
+        {
+          "line": 3051,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (86 > 79 characters)",
+          "fingerprint": "5336421e9ffea1731c065f1b898fd7f1c23e6836a82169505a020c3732976383"
+        },
+        {
+          "line": 3054,
+          "column": 30,
+          "code": "E127",
+          "message": "continuation line over-indented for visual indent",
+          "fingerprint": "be55595c6c635c2be1317f92259585f6e4130f456bd3e772574844f5b220674e"
+        },
+        {
+          "line": 3078,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (88 > 79 characters)",
+          "fingerprint": "130a368329de31272a076c6eb54d9d8a7519fe6f24bbc3bd66086f03208bda82"
+        },
+        {
+          "line": 3173,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (84 > 79 characters)",
+          "fingerprint": "060bf69ca4d5b3b68c2efbaf66016104a97696cce58ef46096167214bee37a37"
+        },
+        {
+          "line": 3265,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "d1b5f7a9a01efb84e5adbb4f6ac37198402c03daa0172520a56d19dcada90a8a"
+        }
+      ],
+      "introduced": [],
+      "corrected": [
+        {
+          "line": 1841,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (83 > 79 characters)",
+          "fingerprint": "6d293e9ccaa8b1d0e56ea270386bbc636dfff5f971b31bdee5d2a850b462567d"
+        }
+      ],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "src/orm/models.py",
+      "old_path": "src/orm/models.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "669db32d2a9ab8d5486f2c387f7b4d0a58088a4b",
+      "new_blob": "9c34a8e87119a894ba69ca8c2f65cf51e99e318f",
+      "inherited": [
+        {
+          "line": 4,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "66c577eaf97c02e497e375582c2eb6514994e3d3aad1ef5d427250c543c30d93"
+        },
+        {
+          "line": 5,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "493ae949bc46cd50b9ff0026048a483af4f3361920ea8c318c6d14b0cfb90393"
+        },
+        {
+          "line": 64,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (83 > 79 characters)",
+          "fingerprint": "ffe7a88e9061b99c0bce4ab72fca6c692f8458dfa00737bfde7928da20fb4218"
+        },
+        {
+          "line": 64,
+          "column": 53,
+          "code": "E231",
+          "message": "missing whitespace after ','",
+          "fingerprint": "bd26a731980865f2c73fe712386998b4d621051a14521a1464b1e2794063b221"
+        },
+        {
+          "line": 64,
+          "column": 63,
+          "code": "E226",
+          "message": "missing whitespace around arithmetic operator",
+          "fingerprint": "7ae22f98c733fd589a66d90886c1f4e5ccdebcca63e69078340e69c4579dac57"
+        },
+        {
+          "line": 64,
+          "column": 31,
+          "code": "E222",
+          "message": "multiple spaces after operator",
+          "fingerprint": "93ee83d10312fc775390babbf510464339ebc60f64c47c75f164ee088555e1f0"
+        },
+        {
+          "line": 64,
+          "column": 58,
+          "code": "E211",
+          "message": "whitespace before '('",
+          "fingerprint": "7627149c9a64b551128d6d4486f6900ce0c81ee7e94140d8486cf814636e9d06"
+        },
+        {
+          "line": 66,
+          "column": 5,
+          "code": "E128",
+          "message": "continuation line under-indented for visual indent",
+          "fingerprint": "280391a2fca55a597ff986e29524aac2c6ac28ccef000c7a74a4e83b5edda568"
+        },
+        {
+          "line": 67,
+          "column": 1,
+          "code": "E124",
+          "message": "closing bracket does not match visual indentation",
+          "fingerprint": "9c1aa2db359c9088e1170a0fc99604e6124f8e1c8599733b2027ccd5648bf1db"
+        },
+        {
+          "line": 65,
+          "column": 31,
+          "code": "E201",
+          "message": "whitespace after '('",
+          "fingerprint": "3e6c145f00b5b4d7acfc4d8fad9c663f80d260771f7cbd2fa83ab4d240d187a4"
+        },
+        {
+          "line": 64,
+          "column": 41,
+          "code": "SUPPRESSION",
+          "message": "# noqa: F401,F403  (re-export ORM completo)",
+          "fingerprint": "a2e37f7006e1a54ba8a6434737442fc59537bdf83b5336c3afe5f2948fecbdd9"
+        },
+        {
+          "line": 65,
+          "column": 33,
+          "code": "SUPPRESSION",
+          "message": "# noqa: F401",
+          "fingerprint": "189cd0c66a1c390e61c67a0ca1f2517f4ccfb3ddab717ddefbdb4d26494ff844"
+        }
+      ],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/conftest.py",
+      "old_path": "tests/conftest.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "e462fc98e72ed0b2b8668576083d94e58a3e84ae",
+      "new_blob": "7717a13ba02f81fd3a739fec82f3482628101e5d",
+      "inherited": [
+        {
+          "line": 53,
+          "column": 70,
+          "code": "E226",
+          "message": "missing whitespace around arithmetic operator",
+          "fingerprint": "434913a94922d024ff8c1da096ecd9447236184a66cca3a81078001803fbc782"
+        },
+        {
+          "line": 53,
+          "column": 66,
+          "code": "E211",
+          "message": "whitespace before '('",
+          "fingerprint": "c567abc712b544718e28008e772fdf3a797bad6a3b45ed44f2cd88b26bac181d"
+        },
+        {
+          "line": 53,
+          "column": 54,
+          "code": "SUPPRESSION",
+          "message": "# noqa: F401 (re-export)",
+          "fingerprint": "aa87b7db4cc816eeaba0a0d926d0b9eb0e75111adfd58679402f6ead70a9c1c0"
+        }
+      ],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/integration/authz/test_password_policy.py",
+      "old_path": "tests/integration/authz/test_password_policy.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "a67e26c6a2e2fddb264fd96d517683db6666b420",
+      "new_blob": "066e9613df4e155bc8f64f99bbdf53db80e8665f",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/integration/authz/test_signup_policy.py",
+      "old_path": "tests/integration/authz/test_signup_policy.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "a2c3d65af427baf04f3ae77aa2c006d17c8e7887",
+      "new_blob": "7f79ef3860efcf3f97fcf439c9b6bc4722b13faa",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/integration/authz_signup/test_signup_token.py",
+      "old_path": "tests/integration/authz_signup/test_signup_token.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "8f9f8ab746a5b974f3750afe7a77def37e37b0dd",
+      "new_blob": "9e11973ff12d9a427472e004a2622189bcfb4263",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/integration/auto_backup/test_backups.py",
+      "old_path": "tests/integration/auto_backup/test_backups.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "6cd83d706dee9da765d57ca01df09c002c38b8d7",
+      "new_blob": "68abe00d2775468d9f31a8dfda732ccd49ea04e8",
+      "inherited": [
+        {
+          "line": 3,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "28282ebd9b8eb7018d0d635ed0db3fa4e62282e55001eb8386597f2de52e7fa2"
+        },
+        {
+          "line": 4,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (87 > 79 characters)",
+          "fingerprint": "b6d684af049e5d5ffcc385f875b7c2c03ace9f2017281dd8e21cc7418da1267b"
+        },
+        {
+          "line": 5,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "039001b08962c443a7a814424063792aa4335e4f2b1314f4c0f7049475a5bb51"
+        }
+      ],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/integration/base/test_migration_seeds_survive_flush.py",
+      "old_path": "tests/integration/base/test_migration_seeds_survive_flush.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "3d415dda7c6ed2c641c996fff92fd5881e648663",
+      "new_blob": "8c52a40cac6b9997b79bf0e3a507806cc9faf5d3",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/integration/config/test_site_settings_api.py",
+      "old_path": "tests/integration/config/test_site_settings_api.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "f02c88f2639d892668b425bb3baf04f0d9dae11e",
+      "new_blob": "30d59cd3b9ba97de687c07664631a74b92f68de7",
+      "inherited": [
+        {
+          "line": 107,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (80 > 79 characters)",
+          "fingerprint": "7c4e8931feb12c6d5be4c49787c43234cf131e801d67bd2e3962e1eab84a3b40"
+        }
+      ],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/integration/portal/test_portal_account.py",
+      "old_path": "tests/integration/portal/test_portal_account.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "c061496dda8e35f556b677585d357da9ec249804",
+      "new_blob": "5183612ae3e453bf532e339f1cf6520fac29c260",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/integration/product/test_product_template_uom_from_param.py",
+      "old_path": "tests/integration/product/test_product_template_uom_from_param.py",
+      "status": "A",
+      "old_mode": "000000",
+      "new_mode": "100644",
+      "old_blob": "0000000000000000000000000000000000000000",
+      "new_blob": "16173cfc692ab261393f21a3b3b119e5aa7a213f",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS",
+      "comparison": "STRICT_NEW_OR_MOVED_FILE"
+    },
+    {
+      "path": "tests/unit/account_edi_ubl_cii/test_ubl_custom_templates_param.py",
+      "old_path": "tests/unit/account_edi_ubl_cii/test_ubl_custom_templates_param.py",
+      "status": "A",
+      "old_mode": "000000",
+      "new_mode": "100644",
+      "old_blob": "0000000000000000000000000000000000000000",
+      "new_blob": "c59252e5c5966e33d6dfd6a2b0350542f9ee2fa6",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS",
+      "comparison": "STRICT_NEW_OR_MOVED_FILE"
+    },
+    {
+      "path": "tests/unit/account_peppol/test_webhook_token.py",
+      "old_path": "tests/unit/account_peppol/test_webhook_token.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "f0979613edf304cbbb23a30a8786099419d29f2d",
+      "new_blob": "aed993506cf31b350c3a14c93c936080cb3535ce",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/analytic/test_analytic_plan_methods.py",
+      "old_path": "tests/unit/analytic/test_analytic_plan_methods.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "215c9d614a75547304b4cb29e187fd9fbe31c7e9",
+      "new_blob": "ffed2c9fae66f4a7633631a0a17184bfe7d7382b",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/analytic/test_analytic_relevant_plans.py",
+      "old_path": "tests/unit/analytic/test_analytic_relevant_plans.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "880a16d771fd2d65662c4d828e5f012837132a3a",
+      "new_blob": "9acb4658c33acaf9ea1f14b8601d65e3e4e6abe8",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/authz/test_reauth_ttl.py",
+      "old_path": "tests/unit/authz/test_reauth_ttl.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "ad34d125b17080104873560348192c9a90a4c238",
+      "new_blob": "f18aa5cdde187ec391a7e29d4f8871b31e60042f",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/authz_totp/test_auth_totp.py",
+      "old_path": "tests/unit/authz_totp/test_auth_totp.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "3ff3d6c85cb2784dd29f6a6ff76cbda933b8d8f6",
+      "new_blob": "0dc4bd84ca0016c88f2bb05e736f2d02102f728d",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/authz_totp/test_res_users.py",
+      "old_path": "tests/unit/authz_totp/test_res_users.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "cfeaa0b344269a07b68af8ff6cd18100e2506e1b",
+      "new_blob": "25018b37988953d8aade45ca5c75d8f2f8619522",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base/test_default_parameters_seed.py",
+      "old_path": "tests/unit/base/test_default_parameters_seed.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "2aae6f1a286895a36fbd49a9233c714584b0990e",
+      "new_blob": "e3313435249e21de9437b742c6911897f415c7bc",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base/test_ir_actions_report_block_b.py",
+      "old_path": "tests/unit/base/test_ir_actions_report_block_b.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "e385b7cefad5d4217ef1a23d1afb97df449a1220",
+      "new_blob": "1246d0ecc15de0c2ab123529136d8932b2a742da",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base/test_ir_actions_report_paper_args.py",
+      "old_path": "tests/unit/base/test_ir_actions_report_paper_args.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "3bd49ccbe1c2b899793997f990c942e41bb04bf9",
+      "new_blob": "e5a03c6ad9efae509a52ac56741a74a52e9673c0",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base/test_ir_config_parameter.py",
+      "old_path": "tests/unit/base/test_ir_config_parameter.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "ac83d75fce5d4bbbb1a1f61fa89f57dd6af0d661",
+      "new_blob": "31698ad801af6f9168615a851709ccbe5a49a017",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base/test_ir_config_parameter_basemodel.py",
+      "old_path": "tests/unit/base/test_ir_config_parameter_basemodel.py",
+      "status": "A",
+      "old_mode": "000000",
+      "new_mode": "100644",
+      "old_blob": "0000000000000000000000000000000000000000",
+      "new_blob": "08963ca0443d604c84094c1a8783a0fab6aed92c",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS",
+      "comparison": "STRICT_NEW_OR_MOVED_FILE"
+    },
+    {
+      "path": "tests/unit/base/test_ir_config_parameter_consumers.py",
+      "old_path": "tests/unit/base/test_ir_config_parameter_consumers.py",
+      "status": "A",
+      "old_mode": "000000",
+      "new_mode": "100644",
+      "old_blob": "0000000000000000000000000000000000000000",
+      "new_blob": "1cc493e0241b89529d7d32a19953e268563b52da",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS",
+      "comparison": "STRICT_NEW_OR_MOVED_FILE"
+    },
+    {
+      "path": "tests/unit/base/test_ir_cron_env_su.py",
+      "old_path": "tests/unit/base/test_ir_cron_env_su.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "2d6d9614ae8feb93bc8590f175e1dc8c0d4e4e32",
+      "new_blob": "50d996b0f80002d27197056a5ba3966077da198f",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base/test_ir_cron_job_cursor.py",
+      "old_path": "tests/unit/base/test_ir_cron_job_cursor.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "d46b59d38115332f31bf8361a2f1d6219f8eb978",
+      "new_blob": "acee839c00da60b0b68262d101e21835085a6fd4",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base/test_ir_cron_runner.py",
+      "old_path": "tests/unit/base/test_ir_cron_runner.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "bf09adff0a838805cea25198335a8465d40c5839",
+      "new_blob": "d080786dad18dd34528083542296b3b93cbd86bd",
+      "inherited": [
+        {
+          "line": 100,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "0c8e11844f469cb3e9cb6ae903ca016923cf870d9aa6eb17f84a1ce179bcd29a"
+        },
+        {
+          "line": 112,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (88 > 79 characters)",
+          "fingerprint": "aa5d4ab03167a3a50b5c97cfe00f4f7f6eaf33888cac6a797eff322020eef56b"
+        },
+        {
+          "line": 125,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "4427a6e9e7d08a3dbad0645b1068f5e9eeb64255072650be6fafb556df6a9de2"
+        },
+        {
+          "line": 142,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (82 > 79 characters)",
+          "fingerprint": "85db09f1f580e9a6177b7f480092385dbfecb2afb4eb916e77aa9e3919ec9251"
+        },
+        {
+          "line": 160,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (90 > 79 characters)",
+          "fingerprint": "09fda6ce86b65c3070168cd90be8057f800c945dde156daf5bd248a7b1345c8a"
+        },
+        {
+          "line": 162,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (83 > 79 characters)",
+          "fingerprint": "757efb00aabd8dc80df92223c851f91fab9660cef64c578d2c5e45ceae265cee"
+        },
+        {
+          "line": 175,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (83 > 79 characters)",
+          "fingerprint": "8bfa0cbd0213273d4143c85874303a40743cd1de8d6a774efbb2b027f24d49e9"
+        },
+        {
+          "line": 196,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (89 > 79 characters)",
+          "fingerprint": "f18e0ce90a4ced038a2db7043b1c837f3a0af22e09811927203df153702bc3a2"
+        },
+        {
+          "line": 228,
+          "column": 32,
+          "code": "E701",
+          "message": "multiple statements on one line (colon)",
+          "fingerprint": "894469cb7aab3729d296442234cab694bc28e39f6f23a026b1e9f1ee9ad7cdc7"
+        },
+        {
+          "line": 228,
+          "column": 41,
+          "code": "E701",
+          "message": "multiple statements on one line (colon)",
+          "fingerprint": "1f0af0beffef78b7dfe5d58ebf6933e91ef88dce9f87d26408f55638cc854b8b"
+        },
+        {
+          "line": 228,
+          "column": 33,
+          "code": "E241",
+          "message": "multiple spaces after ':'",
+          "fingerprint": "59bd62154beab8f9b914dcb244a6b509f957b877929d83801c1e070035e1e34b"
+        },
+        {
+          "line": 229,
+          "column": 13,
+          "code": "E113",
+          "message": "unexpected indentation",
+          "fingerprint": "6624d4646c1e3994f62ac010986d1a89e24141d0bb56b0697decc4b53fb905c9"
+        },
+        {
+          "line": 362,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (84 > 79 characters)",
+          "fingerprint": "c71aa9baab46c2d71f0842388ebdb8c7358573c059a4931f493985663a1b3f48"
+        },
+        {
+          "line": 367,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (83 > 79 characters)",
+          "fingerprint": "571660fcb2612998f9ba5c0bd400eb12beeb4402abfd20ea87f9235d6150194f"
+        },
+        {
+          "line": 228,
+          "column": 35,
+          "code": "SUPPRESSION",
+          "message": "# noqa: BLE001 \u2014 se reporta al hilo principal",
+          "fingerprint": "942a7899c7d1bdfc7996f182bacd7306da951be9b680676b67388193219202ba"
+        }
+      ],
+      "introduced": [],
+      "corrected": [
+        {
+          "line": 332,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "47ae2e4c6b47717d7fc2d9cb427a1bcf88a70d7f43036ad413ec7e9c334b8505"
+        }
+      ],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base/test_ir_mail_server_config_defaults.py",
+      "old_path": "tests/unit/base/test_ir_mail_server_config_defaults.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "074eae7a8fca58a898995d980c4742149e59c508",
+      "new_blob": "ecb74ee3591db9700966e9746ce0dbbe38711c1d",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base/test_login_procedure.py",
+      "old_path": "tests/unit/base/test_login_procedure.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "d225e08198f9f6e413e7ab8d05c799a5fa6bf54a",
+      "new_blob": "bfd817cf3b6262d302da812dcca90b82bc9e9efe",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base/test_res_users_login_cooldown.py",
+      "old_path": "tests/unit/base/test_res_users_login_cooldown.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "e3d86a172744eeba74f214f904c7115cbc9b5254",
+      "new_blob": "a3bd8ad1cabc0038dccad8681d4a194b06dbd8e8",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base/test_site_config_settings_form.py",
+      "old_path": "tests/unit/base/test_site_config_settings_form.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "6f29aaa69ab62e34f695e38c5fcacf8cc8554bec",
+      "new_blob": "e1f452f04a1f817bf1a9314d330535120b809545",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base/test_system_parameter.py",
+      "old_path": "tests/unit/base/test_system_parameter.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "08bb88ba076f71ebcbcb77518ccd5b024e49c965",
+      "new_blob": "26c976ed7b4ab82f1992404fd3806a73b4c93aa8",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base_geolocalize/test_base_geolocalize.py",
+      "old_path": "tests/unit/base_geolocalize/test_base_geolocalize.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "dda952719ab8b403ca3ec4ba5d7e7f4792995d13",
+      "new_blob": "332b64e0baf897175f207f22dc46daac50ebcf02",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [
+        {
+          "line": 73,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "a27de63b7bdc2ffa4d66537f918095807f6a2bfd1cd541d6e4d3afc3b42fb355"
+        },
+        {
+          "line": 195,
+          "column": 50,
+          "code": "E127",
+          "message": "continuation line over-indented for visual indent",
+          "fingerprint": "fa5052695606625a223409190bde2464a9d44eff51967389de3183882c1a47e5"
+        },
+        {
+          "line": 210,
+          "column": 50,
+          "code": "E127",
+          "message": "continuation line over-indented for visual indent",
+          "fingerprint": "3f04dd60cdd4408c96b1c15cac8a1d087d3931348e8f0479caf6dbbf951fbee7"
+        },
+        {
+          "line": 278,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (90 > 79 characters)",
+          "fingerprint": "dd0f4235dfb29edf727ee91cda0dbeefae405e422478475d53595f85c0499b26"
+        },
+        {
+          "line": 328,
+          "column": 80,
+          "code": "E501",
+          "message": "line too long (81 > 79 characters)",
+          "fingerprint": "5e87069651ca5c6f403f28efcb32332997f5de07d9ea7ab7b8a4a3f8da0f394b"
+        }
+      ],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 1,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base_geolocalize/test_googlemap_and_reverse.py",
+      "old_path": "tests/unit/base_geolocalize/test_googlemap_and_reverse.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "b86263a3a9734e0e6b59080f2d703b05bc3fcf2f",
+      "new_blob": "d1ed221db7fb65164519d371b85e184edf001e9b",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base_setup/test_extensions.py",
+      "old_path": "tests/unit/base_setup/test_extensions.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "1d90f50ab51e6aae1b721d63857d51bf31adab57",
+      "new_blob": "2b6cbce2f4d92c4c0ddab12e24afc7263d653e3d",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base_setup/test_res_config_settings.py",
+      "old_path": "tests/unit/base_setup/test_res_config_settings.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "14976f6268211df07ef70da7b1ae6d21ce13d410",
+      "new_blob": "ab48767f099fab60a943c11e172116db69607df7",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/base_vat/test_vies_and_iap.py",
+      "old_path": "tests/unit/base_vat/test_vies_and_iap.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "3259e96f14fd91c054cc5fdb15abc141adcd88ed",
+      "new_blob": "3c228e4bbb2b471bf4a9f5718c31e95716138b80",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/crm/test_crm_recordset_readers.py",
+      "old_path": "tests/unit/crm/test_crm_recordset_readers.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "600fd9fd7570d94c58634ebbf93ea8715928636b",
+      "new_blob": "a328026d8b3fdbe7465463f646f09cb59b450b1c",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/digest/test_digest_signals.py",
+      "old_path": "tests/unit/digest/test_digest_signals.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "fb22ff78716e32d5be1f11ddef023a8893edbad3",
+      "new_blob": "e9bbc88377a3158188f3a9e45745f0c4c2469e00",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/mail/test_mail_ir_mail_server.py",
+      "old_path": "tests/unit/mail/test_mail_ir_mail_server.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "f3d2fd4c5e476ffe3e5bb9a3329a7684c14600ef",
+      "new_blob": "f69739a85a030cb2136249f0f7a5ceb7429836f8",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/mail/test_mail_res_users_mail_server.py",
+      "old_path": "tests/unit/mail/test_mail_res_users_mail_server.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "2f86f57fedde2de7349e6f2034d860352f42e29b",
+      "new_blob": "21d38c9ee7f6127d40563825f4ddbbde6d223061",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/product/test_variant_generation.py",
+      "old_path": "tests/unit/product/test_variant_generation.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "eb6548e1cac8e7c35694de71ed34f3e5dbb93995",
+      "new_blob": "66eaa159b3aa9a31da837df6ebcf2f88fb93676e",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/web/test_res_config_settings.py",
+      "old_path": "tests/unit/web/test_res_config_settings.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "191332f55bd747bfd511c9e2c1de91a53fc1fdf2",
+      "new_blob": "91e6f24de386df43f21d5847d4d811671eff191a",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/website/test_website_b6.py",
+      "old_path": "tests/unit/website/test_website_b6.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "e2a746ba0b45f3023329545cf5b907fe2043ce8a",
+      "new_blob": "eb5e872656075980c1eaa6a2dbb188ff5372a670",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    },
+    {
+      "path": "tests/unit/website/test_website_configurator.py",
+      "old_path": "tests/unit/website/test_website_configurator.py",
+      "status": "M",
+      "old_mode": "100644",
+      "new_mode": "100644",
+      "old_blob": "3148a3335f9bb4b3a674d7598b9ce8272582fd91",
+      "new_blob": "0b66cae4dcbf7dbce68c831ff86b45c74ba33cce",
+      "inherited": [],
+      "introduced": [],
+      "corrected": [],
+      "invalidated_context": [],
+      "candidate_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "base_checks": {
+        "compilation_exit": 0,
+        "style_exit": 0,
+        "imports_exit": 0
+      },
+      "decision": "PASS"
+    }
+  ],
   "reasons": [],
   "increment_admission": "PASS",
   "global_style_compliance": "NOT_EVALUATED",
@@ -19,15 +4212,15 @@
   "integration": "NOT_EVALUATED",
   "acceptance": "NOT_EVALUATED",
   "activation": "EXPLICIT_INCREMENT_EVALUATION",
-  "base": "0d8ed4b4ef899da4340884f87a852954b9af3f0f",
+  "base": "d2d1540659edc753d1550311591a6f74eb155c2a",
   "candidate": {
-    "index_tree": "365d6d85512140554cdc8942a3091a0eb63a88fe",
-    "head": "0d8ed4b4ef899da4340884f87a852954b9af3f0f"
+    "index_tree": "669d30c80709b307f2d92f5c386635d073d90d88",
+    "head": "d2d1540659edc753d1550311591a6f74eb155c2a"
   },
   "verifiers": {
-    "/home/user/kaupamex-api-wt-mc2b/scripts/check_python_style_increment.py": "9d1cf3a3e90883d36fda4128bea9bf92322f993d6d3e290492a5217da74e8237",
-    "/home/user/kaupamex-api-wt-mc2b/scripts/check_no_lazy_imports.py": "278a21b0fcd8fc17b1103c09e7437f116767173b84168fb1991c98dad9fed223",
-    "/home/user/kaupamex-api-wt-mc2b/.venv/lib/python3.13/site-packages/pycodestyle.py": "a14c299bb9f2251f7327fce593e7986b3bbb472e07b5d6b8ce3f2a0750325c00"
+    "/home/user/kaupamex-api/scripts/check_python_style_increment.py": "9d1cf3a3e90883d36fda4128bea9bf92322f993d6d3e290492a5217da74e8237",
+    "/home/user/kaupamex-api/scripts/check_no_lazy_imports.py": "278a21b0fcd8fc17b1103c09e7437f116767173b84168fb1991c98dad9fed223",
+    "/home/user/kaupamex-api/.venv/lib/python3.13/site-packages/pycodestyle.py": "a14c299bb9f2251f7327fce593e7986b3bbb472e07b5d6b8ce3f2a0750325c00"
   },
   "python": "3.13.18 (main, Oct 26 2026, 14:08:19) [Clang 23.1.3 ]",
   "pycodestyle": "2.14.0",
@@ -36,6 +4229,6 @@
     "imports": "check_no_lazy_imports.find_misplaced_imports",
     "compilation": "compile(exec), SyntaxWarning treated as error"
   },
-  "python_scope": "NONE",
+  "python_scope": "CHANGED",
   "exit_code": 0
 }

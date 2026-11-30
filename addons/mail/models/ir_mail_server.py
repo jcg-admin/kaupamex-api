@@ -37,7 +37,6 @@ from django.db import models
 
 import fields
 from addons.base.models import ResUsers
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.mail.models.mail_alias_domain import MailAliasDomain
 from exceptions import UserError
 from orm import table_objects
@@ -142,7 +141,8 @@ def _get_personal_mail_servers_limit(self):
     bloquearlo.
     """
     with sudo():
-        value = SystemParameter.get_param(PERSONAL_LIMIT_PARAM)
+        value = env()['ir.config_parameter'].sudo().get_param(
+            PERSONAL_LIMIT_PARAM)
     return int(value or 0) or 30
 
 

@@ -107,7 +107,7 @@ from .properties_base_definition import PropertiesBaseDefinition
 from .properties_base_definition_mixin import PropertiesBaseDefinitionMixin
 from .decimal_precision import DecimalPrecision
 from .ir_config_parameter import (
-    _DEFAULT_PARAMETERS,
+    _default_parameters,
     SystemParameter,
 )
 from .assetsbundle import (
@@ -230,7 +230,7 @@ __all__ = [
     'SoftDeleteQuerySet',
     'SoftDeleteManager',
     'AllObjectsManager',
-    '_DEFAULT_PARAMETERS',
+    '_default_parameters',
     'SystemParameter',
     'IrLogging',
     'IrAttachment',

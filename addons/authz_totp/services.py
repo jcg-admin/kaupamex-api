@@ -18,7 +18,6 @@ from urllib.parse import quote, urlencode
 
 from django.utils import timezone
 
-from addons.base.models import SystemParameter
 from addons.authz_totp.models import TotpRecoveryCode, TotpSecret
 from addons.authz_totp.models.totp import (
     ALGORITHM,
@@ -27,6 +26,7 @@ from addons.authz_totp.models.totp import (
     TOTP,
     TOTP_SECRET_SIZE,
 )
+from orm.environments import env
 
 _logger = logging.getLogger(__name__)
 
@@ -39,7 +39,8 @@ PARAM_RECOVERY_COUNT = 'authz.totp_recovery_codes'
 
 
 def _issuer():
-    return str(SystemParameter.get_param(PARAM_ISSUER, 'Kaupamex'))
+    return str(env()['ir.config_parameter'].sudo().get_param(
+        PARAM_ISSUER, 'Kaupamex'))
 
 
 def _recovery_count():
@@ -47,7 +48,8 @@ def _recovery_count():
     Nº de códigos de recuperación a generar (L2, fallback 10 = default Odoo).
     """
     try:
-        n = int(SystemParameter.get_param(PARAM_RECOVERY_COUNT, '10'))
+        n = int(env()['ir.config_parameter'].sudo().get_param(
+            PARAM_RECOVERY_COUNT, '10'))
     except (TypeError, ValueError):
         n = 10
     return max(1, n)

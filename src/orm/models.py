@@ -1630,24 +1630,16 @@ class BaseUrlMixin:
         Por defecto devuelve el parámetro ``web.base.url``, pero un modelo
         puede sobreescribirla.
 
-        ≙ ``get_base_url`` (``odoo19c: models.py:3985``). Tres notas de
-        forma, ninguna recorta el contrato:
-
-        - La fuente valida ``len(self) > 1`` porque allá el receptor es un
-          conjunto de registros; aquí es una instancia y esa rama no tiene
-          forma que tomar.
-        - El ``sudo()`` de la fuente tampoco: ``get_param`` es un
-          ``classmethod`` que lee sin pasar por reglas de fila.
-        - El ``self.env['ir.config_parameter']`` de la fuente es una consulta
-          al registro, tardía a propósito; aquí es
-          ``registry.model_by_name('ir.config_parameter')``, que es como este
-          mismo archivo ya alcanza a ``ir.fields.converter``. Importarlo al
-          top invertiría la capa: ``orm`` no depende de ``addons``.
+        ≙ ``get_base_url`` (``odoo19c: models.py:3985-3995``). La fuente
+        valida ``len(self) > 1`` porque allá el receptor es un conjunto de
+        registros; aquí es una instancia y esa rama no tiene forma que tomar.
+        La lectura es la de la fuente: el recordset de
+        ``ir.config_parameter`` del entorno, bajo ``sudo()``, porque su ACL
+        sólo admite ``group_system``.
 
         :return: la URL base de este registro
         """
-        parameters = registry.model_by_name('ir.config_parameter')
-        return parameters.get_param('web.base.url') if parameters else None
+        return env()['ir.config_parameter'].sudo().get_param('web.base.url')
 
 
 class ArchiveMixin:

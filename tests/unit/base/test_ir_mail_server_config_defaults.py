@@ -14,6 +14,7 @@ from addons.base.models.ir_mail_server import (
     DEFAULT_FROM_FILTER_PARAM,
     IrMailServer,
 )
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
 
@@ -32,5 +33,6 @@ def test_the_filter_falls_back_to_the_config_value():
 
 @override_settings(EMAIL_FROM_FILTER='kaupamex.mx')
 def test_the_system_parameter_wins_over_the_config_value():
-    SystemParameter.set_param(DEFAULT_FROM_FILTER_PARAM, 'otra.mx')
+    env()['ir.config_parameter'].sudo().set_param(
+        DEFAULT_FROM_FILTER_PARAM, 'otra.mx')
     assert IrMailServer._get_default_from_filter() == 'otra.mx'

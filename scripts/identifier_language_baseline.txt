@@ -2947,6 +2947,7 @@ tests/unit/base/test_site_config_settings_form.py::TestEscrituraLlegaASuDestino
 tests/unit/base/test_site_config_settings_form.py::TestFormularioNoEsTabla
 tests/unit/base/test_site_config_settings_form.py::TestValoresPorDefecto
 tests/unit/base/test_site_config_settings_form.py::antes
+tests/unit/base/test_site_config_settings_form.py::iva_rate
 tests/unit/base/test_site_config_settings_form.py::test_aplicar_escribe_el_parametro
 tests/unit/base/test_site_config_settings_form.py::test_cada_dominio_es_independiente
 tests/unit/base/test_site_config_settings_form.py::test_default_iva_rate_is_16_percent

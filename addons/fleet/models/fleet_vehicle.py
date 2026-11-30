@@ -82,12 +82,13 @@ from datetime import date
 import fields
 import models
 
-from addons.base.models import SystemParameter, TimeStampedModel
+from addons.base.models import TimeStampedModel
 from addons.mail.models import MailThread
 
 from .fleet_vehicle_assignation_log import FleetVehicleAssignationLog
 from .fleet_vehicle_model import FUEL_TYPES
 from .fleet_vehicle_odometer import FleetVehicleOdometer
+from orm.environments import env
 
 # Mapeo modelo → vehículo para sync_fields_from_model (Odoo
 # MODEL_FIELDS_TO_VEHICLE). Algunos campos no comparten nombre exacto:
@@ -532,7 +533,8 @@ class FleetVehicle(models.BaseModel, MailThread, TimeStampedModel):
         if not latest or self.contract_renewal_overdue:
             return False
         delay = int(
-            SystemParameter.get_param('fleet.delay_alert_contract', default=30)
+            env()['ir.config_parameter'].sudo().get_param(
+                'fleet.delay_alert_contract', default=30)
         )
         return (latest.expiration_date - date.today()).days < delay
 

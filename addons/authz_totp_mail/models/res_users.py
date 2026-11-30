@@ -72,9 +72,9 @@ from addons.authz_totp.models.auth_totp import (
     AuthTotpDevice,
 )
 from addons.authz_totp.models.totp import TOTP, hotp
-from addons.base.models import SystemParameter
 from addons.mail.models.email_executor import dispatch_email
 from addons.mail.models.mail_template import MailTemplate
+from orm.environments import env as current_env
 
 _logger = logging.getLogger(__name__)
 
@@ -202,7 +202,8 @@ def totp_mail_policy_applies(user):
     ``ResUsers._is_internal()`` — el eje interno/portal real, resuelto por el
     ``user_type`` de los grupos (antes era el proxy ``partner.employee``).
     """
-    policy = SystemParameter.get_param(PARAM_TOTP_POLICY, '')
+    policy = current_env()['ir.config_parameter'].sudo().get_param(
+        PARAM_TOTP_POLICY, '')
     if policy == 'all_required':
         return True
     if policy == 'employee_required':
@@ -355,7 +356,8 @@ def apply_authz_totp_mail_res_users_extensions():
 def get_totp_invite_url():
     """≙ ``get_totp_invite_url`` (res_users.py:93-94), como config L2."""
     return str(
-        SystemParameter.get_param(PARAM_INVITE_URL, '/account/security')
+        current_env()['ir.config_parameter'].sudo().get_param(
+            PARAM_INVITE_URL, '/account/security')
     )
 
 

@@ -42,7 +42,8 @@ from exceptions import AccessDenied, UserError
 
 from addons.authz_oauth.models.oauth_provider import OauthProvider
 from addons.authz_signup.models.policy import signup_open
-from addons.base.models import SystemParameter, TimeStampedModel
+from addons.base.models import TimeStampedModel
+from orm.environments import env
 
 _logger = logging.getLogger(__name__)
 
@@ -114,7 +115,8 @@ def _parse_bearer_challenge(header):
 
 def _auth_oauth_rpc(endpoint, access_token):
     """≙ ``_auth_oauth_rpc`` (res_users.py:47-60)."""
-    if SystemParameter.get_param(PARAM_AUTHORIZATION_HEADER, ''):
+    if env()['ir.config_parameter'].sudo().get_param(
+            PARAM_AUTHORIZATION_HEADER, ''):
         response = requests.get(
             endpoint,
             headers={'Authorization': 'Bearer %s' % access_token},

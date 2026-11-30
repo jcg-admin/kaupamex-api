@@ -143,6 +143,7 @@ from django.http import HttpResponse, HttpResponseRedirect
 from django.utils.html import escape
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from lxml import etree, html
+from orm.environments import env
 from orm.registry import model_by_name
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import NotFound, ParseError
@@ -762,7 +763,7 @@ class HTML_Editor:
             }
         """
         attachments = []
-        ICP = model_by_name('ir.config_parameter')
+        ICP = env()['ir.config_parameter'].sudo()
         library_endpoint = ICP.get_param('html_editor.media_library_endpoint',
                                          DEFAULT_LIBRARY_ENDPOINT)
 
@@ -988,7 +989,7 @@ class HTML_Editor:
         Se conserva la lectura de los dos parámetros del sistema —que sí
         existen— para que el día del sucesor sólo falte la llamada.
         """
-        IrConfigParameter = model_by_name('ir.config_parameter')
+        IrConfigParameter = env()['ir.config_parameter'].sudo()
         olg_api_endpoint = IrConfigParameter.get_param(
             'html_editor.olg_api_endpoint', DEFAULT_OLG_ENDPOINT)
         database_id = IrConfigParameter.get_param('database.uuid')
@@ -1123,7 +1124,7 @@ class HTML_Editor:
 
     def media_library_search(self, request, **params):
         """≙ ``media_library_search`` (``odoo19c: :750-758``)."""
-        ICP = model_by_name('ir.config_parameter')
+        ICP = env()['ir.config_parameter'].sudo()
         endpoint = ICP.get_param('html_editor.media_library_endpoint',
                                  DEFAULT_LIBRARY_ENDPOINT)
         params['dbuuid'] = ICP.get_param('database.uuid')
@@ -1252,7 +1253,8 @@ def add_data_endpoint(request):
         width=payload.get('width', 0), height=payload.get('height', 0),
         res_id=payload.get('res_id', False),
         res_model=payload.get('res_model', 'ir.ui.view'))
-    status = 400 if isinstance(result, dict) and 'codigo_error' in result else 200
+    status = (400 if isinstance(result, dict) and 'codigo_error' in result
+              else 200)
     return Response(result, status=status)
 
 
@@ -1273,7 +1275,8 @@ def add_url_endpoint(request):
 @api_view(['POST'])
 @require_capability('html_editor.attachment.create')
 def modify_image_endpoint(request, attachment_id):
-    """≙ ``@http.route('/html_editor/modify_image/<model(...):attachment>')``."""
+    """≙ ``@http.route('/html_editor/modify_image/<model(...):attachment>')``.
+    """
     IrAttachment = model_by_name('ir.attachment')
     attachment = IrAttachment.objects.filter(pk=attachment_id).first()
     if attachment is None:
@@ -1411,6 +1414,7 @@ def link_preview_metadata_internal_endpoint(request):
 @api_view(['POST'])
 @require_capability('html_editor.attachment.view')
 def media_library_search_endpoint(request):
-    """≙ ``@http.route(['/html_editor/media_library_search'], auth='user')``."""
+    """≙ ``@http.route(['/html_editor/media_library_search'],
+    auth='user')``."""
     return Response(_CONTROLLER.media_library_search(
         request, **{k: v for k, v in request.data.items()}))

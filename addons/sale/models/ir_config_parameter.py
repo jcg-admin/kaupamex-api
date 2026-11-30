@@ -24,10 +24,9 @@ Un mecanismo que fije el orden no puede replicar los tres; por eso
 :func:`~orm.method_chain.wrap_method` entrega la implementación previa en la
 mano, que es lo que ``super()`` es.
 
-Divergencia de mecanismo declarada (no símbolo omitido): el ``self.filtered``
-de la fuente recorre un **recordset**, y aquí ``create`` recibe la lista de
-instancias recién creadas mientras ``write``/``unlink`` operan sobre **una**.
-:func:`_sale_sync_linked_crons` acepta las dos formas por eso.
+Los tres enganches reciben un **recordset**, como en la fuente, desde que
+``ir.config_parameter`` hereda ``BaseModel``; :func:`_sale_sync_linked_crons`
+lo filtra con ``filtered``, igual que allá.
 """
 
 from addons.base.models.ir_model import IrModelData
@@ -42,34 +41,28 @@ from tools.misc import str2bool
 _inherit = 'ir.config_parameter'
 
 
-def create(cls, previous, vals_list, using=None):
+def create(cls, previous, vals_list):
     """≙ ``create`` (``odoo19c: :12-15``) — ``@api.model_create_multi``.
 
-    Delega primero y sincroniza sobre lo creado, igual que la fuente. El
-    ``using`` viaja tal cual: el ``create`` de ``SystemParameter`` lo declara y
-    la sincronización tiene que leer la misma base.
+    Delega primero y sincroniza sobre lo creado, igual que la fuente.
     """
-    configs = (
-        previous(vals_list)
-        if using is None
-        else previous(vals_list, using=using)
-    )
+    configs = previous(vals_list)
     _sale_sync_linked_crons(configs)
     return configs
 
 
-def write(self, previous, vals, using=None):
+def write(self, previous, vals):
     """≙ ``write`` (``odoo19c: :17-20``).
 
     Delega primero —el valor nuevo tiene que estar escrito para que la tarea
     lo lea— y sincroniza después.
     """
-    result = previous(vals) if using is None else previous(vals, using=using)
+    result = previous(vals)
     _sale_sync_linked_crons(self)
     return result
 
 
-def unlink(self, previous, using=None):
+def unlink(self, previous):
     """≙ ``unlink`` (``odoo19c: :22-24``).
 
     Sincroniza **antes** de delegar, con ``unlink=True``: después de borrar la
@@ -78,7 +71,7 @@ def unlink(self, previous, using=None):
     explícito.
     """
     _sale_sync_linked_crons(self, unlink=True)
-    return previous() if using is None else previous(using=using)
+    return previous()
 
 
 def _sale_sync_linked_crons(configs, unlink=False):
@@ -87,17 +80,13 @@ def _sale_sync_linked_crons(configs, unlink=False):
     Sincroniza el ``active`` de las tareas periódicas de ventas según el
     parámetro que las gobierna.
 
-    :param configs: una instancia de ``ir.config_parameter`` o un iterable de
-        ellas. La fuente recibe siempre un recordset y filtra con
-        ``self.filtered``; aquí las dos formas llegan según el enganche que
-        llame, y se normalizan.
+    :param configs: el recordset de ``ir.config_parameter`` que se crea,
+        escribe o borra — el ``self`` de la fuente.
     :param bool unlink: si la sincronización viene de un borrado. Entonces la
         tarea se apaga, sin consultar el valor.
     """
     mapping = _get_param_cron_mapping()
-    for config in _as_iterable(configs):
-        if config.key not in mapping:
-            continue
+    for config in configs.filtered(lambda c: c.key in mapping):
         linked_cron = _resolve_cron(mapping[config.key])
         if linked_cron is None:
             # ≙ ``raise_if_not_found=False`` (``odoo19c: :35``): la tarea puede
@@ -115,18 +104,6 @@ def _get_param_cron_mapping():
     conserva por eso, no porque el cuerpo lo necesite.
     """
     return const.PARAM_CRON_MAPPING
-
-
-def _as_iterable(configs):
-    """Un recordset o una instancia suelta, siempre como iterable.
-
-    La fuente no lo necesita —``self`` siempre es un recordset— y aquí sí: el
-    ``create`` portado devuelve una lista y ``write``/``unlink`` operan sobre
-    una instancia. Es la divergencia de mecanismo declarada en la cabecera.
-    """
-    if configs is None:
-        return ()
-    return configs if isinstance(configs, (list, tuple, set)) else (configs,)
 
 
 def _resolve_cron(xmlid):

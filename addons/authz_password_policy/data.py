@@ -2,7 +2,7 @@
 
 En Odoo los defaults del módulo viven en ``data/*.xml`` y se re-aplican en cada
 *install/update* del addon. Aquí el spec vive en este módulo y lo consumen dos
-lados, igual que ``base._DEFAULT_PARAMETERS`` (``base/0002``):
+lados, igual que ``base._default_parameters`` (``base/0002``):
 
 - la **data-migration** ``0001_seed_password_minlength`` (arranque de la BD),
   que

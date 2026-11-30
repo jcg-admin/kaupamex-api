@@ -10,8 +10,8 @@ caliente y sembrado por la migración de datos de ``addons.base``.
 import pytest
 
 from addons.authz.services import _reauth_ttl
-from addons.base.models import SystemParameter
 from orm.registry import clear_cache
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
 
@@ -26,7 +26,7 @@ def _clear_param_cache(db):
     data-migration, así que ``test_lee_el_default_sembrado`` sería
     order-dependent sin restaurar la fila sembrada."""
     clear_cache('stable')
-    SystemParameter.seed()
+    env()['ir.config_parameter'].sudo().seed()
     yield
     clear_cache('stable')
 
@@ -36,23 +36,26 @@ class TestReauthTtl:
         # 0003_seed_business_keys siembra 'authz.reauth_ttl' = '900'
         # (equivalente al viejo AUTHZ_REAUTH_TTL default=900).
         assert _reauth_ttl() == 900
-        assert SystemParameter.get_param('authz.reauth_ttl') == '900'
+        assert env()['ir.config_parameter'].sudo().get_param(
+            'authz.reauth_ttl') == '900'
 
     def test_honra_el_valor_sobreescrito_via_set_param(self):
-        SystemParameter.set_param('authz.reauth_ttl', '120')
+        env()['ir.config_parameter'].sudo().set_param(
+            'authz.reauth_ttl', '120')
         assert _reauth_ttl() == 120
 
     def test_devuelve_int_no_str(self):
-        SystemParameter.set_param('authz.reauth_ttl', '300')
+        env()['ir.config_parameter'].sudo().set_param(
+            'authz.reauth_ttl', '300')
         ttl = _reauth_ttl()
         assert isinstance(ttl, int)
         assert ttl == 300
 
     def test_valor_vacio_cae_al_default_del_llamado(self):
-        # 'authz.reauth_ttl' está en _DEFAULT_PARAMETERS -> protegida contra
+        # 'authz.reauth_ttl' está en _default_parameters -> protegida contra
         # borrado/renombrado (H-CFG-IMPL-01); no se puede simular "ausente"
         # con delete. Un valor vacío sí es editable y activa el quirk
         # ``or default`` (H-CFG-IMPL-03): cae al default explícito de
         # _reauth_ttl (900), no a un default de settings.
-        SystemParameter.set_param('authz.reauth_ttl', '')
+        env()['ir.config_parameter'].sudo().set_param('authz.reauth_ttl', '')
         assert _reauth_ttl() == 900

@@ -189,9 +189,10 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from addons.authz.services import is_superadmin, resolve_capabilities
-from addons.base.models import IrUiMenu, SystemParameter
+from addons.base.models import IrUiMenu
 from modules.module import Manifest
 from tools.misc import str2bool
+from orm.environments import env
 
 _TAGS = ['web-manifest']
 
@@ -283,7 +284,7 @@ def _get_webmanifest(request):
         else _DEFAULT_THEME_COLOR
     )
     return {
-        'name': SystemParameter.get_param(
+        'name': env()['ir.config_parameter'].sudo().get_param(
             'web.web_app_name', default='Kaupamex'),
         'scope': '/admin',
         'start_url': '/admin',

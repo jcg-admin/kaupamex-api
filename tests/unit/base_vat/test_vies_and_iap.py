@@ -8,7 +8,6 @@ credenciales, la elección de endpoint, la consulta al proxy —con el
 import pytest
 import requests
 
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.res_company import ResCompany
 from addons.base.models.res_country import ResCountry
 from addons.base.models.res_partner import ResPartner
@@ -160,7 +159,8 @@ def test_iap_credentials_are_created_once_and_then_reused():
     assert primero == segundo
     assert all(primero), 'ninguno de los dos puede venir vacío'
     assert (
-        SystemParameter.get_param(vat.IAP_CLIENT_IDENTIFIER_PARAM)
+        env()['ir.config_parameter'].sudo().get_param(
+            vat.IAP_CLIENT_IDENTIFIER_PARAM)
         == primero[0]
     )
 
@@ -180,7 +180,7 @@ def test_iap_endpoint_rejects_a_third_party_host():
     Es el control que discrimina de verdad: sin esa guarda, el parámetro haría
     que las consultas de VAT salieran al host que alguien escribiera ahí.
     """
-    SystemParameter.set_param(
+    env()['ir.config_parameter'].sudo().set_param(
         vat.IAP_ENDPOINT_PARAM, 'https://ejemplo.invalid'
     )
     with pytest.raises(ValidationError):
@@ -238,7 +238,8 @@ class _Reply:
 def _partner_with_vat(value):
     """Un partner con VAT, en una base con ``web.base.url``: la fuente la
     siembra al crear la base (``_default_parameters``)."""
-    SystemParameter.set_param('web.base.url', 'https://kaupamex.test')
+    env()['ir.config_parameter'].sudo().set_param(
+        'web.base.url', 'https://kaupamex.test')
     return ResPartner.objects.create(name='Partner VIES', vat=value)
 
 
@@ -261,8 +262,9 @@ def test_check_vies_iap_posts_a_signed_webhook_token(monkeypatch):
     expected_url = 'https://kaupamex.test/base_vat/1/webhook_update_vies'
     assert sent['data']['webhook_url'] == expected_url
     token = sent['data']['webhook_token']
-    assert verify_hash_signed(env(), 'vies_check', token) == 'BE0477472701'
-    assert verify_hash_signed(env(), 'otro', token) is None
+    su_env = env()(su=True)
+    assert verify_hash_signed(su_env, 'vies_check', token) == 'BE0477472701'
+    assert verify_hash_signed(su_env, 'otro', token) is None
 
 
 def test_check_vies_iap_reports_fault_when_the_proxy_fails(monkeypatch):

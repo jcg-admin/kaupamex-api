@@ -193,12 +193,12 @@ import models
 from addons.account_edi_proxy_client.models.account_edi_proxy_user import (
     AccountEdiProxyUser,
 )
-from addons.base.models import SystemParameter
 from addons.base.models.res_company import ResCompany
 from exceptions import ValidationError
 from orm.method_chain import chain_method
 from orm.model_classes import add_field_if_absent
 from tools.translate import _
+from orm.environments import env
 
 _logger = logging.getLogger(__name__)
 
@@ -672,7 +672,8 @@ def _get_peppol_edi_mode(self, temporary_eas=False):
     BLOQUEADO por ``account_edi_ubl_cii``, así que aquí sólo pesa el
     argumento — que es por donde el llamador lo pasa durante el alta.
     """
-    config_param = SystemParameter.get_param(PARAM_EDI_MODE, '')
+    config_param = env()['ir.config_parameter'].sudo().get_param(
+        PARAM_EDI_MODE, '')
     peppol_user = self.account_peppol_edi_user
     demo_if_demo_identifier = 'demo' if temporary_eas == 'odemo' else False
     return (demo_if_demo_identifier

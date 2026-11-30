@@ -7,7 +7,6 @@ instalación misma: que ``ready()`` haya colgado lo que declara.
 
 import pytest
 
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.res_groups import ResGroups
 from addons.base.models.res_users import ResUsers
 from addons.base_setup.controllers.kpi import _get_kpi_providers
@@ -17,6 +16,7 @@ from addons.base_setup.models.res_config_settings import SHOW_EFFECT_PARAM
 from addons.base_setup.models.res_users import DISCUSS_REQUIRED_MESSAGE
 from exceptions import UserError
 from orm.registry import clear_cache
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
 
@@ -76,7 +76,7 @@ class TestIrHttpSessionInfo:
         assert IrHttp._meta.abstract is True
 
     def test_an_internal_user_gets_the_flag(self, internal_user):
-        SystemParameter.set_param(SHOW_EFFECT_PARAM, '1')
+        env()['ir.config_parameter'].sudo().set_param(SHOW_EFFECT_PARAM, '1')
         assert IrHttp.session_info(internal_user, {})['show_effect'] is True
 
     def test_the_flag_is_false_when_the_parameter_is_absent(
@@ -94,11 +94,11 @@ class TestIrHttpSessionInfo:
         """
         outsider = ResUsers.objects.create_user(
             login='sin-interno@kaupamex.mx', group_ids=[])
-        SystemParameter.set_param(SHOW_EFFECT_PARAM, '1')
+        env()['ir.config_parameter'].sudo().set_param(SHOW_EFFECT_PARAM, '1')
         assert 'show_effect' not in IrHttp.session_info(outsider, {})
 
     def test_an_anonymous_caller_gets_no_flag(self):
-        SystemParameter.set_param(SHOW_EFFECT_PARAM, '1')
+        env()['ir.config_parameter'].sudo().set_param(SHOW_EFFECT_PARAM, '1')
         assert 'show_effect' not in IrHttp.session_info(None, {})
 
     def test_the_body_is_returned_untouched_for_an_anonymous_caller(self):

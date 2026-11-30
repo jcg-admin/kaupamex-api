@@ -77,7 +77,6 @@ importa de este módulo. Una sola declaración; sólo se invierte la dirección.
 
 import logging
 
-from django.apps import apps as django_apps
 from django.db.models import F
 from django.db.models.functions import Length
 from django.db.models.lookups import Exact
@@ -90,7 +89,7 @@ from addons.base.models.res_users import (
     _ResUsersApikeysBase,
     index_name_for,
 )
-from orm.environments import get_current_user
+from orm.environments import env, get_current_user
 
 _logger = logging.getLogger(__name__)
 
@@ -197,7 +196,7 @@ class AuthTotpDevice(models.BaseModel, _ResUsersApikeysBase):
         ``sudo()`` no tiene receptor aquí: el parámetro de sistema no está
         gateado por capacidad al leerlo.
         """
-        icp = django_apps.get_model('base', 'SystemParameter')
+        icp = env()['ir.config_parameter'].sudo()
         try:
             nbr_days = int(
                 icp.get_param(

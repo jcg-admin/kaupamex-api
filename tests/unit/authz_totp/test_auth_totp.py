@@ -34,9 +34,9 @@ from addons.authz_totp.models.auth_totp import (
     AuthTotpDevice,
     revoke_all_devices,
 )
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.res_users import ResUsersApikeys
 from orm.environments import user_scope
+from orm.environments import env
 
 User = get_user_model()
 
@@ -176,7 +176,7 @@ def test_the_default_age_is_ninety_days_in_seconds():
 
 
 def test_the_parameter_overrides_the_default():
-    SystemParameter.set_param(PARAM, '7')
+    env()['ir.config_parameter'].sudo().set_param(PARAM, '7')
 
     assert AuthTotpDevice._get_trusted_device_age() == 7 * 86400
 
@@ -189,7 +189,7 @@ def test_an_invalid_value_falls_back_to_the_default(bad):
     Un valor no numérico (``ValueError``) y uno ``<= 0`` degradan a 90 días.
     Los tres casos entran por caminos distintos y salen por el mismo.
     """
-    SystemParameter.set_param(PARAM, bad)
+    env()['ir.config_parameter'].sudo().set_param(PARAM, bad)
 
     assert AuthTotpDevice._get_trusted_device_age() == (
         TRUSTED_DEVICE_AGE_DAYS * 86400

@@ -170,8 +170,8 @@ from tools.float_utils import float_compare, float_round
 from tools.safe_eval import safe_eval
 from tools.translate import _
 
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.sales_team.models.crm_team import CrmTeam
+from orm.environments import env
 
 logger = logging.getLogger(__name__)
 
@@ -489,9 +489,11 @@ def _allocate_leads(cls, teams, creation_delta_days=7):
     módulo sobre el punto de guardado.
     """
     bundle_hours_delay = float(
-        SystemParameter.get_param('crm.assignment.delay', default=0) or 0)
+        env()['ir.config_parameter'].sudo().get_param(
+            'crm.assignment.delay', default=0) or 0)
     bundle_commit_size = int(
-        SystemParameter.get_param('crm.assignment.commit.bundle', 100) or 100)
+        env()['ir.config_parameter'].sudo().get_param(
+            'crm.assignment.commit.bundle', 100) or 100)
     Lead = _lead_model()
 
     max_create_dt = timezone.now() - datetime.timedelta(hours=bundle_hours_delay)
@@ -629,7 +631,8 @@ def _assign_and_convert_leads(cls, teams, force_quota=False):
     Lead = _lead_model()
     result_data = {}
     commit_bundle_size = int(
-        SystemParameter.get_param('crm.assignment.commit.bundle', 100) or 100)
+        env()['ir.config_parameter'].sudo().get_param(
+            'crm.assignment.commit.bundle', 100) or 100)
     teams_with_members = [t for t in teams if t.crm_team_member_ids.exists()]
     if not teams_with_members:
         return result_data

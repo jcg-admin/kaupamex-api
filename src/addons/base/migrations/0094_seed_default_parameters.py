@@ -1,10 +1,10 @@
-"""Siembra ``_DEFAULT_PARAMETERS`` — ≙ el ``post_init`` de ``base``.
+"""Siembra ``_default_parameters`` — ≙ el ``post_init`` de ``base``.
 
 La fuente llama ``env['ir.config_parameter'].init(force=True)`` al instalar
 ``base`` (``odoo19c: odoo/addons/base/__init__.py:9-11``). Aquí nadie lo
 llamaba fuera de ``tests/conftest.py``: medido sobre una base creada sólo con
 ``migrate``, ``system_parameter`` tenía los 15 parámetros de addon y ninguno
-de ``_DEFAULT_PARAMETERS`` — sin ``database.secret``, ``tools.misc.hmac`` no
+de ``_default_parameters`` — sin ``database.secret``, ``tools.misc.hmac`` no
 puede firmar. Es la forma de H-API-263: la migración del spec se perdió y sólo
 sobrevivió ``seed()``.
 
@@ -17,14 +17,14 @@ pisar.
 
 from django.db import migrations
 
-from addons.base.models.ir_config_parameter import _DEFAULT_PARAMETERS
+from addons.base.models.ir_config_parameter import _default_parameters
 
 
 def seed(apps, schema_editor):
     """Crea las claves ausentes del spec sobre el modelo histórico."""
     SystemParameter = apps.get_model('base', 'SystemParameter')
     alias = schema_editor.connection.alias
-    for key, func in _DEFAULT_PARAMETERS.items():
+    for key, func in _default_parameters.items():
         if not SystemParameter.objects.using(alias).filter(key=key).exists():
             SystemParameter.objects.using(alias).create(
                 key=key, value=str(func()))

@@ -28,8 +28,8 @@ Divergencias declaradas
   ``account.use_invoice_terms``, mismo nombre.
 """
 
-from addons.base.models import SystemParameter
 from tools.misc import str2bool
+from orm.environments import env
 
 
 def sitemap_terms(qs, company):
@@ -38,7 +38,8 @@ def sitemap_terms(qs, company):
     bloqueado, ver el docstring del módulo)."""
     if qs and qs.lower() not in '/terms':
         return
-    use_invoice_terms = SystemParameter.get_param('account.use_invoice_terms')
+    use_invoice_terms = env()['ir.config_parameter'].sudo().get_param(
+        'account.use_invoice_terms')
     if use_invoice_terms and str2bool(str(use_invoice_terms), default=False):
         yield {'loc': '/terms'}
 
@@ -51,7 +52,7 @@ class TermsController:
         """≙ ``GET /terms`` — el contexto de la página, o ``None`` si los
         términos por página no están activos (≙ el ``http_error`` de la
         referencia)."""
-        use_invoice_terms = SystemParameter.get_param(
+        use_invoice_terms = env()['ir.config_parameter'].sudo().get_param(
             'account.use_invoice_terms'
         )
         active = bool(use_invoice_terms) and str2bool(

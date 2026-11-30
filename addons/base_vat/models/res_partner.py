@@ -249,7 +249,6 @@ from stdnum.exceptions import InvalidChecksum, InvalidFormat
 from stdnum.util import clean
 
 import fields
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.ir_module import IrModule
 from addons.base.models.res_company import ResCompany
 from addons.base.models.res_country import ResCountry
@@ -487,17 +486,20 @@ def _get_iap_vies_credentials(self):
     transacción que este stack no gestiona. La relectura tras el alta —la
     guarda de concurrencia de la fuente— sí se conserva.
     """
-    identifier = SystemParameter.get_param(IAP_CLIENT_IDENTIFIER_PARAM)
-    token = SystemParameter.get_param(IAP_CLIENT_TOKEN_PARAM)
+    identifier = env()['ir.config_parameter'].sudo().get_param(
+        IAP_CLIENT_IDENTIFIER_PARAM)
+    token = env()['ir.config_parameter'].sudo().get_param(
+        IAP_CLIENT_TOKEN_PARAM)
     if identifier and token:
         return identifier, token
 
     identifier = str(uuid.uuid4())
     token = secrets.token_urlsafe()
-    SystemParameter.set_param(IAP_CLIENT_IDENTIFIER_PARAM, identifier)
-    SystemParameter.set_param(IAP_CLIENT_TOKEN_PARAM, token)
-    return (SystemParameter.get_param(IAP_CLIENT_IDENTIFIER_PARAM),
-            SystemParameter.get_param(IAP_CLIENT_TOKEN_PARAM))
+    params = env()['ir.config_parameter'].sudo()
+    params.set_param(IAP_CLIENT_IDENTIFIER_PARAM, identifier)
+    params.set_param(IAP_CLIENT_TOKEN_PARAM, token)
+    return (params.get_param(IAP_CLIENT_IDENTIFIER_PARAM),
+            params.get_param(IAP_CLIENT_TOKEN_PARAM))
 
 
 def _get_iap_vies_endpoint(self):
@@ -509,7 +511,8 @@ def _get_iap_vies_endpoint(self):
     """
     prod, test = IAP_VIES_ENDPOINTS
     default_endpoint = test if _base_vat_module_is_demo() else prod
-    endpoint = SystemParameter.get_param(IAP_ENDPOINT_PARAM, default_endpoint)
+    endpoint = env()['ir.config_parameter'].sudo().get_param(
+        IAP_ENDPOINT_PARAM, default_endpoint)
     if endpoint not in IAP_VIES_ENDPOINTS:
         raise ValidationError(_('Invalid IAP VIES endpoint'))
     return endpoint
@@ -550,14 +553,15 @@ def _check_vies_iap(self):
     endpoint = self._get_iap_vies_endpoint()
     client_identifier, client_token = self._get_iap_vies_credentials()
     with sudo():
-        webhook_token = hash_sign(env(), 'vies_check', self.vat,
+        webhook_token = hash_sign(env()(su=True), 'vies_check', self.vat,
                                   expiration_hours=24 * 7)
     try:
         req = requests.post(
             endpoint + '/api/vies/1/check_validity',
             data={
                 "vat": self.vat,
-                "db_uuid": SystemParameter.get_param('database.uuid'),
+                "db_uuid": env()['ir.config_parameter'].sudo().get_param(
+                    'database.uuid'),
                 "client_identifier": client_identifier,
                 "client_token": client_token,
                 "webhook_url": (self.get_base_url()
@@ -602,7 +606,8 @@ def _check_vies_update_iap(self):
         req = requests.post(
             self._get_iap_vies_endpoint() + '/api/vies/1/check_update',
             data={
-                "db_uuid": SystemParameter.get_param('database.uuid'),
+                "db_uuid": env()['ir.config_parameter'].sudo().get_param(
+                    'database.uuid'),
                 "client_identifier": client_identifier,
                 "client_token": client_token,
             },

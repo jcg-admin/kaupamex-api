@@ -95,7 +95,7 @@ import fields
 import models
 from exceptions import UserError
 
-from addons.base.models import SystemParameter, _reject_hierarchy_cycle
+from addons.base.models import _reject_hierarchy_cycle
 from orm.environments import env
 from orm.models import _parent_store_update
 from orm.registry import clear_cache
@@ -317,7 +317,8 @@ class AccountAnalyticPlan(models.BaseModel, models.RecordLoaderMixin):
         """≙ ``__get_all_plans``
         (``odoo19c: addons/analytic/models/analytic_plan.py:104-110``)."""
         project_plan = self.browse(int(
-            SystemParameter.get_param('analytic.project_plan', 0) or 0))
+            env()['ir.config_parameter'].sudo().get_param(
+                'analytic.project_plan', 0) or 0))
         if not project_plan:
             raise UserError(_(
                 "A 'Project' plan needs to exist and its id needs to be set "

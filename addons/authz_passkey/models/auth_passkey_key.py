@@ -45,7 +45,8 @@ import fields
 import models
 from exceptions import AccessDenied
 
-from addons.base.models import SystemParameter, TimeStampedModel
+from addons.base.models import TimeStampedModel
+from orm.environments import env
 
 _logger = logging.getLogger(__name__)
 
@@ -56,7 +57,8 @@ SESSION_CHALLENGE_KEY = 'webauthn_challenge'
 def _base_url(request):
     """``get_base_url()`` de la referencia: el param ``web.base.url`` manda;
     sin él, el origen de la petición."""
-    configured = str(SystemParameter.get_param(PARAM_BASE_URL, '') or '')
+    configured = str(env()['ir.config_parameter'].sudo().get_param(
+        PARAM_BASE_URL, '') or '')
     if configured:
         return configured
     return request.build_absolute_uri('/').rstrip('/')

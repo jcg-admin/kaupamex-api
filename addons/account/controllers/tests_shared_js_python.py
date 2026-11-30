@@ -19,7 +19,7 @@ como dict (el SPA los consume directo).
 
 import json
 
-from addons.base.models import SystemParameter
+from orm.environments import env
 
 #: El parámetro que transporta los casos/resultados — mismo nombre que la
 #: referencia usa en ambas rutas.
@@ -33,11 +33,13 @@ class TestsSharedJsPython:
         """≙ ``GET /account/init_tests_shared_js_python`` — los casos
         guardados, como ``props`` (divergencia QWeb declarada en el
         docstring del módulo)."""
-        tests = json.loads(SystemParameter.get_param(_PARAM_KEY, '[]'))
+        tests = json.loads(env()['ir.config_parameter'].sudo().get_param(
+            _PARAM_KEY, '[]'))
         return {'props': {'tests': tests}}
 
     def route_post_tests_shared_js_python(self, request, results):
         """≙ ``POST /account/post_tests_shared_js_python`` — persiste los
         resultados del lado JS."""
-        SystemParameter.set_param(_PARAM_KEY, json.dumps(results or []))
+        env()['ir.config_parameter'].sudo().set_param(
+            _PARAM_KEY, json.dumps(results or []))
         return True

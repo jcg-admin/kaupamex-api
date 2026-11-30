@@ -93,7 +93,7 @@ from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import logout as django_logout
 from django.contrib.postgres.aggregates import ArrayAgg
-from orm.environments import get_context, sudo
+from orm.environments import env, get_context, sudo
 from tools._vendor.useragents import parse_user_agent
 from tools.sql import SQL
 
@@ -744,7 +744,7 @@ def get_session_max_inactivity():
     un parámetro mal escrito no debe dejar el barrido sin umbral.
     """
     fallback = getattr(settings, 'SESSION_COOKIE_AGE', 60 * 60 * 24 * 7)
-    parameter = apps.get_model('base', 'SystemParameter')
+    parameter = env()['ir.config_parameter'].sudo()
     raw = parameter.get_param('sessions.max_inactivity_seconds', fallback)
     try:
         return int(raw)

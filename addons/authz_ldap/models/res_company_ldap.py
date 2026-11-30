@@ -27,7 +27,8 @@ from exceptions import AccessDenied, UserError
 from tools.mail import single_email_re
 from tools.misc import str2bool
 
-from addons.base.models import SystemParameter, TimeStampedModel
+from addons.base.models import TimeStampedModel
+from orm.environments import env
 
 _logger = logging.getLogger(__name__)
 
@@ -92,7 +93,8 @@ class CompanyLdap(TimeStampedModel):
 
     sequence = fields.Integer(default=10, verbose_name='Secuencia')
     company = fields.Many2one(
-        'base.ResCompany', null=False, on_delete=models.CASCADE, related_name='ldaps',
+        'base.ResCompany', null=False, on_delete=models.CASCADE,
+        related_name='ldaps',
         verbose_name='Compañía',
     )
     ldap_server = fields.Char(
@@ -164,7 +166,7 @@ class CompanyLdap(TimeStampedModel):
             raise UserError(_NO_LDAP_MSG)
         uri = 'ldap://%s:%d' % (conf['ldap_server'], conf['ldap_server_port'])
         connection = ldap.initialize(uri)
-        chase_ref_disabled = SystemParameter.get_param(
+        chase_ref_disabled = env()['ir.config_parameter'].sudo().get_param(
             PARAM_DISABLE_CHASE_REF, 'True')
         if str2bool(chase_ref_disabled, default=True):
             connection.set_option(ldap.OPT_REFERRALS, ldap.OPT_OFF)
@@ -215,8 +217,9 @@ class CompanyLdap(TimeStampedModel):
 
     @classmethod
     def _query(cls, conf, formatted_filter, retrieve_attributes=None):
-        """≙ ``_query`` (res_company_ldap.py:164-199): bind simple (autenticado,
-        anónimo o no-autenticado, RFC 4513 §5.1) + búsqueda subtree."""
+        """≙ ``_query`` (res_company_ldap.py:164-199): bind simple
+        (autenticado, anónimo o no-autenticado, RFC 4513 §5.1) + búsqueda
+        subtree."""
         results = []
         try:
             conn = cls._connect(conf)
@@ -342,7 +345,8 @@ class CompanyLdap(TimeStampedModel):
                     'detail': _NO_LDAP_MSG}
         try:
             conn = self._connect(conf)
-            conn.simple_bind_s(self.ldap_binddn or '', self.ldap_password or '')
+            conn.simple_bind_s(
+                self.ldap_binddn or '', self.ldap_password or '')
             conn.unbind()
             return {'ok': True, 'detail': (
                 'Conexión exitosa a %s:%d' % (

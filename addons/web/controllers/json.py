@@ -196,9 +196,9 @@ from django.db.models import Q
 from exceptions import MissingError
 from osv.expression import TRUE_DOMAIN, to_q
 
-from addons.base.models import SystemParameter
 from orm.environments import Environment
 from orm.registry import identity_of
+from orm.environments import env as current_env
 
 
 def get_view_id_and_type(action, view_type=None):
@@ -304,6 +304,7 @@ def check_json_route_active():
     proyecto no modela "instalado con datos de demostración" porque no hay
     instalador que sembre demo data (``INSTALLED_APPS`` es estático).
     """
-    if not SystemParameter.get_param('web.json.enabled'):
+    if not current_env()['ir.config_parameter'].sudo().get_param(
+            'web.json.enabled'):
         raise MissingError(
             'La ruta /json está deshabilitada (web.json.enabled).')

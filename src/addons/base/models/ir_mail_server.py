@@ -124,7 +124,6 @@ from OpenSSL.SSL import Error as SSLError
 from urllib3.contrib.pyopenssl import PyOpenSSLContext, get_subj_alt_name
 from urllib3.util.ssl_match_hostname import CertificateError, match_hostname
 
-from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.timestamped_mixin import TimeStampedModel
 from orm.domains import Domain
 from orm.environments import env
@@ -544,7 +543,7 @@ class IrMailServer(models.BaseModel, TimeStampedModel):
         if self.max_email_size:
             return float(self.max_email_size)
         return float(
-            SystemParameter.get_param(
+            env()['ir.config_parameter'].sudo().get_param(
                 MAX_EMAIL_SIZE_PARAM, str(DEFAULT_MAX_EMAIL_SIZE)
             )
         )
@@ -565,7 +564,7 @@ class IrMailServer(models.BaseModel, TimeStampedModel):
         Primero el parámetro de sistema, luego el valor de arranque; mismo
         orden que la fuente.
         """
-        return SystemParameter.get_param(
+        return env()['ir.config_parameter'].sudo().get_param(
             DEFAULT_FROM_FILTER_PARAM, config.from_filter())
 
     def _get_test_email_from(self):
