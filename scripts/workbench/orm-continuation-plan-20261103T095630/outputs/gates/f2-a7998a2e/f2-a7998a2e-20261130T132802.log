@@ -1,0 +1,94 @@
+PREPARE orm_x2hokp_qa_gw0: 0 migraciones aplicadas
+PREPARE orm_x2hokp_qa_gw1: 0 migraciones aplicadas
+PREPARE orm_x2hokp_qa_gw2: 0 migraciones aplicadas
+PREPARE orm_x2hokp_qa_gw3: 0 migraciones aplicadas
+PREFLIGHT OK (4 bases medidas)
+bringing up nodes...
+bringing up nodes...
+
+s....................................................................... [  0%]
+........................................................................ [  0%]
+........................................................................ [  1%]
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  2%]
+........................................................................ [  3%]
+........................................................................ [  3%]
+........................................................................ [  4%]
+........................................................................ [  4%]
+........................................................................ [  5%]
+........................................................................ [  5%]
+.....................................F.................................. [  6%]
+........................................................................ [  6%]
+........................................................................ [  7%]
+........................................................................ [  7%]
+........................................................................ [  7%]
+........................................................................ [  8%]
+........................................................................ [  8%]
+...............xx....................................................... [  9%]
+................................................xx.xx................... [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 10%]
+........................................................................ [ 11%]
+........................................................................ [ 11%]
+........................................................................ [ 12%]
+........................................................................ [ 12%]
+........................................................................ [ 13%]
+........................................................................ [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 15%]
+........................................................................ [ 15%]
+........................................................................ [ 16%]
+........................................................................ [ 16%]
+........................................................................ [ 17%]
+............F
+=================================== FAILURES ===================================
+___________ test_a_signed_token_updates_every_partner_with_that_vat ____________
+[gw3] linux -- Python 3.13.18 /home/user/kaupamex-api/.venv/bin/python
+tests/integration/base_vat/test_vies_webhook.py:29: in test_a_signed_token_updates_every_partner_with_that_vat
+    token = hash_sign(env(), 'vies_check', VAT, expiration_hours=1)
+src/tools/misc.py:2034: in hash_sign
+    hash_value = hmac(env, scope, signed, hash_function=hashlib.sha256)
+src/tools/misc.py:256: in hmac
+    secret = env['ir.config_parameter'].get_param('database.secret')
+src/addons/base/models/ir_config_parameter.py:152: in get_param
+    self.browse().check_access('read')
+src/orm/models.py:10709: in check_access
+    raise result[1]()
+E   django.core.exceptions.PermissionDenied: No tiene permiso para consultar registros de «System Parameter» (ir.config_parameter).
+E   
+E   Esta operación está permitida para los siguientes grupos:
+E   	- Role / Administrator
+E   
+E   Contacte a su administrador para solicitar el acceso si lo necesita.
+__________ TestMailCode.test_the_sixth_send_is_denied_by_the_limiter ___________
+[gw0] linux -- Python 3.13.18 /home/user/kaupamex-api/.venv/bin/python
+tests/integration/authz_totp/test_rate_limit.py:260: in test_the_sixth_send_is_denied_by_the_limiter
+    _send_totp_mail_code(mail_user)
+addons/authz_totp_mail/models/res_users.py:170: in _send_totp_mail_code
+    code, expiration = _get_totp_mail_code(user)
+addons/authz_totp_mail/models/res_users.py:126: in _get_totp_mail_code
+    key = _get_totp_mail_key(user)
+addons/authz_totp_mail/models/res_users.py:116: in _get_totp_mail_key
+    return tools_hmac(env(), 'auth_totp_mail-code',
+src/tools/misc.py:256: in hmac
+    secret = env['ir.config_parameter'].get_param('database.secret')
+src/addons/base/models/ir_config_parameter.py:152: in get_param
+    self.browse().check_access('read')
+src/orm/models.py:10709: in check_access
+    raise result[1]()
+E   django.core.exceptions.PermissionDenied: No tiene permiso para consultar registros de «System Parameter» (ir.config_parameter).
+E   
+E   Esta operación está permitida para los siguientes grupos:
+E   	- Role / Administrator
+E   
+E   Contacte a su administrador para solicitar el acceso si lo necesita.
+=========================== short test summary info ============================
+FAILED tests/integration/base_vat/test_vies_webhook.py::test_a_signed_token_updates_every_partner_with_that_vat
+FAILED tests/integration/authz_totp/test_rate_limit.py::TestMailCode::test_the_sixth_send_is_denied_by_the_limiter
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 2 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!! xdist.dsession.Interrupted: stopping after 1 failures !!!!!!!!!!!!!
+2 failed, 2668 passed, 2 skipped, 6 xfailed in 549.40s (0:09:09)
+EXIT=2
