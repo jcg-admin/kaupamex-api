@@ -48,12 +48,18 @@ métodos de lectura y reflejo son `classmethod` con `using`;
 
 ## La prosa heredada, validada
 
-El docstring de `save` dice que el `UPDATE` de la fuente al renombrar un
-valor *«recae sobre el esquema vivo, que aquí gobiernan las migraciones»*.
-Es falso: es DML sobre las filas, no DDL. Se porta: las filas que guardaban
-el valor viejo pasan al nuevo. Lo que sigue siendo divergencia de
-mecanismo es la recarga del registro (`_setup_models__`): el de Django se
-congela al importar.
+- El docstring de `save` dice que el `UPDATE` de la fuente al renombrar un
+  valor *«recae sobre el esquema vivo, que aquí gobiernan las
+  migraciones»*. Es falso: es DML sobre las filas, no DDL. Se porta: las
+  filas que guardaban el valor viejo pasan al nuevo.
+- El docstring de `delete` dice que la condición `self.pool.ready` *«no
+  tiene receptor»*. También es falso: `Registry.ready`
+  (`src/orm/registry.py`, puesto a `True` al terminar la carga) es ese
+  receptor. Se portan las dos condiciones de la fuente: la guarda
+  `_unlink_if_manual` y la retirada de valores en `_update_selection`
+  (`:1621`) sólo actúan con el registro cargado.
+- Lo que sigue siendo divergencia de mecanismo es la recarga del registro
+  (`_setup_models__`) tras `create`/`write`/`unlink`.
 
 ## Cambios
 
@@ -69,8 +75,13 @@ congela al importar.
    `unlink` con `_process_ondelete` antes del borrado. `save`/`delete`
    desaparecen.
 4. `_update_selection` sigue insertando sin pasar por `create`, como la
-   fuente con `query_insert`: el reflejo escribe la selección de campos
-   base.
+   fuente con `query_insert`; retira con `self.browse(ids).unlink()`, como
+   la fuente, y sólo con el registro cargado.
+5. `unlink` corre dentro de `transaction.atomic`: en la fuente, una guarda
+   que rehúsa deshace con la transacción de la petición la política ya
+   aplicada.
+6. La guarda de `write` es `env.user._is_admin()` sin `su`, como la fuente;
+   el superusuario sin fila de usuario se reconoce por id.
 
 ## Pruebas
 
@@ -79,3 +90,23 @@ descripción; el registro refleja por nombre a través del entorno; `create`
 sobre un campo base levanta; `write` de un no administrador sobre un campo
 base levanta; renombrar el valor de un campo almacenado migra las filas;
 `unlink` aplica la política de borrado antes de borrar.
+
+## Medido
+
+| Símbolo | Archivo | Fuente |
+|---|---|---|
+| `IrModelFieldsSelection` sobre `models.BaseModel` | `src/addons/base/models/ir_model.py` | `odoo19c: odoo/addons/base/models/ir_model.py:1507-1511` |
+| `_get_selection`, `_get_selection_data`, `_existing_selection_data`, `_update_selection`, `_reflect_selections` de instancia | ídem | `odoo19c: odoo/addons/base/models/ir_model.py:1525-1663` |
+| `create`, `write`, `_unlink_if_manual`, `unlink` | ídem | `odoo19c: odoo/addons/base/models/ir_model.py:1665-1746` |
+| `IrModelFields.get_field_selection` por el entorno | ídem | `odoo19c: odoo/addons/base/models/ir_model.py:1387-1395` |
+| `Registry._reflect_all` refleja las selecciones por nombre y por el entorno | `src/orm/registry.py` | `odoo19c: odoo/orm/registry.py` (`init_models`) |
+
+Prueba: `tests/unit/base/test_ir_model_fields_selection_basemodel.py`; los
+consumidores `tests/integration/base/test_ir_model_ondelete.py`,
+`test_ir_model_reflect_selection.py` y
+`tests/unit/base/test_reflect_selections_callable.py` pasan a la forma de
+recordset.
+
+Medido antes del cambio: 7 failed (tipo, `browse` ausente, reflejo por
+clases). Con `unlink` sin `atomic`, la política se aplicaba aunque la
+guarda rehusara (`test_the_policy_does_not_run_when_the_guard_refuses`).
