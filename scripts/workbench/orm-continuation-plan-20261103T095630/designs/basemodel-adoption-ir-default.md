@@ -74,15 +74,20 @@ de empresa), `src/addons/base/models/res_config.py` (`_get`/`set`),
 | `_check_json_format`, `_check_accessible_field_id`, `create`, `write`, `unlink` | ídem | `:29-78` |
 | `set`, `_get`, `_get_model_defaults` (con el `ORDER BY` de la fuente), `discard_records`, `discard_values`, `_get_field_column_fallbacks`, `_evaluate_condition_with_fallback` | ídem | `:80-252` |
 | migración `0165_ir_default_field_id` (`(model, field)` → `field_id`, condición vacía → `NULL`) | `src/addons/base/migrations/0165_ir_default_field_id.py` | `:20-28`, `:197` |
-| `default_get` y los respaldos de los campos dependientes de empresa por el entorno | `src/orm/models.py`, `src/orm/fields.py`, `src/orm/fields_company_dependent.py` | `odoo19c: odoo/orm/models.py:1287`, `odoo/orm/fields.py:796-799,1003,1374` |
+| `default_get` por el entorno | `src/orm/models.py` | `odoo19c: odoo/orm/models.py:1287` |
+| `_field_get_company_dependent_fallback`, `_field_convert_to_column_insert`, `_field_condition_to_q_company` por el entorno | `src/orm/fields.py` | `odoo19c: odoo/orm/fields.py:796-799,1003,1374` |
+| `CompanyDependent.get_company_dependent_fallback` y `get_company_dependent_fallback_sql` por el entorno | `src/orm/fields_company_dependent.py` | `odoo19c: odoo/orm/fields.py:796-799` |
 | la fusión de contactos une por `f.id = ir_default.field_id` | `src/addons/base/wizard/base_partner_merge.py` | `odoo19c: odoo/addons/base/wizard/base_partner_merge.py:267-279` |
-| `ChartTemplate.load` elevado (`self = self.sudo()`) y `set` por el entorno | `addons/account/models/chart_template.py` | `odoo19c: addons/account/models/chart_template.py:185,769-783` |
-| `create_missing_*_location` y `_create_*_location` con `set` y la búsqueda por `field_id` | `addons/stock/models/res_company.py` | `odoo19c: addons/stock/models/res_company.py:73-148` |
-| `res_config` y `http_routing` por el entorno | `src/addons/base/models/res_config.py`, `addons/http_routing/models/ir_http.py` | — |
+| `ChartTemplate.load` elevado (`self = self.sudo()`) y `ChartTemplate.set_property_account_defaults` con `set` por el entorno | `addons/account/models/chart_template.py` | `odoo19c: addons/account/models/chart_template.py:185,769-783` |
+| `_create_inventory_loss_location`, `_create_production_location` y `_companies_without_default` (≙ `create_missing_*_location`) | `addons/stock/models/res_company.py` | `odoo19c: addons/stock/models/res_company.py:73-148` |
+| `ResConfigSettings.current_values` y `ResConfigSettings.apply_values` por el entorno | `src/addons/base/models/res_config.py` | `odoo19c: odoo/addons/base/models/res_config.py` (`ir.default` `_get`/`set`) |
+| `_get_default_lang` por el entorno | `addons/http_routing/models/ir_http.py` | `odoo19c: addons/http_routing/models/ir_http.py` (`ir.default._get('res.partner', 'lang')`) |
 
 Prueba: `tests/unit/base/test_ir_default.py` (reescrita contra la API de
 la fuente); consumidores `tests/unit/orm/test_default_get.py`,
-`test_field_conversion.py`, `tests/unit/sale/test_sale_chart_template.py`.
+`tests/unit/orm/test_field_conversion.py`,
+`tests/unit/sale/test_sale_chart_template.py`,
+`tests/unit/base/test_res_partner_barcode.py`.
 
 ## La prosa heredada que esta unidad corrigió en otros archivos
 
