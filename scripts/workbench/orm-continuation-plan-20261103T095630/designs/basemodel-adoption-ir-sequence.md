@@ -164,3 +164,33 @@ Prueba del paraguas: `tests/unit/orm/test_basemodel_reach.py`.
 | `IrSequenceDateRange.write` | ídem | `odoo19c: odoo/addons/base/models/ir_sequence.py:362-376` |
 
 Prueba: `tests/unit/base/test_ir_sequence_basemodel.py`.
+
+## Consumidores
+
+Con `ir.sequence` en `BaseModel`, la creación por `objects.create` ya no pasa
+por `IrSequence.create` (`odoo19c: odoo/addons/base/models/ir_sequence.py:155-163`),
+que es quien crea la secuencia nativa; y `next_by_code` es un método de
+recordset (`@api.model`), no de clase. Cada consumidor vuelve a la forma de su
+fuente: `env['ir.sequence']`, con `sudo()` donde la fuente lo pone y
+`with_company()` donde la fuente fija la empresa.
+
+| Símbolo | Archivo | Fuente | Prueba |
+|---|---|---|---|
+| `CheckPrintingJournalSettings.ensure_check_sequence` | `addons/account_check_printing/models/account_journal.py` | `odoo19c: addons/account_check_printing/models/account_journal.py:85-94` | `tests/unit/account_check_printing/test_account_journal_check_printing.py` |
+| `CheckPrintingJournalSettings.set_next_check_number` | ídem | `odoo19c: addons/account_check_printing/models/account_journal.py:57-77` | ídem |
+| `CheckPrintingPaymentInfo.set_check_number` | `addons/account_check_printing/models/account_payment.py` | `odoo19c: addons/account_check_printing/models/account_payment.py:115-119` | `tests/unit/account_check_printing/test_account_payment_check_printing.py` |
+| `_next_purchase_name` | `addons/purchase/models/purchase_order.py` | `odoo19c: addons/purchase/models/purchase_order.py:404` | `tests/unit/purchase/test_purchase_order_sequence.py` |
+| `PurchaseRequisition._next_name` | `addons/purchase_requisition/models/purchase_requisition.py` | `odoo19c: addons/purchase_requisition/models/purchase_requisition.py:92,94,110` | `tests/unit/purchase_requisition/test_purchase_requisition_basemodel.py` |
+| `_create_scrap_sequence` | `addons/stock/models/res_company.py` | `odoo19c: addons/stock/models/res_company.py:99-113` | `tests/unit/stock/test_stock_location_warehouse.py` |
+| `StockWarehouseOrderpoint._next_name` | `addons/stock/models/stock_orderpoint.py` | `odoo19c: addons/stock/models/stock_orderpoint.py:28-30` | `tests/integration/stock/test_stock_orderpoint.py` |
+| `StockPackageType._get_next_name_by_sequence` | `addons/stock/models/stock_package_type.py` | `odoo19c: addons/stock/models/stock_package_type.py:129-131` | `tests/integration/sale/test_stock_product_surface.py` |
+| `StockPackageType.apply_sequence_code` | ídem | `odoo19c: addons/stock/models/stock_package_type.py:94-127` | ídem |
+| `StockWarehouse._create_or_update_sequences_and_picking_types` | `addons/stock/models/stock_warehouse.py` | `odoo19c: addons/stock/models/stock_warehouse.py:351-388` (`IrSequenceSudo = self.env['ir.sequence'].sudo()`, :359) | `tests/unit/stock/test_stock_location_warehouse.py` |
+| `StockPickingType.create` | `addons/stock/models/stock_picking.py` | `odoo19c: addons/stock/models/stock_picking.py:159-175` | `tests/unit/stock/test_stock_picking.py` |
+| `StockScrap.do_scrap`, `AccountPayment` (nombre del pago), `_next_sale_name`, `StockPicking.create`/`write` | `addons/stock/models/stock_scrap.py`, `addons/account/models/account_payment.py`, `addons/sale/models/sale_order.py`, `addons/stock/models/stock_picking.py` | `odoo19c: addons/stock/models/stock_scrap.py:155`, `addons/account/models/account_payment.py:420`, `addons/sale/models/sale_order.py:1010`, `addons/stock/models/stock_picking.py:1121-1124,1143-1146` | `tests/unit/stock/test_stock_picking.py`, `tests/unit/account/test_payment_date_name.py` |
+
+Las migraciones de datos (`addons/account/data/sequences.py`,
+`addons/account_check_printing/data/check_payment_method.py`) siguen con el
+modelo histórico de `apps.get_model`: allí no existe `env`, y la primera ya
+crea la secuencia nativa por su cuenta; la segunda es `no_gap`, sin secuencia
+nativa.
