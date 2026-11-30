@@ -7972,7 +7972,7 @@ class BaseModel(DefaultGetMixin, RecordLoaderMixin, OrderMixin,
                     f'Aggregator "sum_currency" only works on currency field '
                     f'for {fname!r}')
 
-            CurrencyRate = self.env['res.currency.rate']()
+            CurrencyRate = self.env['res.currency.rate']
             rate_subquery_table = SQL(
                 """(SELECT DISTINCT ON (%(currency_field_sql)s)
                         %(currency_field_sql)s, %(rate_field_sql)s
