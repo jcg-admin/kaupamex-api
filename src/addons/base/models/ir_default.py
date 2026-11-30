@@ -92,545 +92,318 @@ default para todos los usuarios). ``company`` → ``base.ResCompany`` (Odoo
 """
 
 import json
+from datetime import date
 
-from django.apps import apps
 from django.conf import settings
-from django.core.exceptions import FieldDoesNotExist, ValidationError
-from django.db import DEFAULT_DB_ALIAS
 
+import api
 import fields
 import models
+from addons.base.models.ir_model import IrModelFields
+from addons.base.models.timestamped_mixin import TimeStampedModel
+from exceptions import ValidationError
 from orm import registry
 from orm.domains import Domain
-from orm.environments import get_current_company, is_su
+from orm.environments import env, get_current_company
 from orm.models import filtered_domain
-from orm.utils import parse_field_expr
+from orm.utils import SUPERUSER_ID, parse_field_expr
 from tools.cache import ormcache
+from tools.sql import SQL
 
 
-class IrDefault(models.RecordLoaderMixin, models.Model):
-    """``ir.default`` — valor por defecto de un campo, acotado por usuario/
-    empresa/condición. Ver docstring del módulo para el drift respecto a
-    Odoo (``field_id`` FK dropeada → ``model``/``field`` Char; precedencia
-    resuelta en Python, no por ``ORDER BY`` SQL)."""
+class IrDefault(models.BaseModel, TimeStampedModel):
+    """``ir.default`` — valores por defecto definidos por el usuario.
 
-    # Los cuatro atributos de clase que la referencia declara
-    # (``atributos-de-clase-de-modelo.md``; medidos con el recorrido AST que
-    # esa regla fija). ``_rec_name`` diverge: allá apunta a ``field_id``, la FK
-    # que este puerto no tiene — aquí es el ``field`` Char que la sustituye, el
-    # mismo drift que el docstring del módulo ya declara.
+    ≙ ``odoo19c: odoo/addons/base/models/ir_default.py:13-252``. Docstring de
+    la fuente, verbatim: *"User-defined default values for fields."* Diseño:
+    ``designs/basemodel-adoption-ir-default.md``.
+    """
+
     _name = 'ir.default'
     _description = 'Default Values'
-    _rec_name = 'field'
+    _rec_name = 'field_id'
     _allow_sudo_commands = False
 
-    model = fields.Char(
-        max_length=128,
-        help_text=(
-            'Modelo técnico objetivo, p. ej. "sale.SaleOrder" (adaptación del '
-            'field_id.model_id delegado de Odoo — aquí Char plano, mismo '
-            'criterio que ir_filters.model_id / ir_cron.model_name: no es FK '
-            'real, ver docstring del módulo).'
-        ),
-    )
-    field = fields.Char(
-        max_length=128,
-        help_text=(
-            'Nombre del campo del modelo objetivo (adaptación del '
-            'field_id.name delegado de Odoo — Char plano, no FK real, ver '
-            'docstring del módulo).'
-        ),
-    )
-    user = fields.Many2one(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        null=True,
-        blank=True,
+    field_id = fields.Many2one(
+        IrModelFields, string='Field', null=False, ondelete='cascade',
+        db_index=True, related_name='ir_defaults', db_column='field_id')
+    user_id = fields.Many2one(
+        settings.AUTH_USER_MODEL, string='User', db_column='user_id',
+        ondelete='cascade', null=True, blank=True, db_index=True,
         related_name='ir_defaults',
-        help_text=(
-            'Usuario al que aplica el default (Odoo user_id). NULL = default '
-            'para todos los usuarios.'
-        ),
-    )
-    company = fields.Many2one(
-        'base.ResCompany',
-        on_delete=models.CASCADE,
-        null=True,
-        blank=True,
+        help='If set, action binding only applies for this user.')
+    company_id = fields.Many2one(
+        'base.ResCompany', string='Company', db_column='company_id',
+        ondelete='cascade', null=True, blank=True, db_index=True,
         related_name='ir_defaults',
-        help_text=(
-            'Empresa a la que aplica el default (Odoo company_id). NULL = '
-            'default para todas las empresas.'
-        ),
-    )
+        help='If set, action binding only applies for this company')
     condition = fields.Char(
-        max_length=256,
-        blank=True,
-        default='',
-        help_text=(
-            'Condición opcional que acota la aplicabilidad del default '
-            '(Odoo condition — string opaco para este modelo de control).'
-        ),
-    )
+        string='Condition', max_length=256, null=True, blank=True,
+        help='If set, applies the default upon condition.')
+    #: ``Char`` sin tamaño en la fuente, que en PostgreSQL es una columna sin
+    #: límite; ``CharField`` exige ``max_length``, así que la forma sin límite
+    #: aquí es ``Text``.
     json_value = fields.Text(
-        help_text=(
-            'Valor por defecto serializado en JSON (Odoo json_value — Text '
-            'en vez de Char porque Odoo lo declara sin límite de tamaño, ver '
-            'docstring del módulo).'
-        ),
-    )
+        string='Default Value (JSON format)', null=False)
 
     class Meta:
         db_table = 'ir_default'
-        ordering = ['model', 'field', '-id']
+        ordering = ['id']
         verbose_name = 'Valor por defecto'
         verbose_name_plural = 'Valores por defecto'
-        constraints = [
-            models.UniqueConstraint(
-                fields=['model', 'field', 'user', 'company', 'condition'],
-                name='uq_ir_default_model_field_user_company_condition',
-            ),
-        ]
 
-    def __str__(self) -> str:
-        return f'{self.model}.{self.field}'
-
-    # === introspección del campo objetivo ==================================
-    #
-    # Los tres métodos que la fuente resuelve navegando ``field_id`` —su FK a
-    # ``ir.model.fields``— aquí lo resuelven contra el registro de Django. Es
-    # la misma información por otra vía; ver la adaptación 1 del docstring.
-
-    def _target_field(self):
-        """El campo de Django al que apunta esta fila, o ``None``.
-
-        Devuelve ``None`` cuando el modelo o el campo ya no existen: una fila
-        de ``ir.default`` puede sobrevivir al símbolo que nombraba, y eso no
-        es un error de la fila sino un dato caduco.
-        """
-        try:
-            target_model = apps.get_model(self.model)
-        except (LookupError, ValueError):
-            return None
-        try:
-            return target_model._meta.get_field(self.field)
-        except FieldDoesNotExist:
-            return None
-
+    @api.constrains('json_value', 'field_id')
     def _check_json_format(self):
-        """El JSON guardado tiene que caber en el tipo del campo — ≙ ``:34``.
-
-        La fuente decodifica y pasa el valor por ``field.convert_to_cache``,
-        que levanta si el tipo no encaja. Aquí lo hace ``field.to_python``,
-        que es el mismo contrato de Django: convertir o levantar
-        ``ValidationError``.
-
-        Se llama desde :meth:`clean`, que es donde Django corre las
-        validaciones de modelo — el equivalente de ``@api.constrains``.
-        """
-        try:
-            value = json.loads(self.json_value)
-        except (TypeError, json.JSONDecodeError):
-            raise ValidationError(
-                'Formato JSON inválido en el valor por defecto.'
-            )
-
-        target_field = self._target_field()
-        if target_field is None:
-            # El campo ya no existe: no hay tipo contra el que validar. No es
-            # un JSON mal formado, así que no se rechaza por esta vía.
-            return
-        if value is None:
-            return
-        try:
-            target_field.to_python(value)
-        except (ValidationError, TypeError, ValueError):
-            raise ValidationError(
-                'Valor inválido en el campo de valor por defecto. Se '
-                f'esperaba el tipo {type(target_field).__name__!r} para '
-                f'{self.model}.{self.field}.'
-            )
+        """≙ ``_check_json_format`` (``:29-42``)."""
+        for record in self:
+            field_row = record.sudo().field_id
+            model_name = field_row.model
+            model = self.env[model_name]
+            field = model._fields[field_row.name]
+            try:
+                value = json.loads(record.json_value)
+                field.convert_to_cache(value, model)
+            except json.JSONDecodeError:
+                raise ValidationError(
+                    'Formato JSON inválido en el valor por defecto.')
+            except Exception:  # como la fuente: cualquier fallo de conversión
+                raise ValidationError(
+                    'Valor inválido en el campo de valor por defecto. Se '
+                    f'esperaba el tipo {field_row.ttype!r} para '
+                    f'{model_name}.{field_row.name}.')
 
     def _check_accessible_field_id(self):
-        """Quien escribe el default tiene que poder escribir el campo.
+        """≙ ``_check_accessible_field_id`` (``:44-52``).
 
-        ≙ ``_check_accessible_field_id`` (``:43-51``). Bajo elevación no
-        comprueba nada, igual que allá (``if self.env.su: return``).
-
-        Lo que esto cierra: la razón anterior para omitirlo decía que *"la
-        autorización de este proyecto es DRF ``HasCapability`` a nivel de
-        vista"*. Eso es cierto y **describe otra capa**. Sin este check, quien
-        no puede escribir un campo puede fijar su valor por defecto — que es
-        escribirlo para todos.
+        Comentario de la fuente, verbatim: *"using current environment as
+        function is called after checking permissions on the record"*.
         """
-        if is_su():
+        if self.env.su:
             return
-        target_field = self._target_field()
-        if target_field is None:
-            return
-        target_model = apps.get_model(self.model)
-        if not hasattr(target_model, '_check_field_access'):
-            # El check vive en ``FieldSqlMixin``, y no todo modelo lo adopta
-            # todavía (tarea **#96**). Sin el mixin no hay a quién preguntar;
-            # decirlo aquí es mejor que fingir que se comprobó.
-            return
-        # La fuente lo llama sobre ``self.env[field.model]``, un recordset
-        # vacío. Aquí el equivalente es una instancia sin guardar: el método
-        # sólo usa ``_meta`` y el permiso del usuario activo, no la fila.
-        target_model()._check_field_access(target_field, 'write')
+        for record in self:
+            if field_row := record.field_id:
+                model = self.env[field_row.model]
+                model._check_field_access(
+                    model._fields[field_row.name], 'write')
 
-    def clean(self):
-        """Valida antes de guardar — el hogar de ``@api.constrains`` aquí."""
-        super().clean()
-        self._check_json_format()
-
-    # === escritura: la caché se invalida en el camino real =================
-
-    def save(self, *args, **kwargs):
-        """Guarda e invalida lo memorizado.
-
-        La fuente pone la invalidación en ``create``/``write``
-        (``:53-70``). Aquí va **también** en ``save``, que es el camino de
-        escritura real de Django: un ``instancia.save()`` no pasa por
-        ``create`` ni por ``write``, así que dejar la guarda sólo en aquéllos
-        la haría saltarse sin que nada lo delatara.
-        """
-        result = super().save(*args, **kwargs)
-        registry.registry_of_row(self).clear_cache('default')
-        self._check_accessible_field_id()
-        return result
-
-    def delete(self, *args, **kwargs):
-        """Borra e invalida — la otra mitad de la guarda de ``save``."""
-        result = super().delete(*args, **kwargs)
-        # vacía la caché: _clear_caches_after_unlink
-        return result
-
+    @api.model_create_multi
     @classmethod
     def create(cls, vals_list):
-        """Crea varias filas de una vez — ≙ ``create`` (``:53-60``).
-
-        ``@api.model_create_multi`` allá; aquí un ``classmethod`` que recibe la
-        misma lista de diccionarios. Cada fila pasa por ``save``, así que la
-        invalidación y el check de acceso al campo corren una vez por fila,
-        como allá corren una vez por lote.
-        """
-        return [cls.objects.create(**vals) for vals in vals_list]
+        """≙ ``create`` (``:54-61``). Comentario de la fuente, verbatim:
+        *"invalidate all company dependent fields since their fallback value
+        in cache may be changed"*."""
+        current = env()
+        current.invalidate_all()
+        current.registry.clear_cache()
+        new_defaults = super().create(vals_list)
+        new_defaults._check_accessible_field_id()
+        return new_defaults
 
     def write(self, vals):
-        """Actualiza esta fila — ≙ ``write`` (``:62-70``).
-
-        La fuente comprueba ``check_access('write')`` **después** de escribir;
-        aquí igual, para que el orden de las dos guardas sea el mismo.
-        """
-        for name, value in vals.items():
-            setattr(self, name, value)
-        self.save()
-        return True
+        """≙ ``write`` (``:63-71``)."""
+        if self:
+            self.env.invalidate_all()
+            self.env.registry.clear_cache()
+        new_default = super().write(vals)
+        self.check_access('write')
+        self._check_accessible_field_id()
+        return new_default
 
     def unlink(self):
-        """Borra esta fila — ≙ ``unlink`` (``:72-77``)."""
-        return self.delete()
+        """≙ ``unlink`` (``:73-78``)."""
+        if self:
+            self.env.invalidate_all()
+            self.env.registry.clear_cache()
+        return super().unlink()
 
-    # === la API de lectura y escritura de defaults =========================
+    @api.model
+    def set(self, model_name, field_name, value, user_id=False,
+            company_id=False, condition=False):
+        """≙ ``set`` (``:80-138``). Docstring de la fuente, verbatim:
 
-    @classmethod
-    def set(
-        cls,
-        model_name,
-        field_name,
-        value,
-        user=None,
-        company=None,
-        condition='',
-    ):
-        """Fija el valor por defecto de ``model.field`` — ≙ ``set`` (``:79``).
+        *"Defines a default value for the given field. Any entry for the same
+        scope (field, user, company) will be replaced. The value is encoded in
+        JSON to be stored to the database."*
 
-        Cualquier entrada para el mismo alcance ``(campo, usuario, empresa,
-        condición)`` se reemplaza, que es el invariante que la fuente declara.
-
-        > Se llamaba ``set_default``. Renombrado al nombre de la fuente: un
-        > alias público que la referencia no tiene es drift, y aquí no había
-        > razón de mecanismo para él — ``set`` no colisiona con nada de Django
-        > en un ``classmethod``.
+        :param user_id: ``False`` para todos los usuarios, ``True`` para el
+            usuario actual, o un id de usuario.
+        :param company_id: ``False`` para todas las empresas, ``True`` para la
+            empresa actual, o un id de empresa.
+        :param condition: condición opcional que acota el default; es una
+            cadena opaca.
         """
-        condition = condition or ''
-        json_value = json.dumps(value, ensure_ascii=False)
-        default, _created = cls.objects.update_or_create(
-            model=model_name,
-            field=field_name,
-            user=user,
-            company=company,
-            condition=condition,
-            defaults={'json_value': json_value},
-        )
-        # ``save`` ya invalidó; se repite aquí porque ``update_or_create`` con
-        # una fila existente y el mismo valor puede no llamar a ``save``.
-        registry.clear_cache('default')
-        return default
+        if user_id is True:
+            user_id = self.env.uid
+        if company_id is True:
+            company_id = self.env.company_id
 
-    @classmethod
-    def _get(
-        cls, model_name, field_name, user=None, company=None, condition=''
-    ):
-        """El valor por defecto, o ``None`` — ≙ ``_get`` (``:139``).
+        # comprueba la coherencia de model_name, field_name y value
+        try:
+            model = self.env[model_name]
+            field = model._fields[field_name]
+            parsed = field.convert_to_cache(value, model)
+            if field.type in ('date', 'datetime') and isinstance(value, date):
+                value = field.to_string(value)
+            json_value = json.dumps(value, ensure_ascii=False)
+        except KeyError:
+            raise ValidationError(
+                f'Campo inválido {model_name}.{field_name}')
+        except Exception:  # como la fuente: cualquier fallo de conversión
+            raise ValidationError(
+                f'Valor inválido para {model_name}.{field_name}: {value}')
+        if field.type == 'integer' and not (-2**31 < parsed < 2**31 - 1):
+            raise ValidationError(
+                f'Valor inválido para {model_name}.{field_name}: {value} '
+                'está fuera de rango (los enteros van de -2,147,483,648 a '
+                '2,147,483,647)')
 
-        Precedencia (más específico gana): usuario+empresa > usuario >
-        empresa > global. Ver la nota de precedencia del docstring del módulo.
+        # actualiza el default del mismo alcance, o crea uno
+        field = self.env['ir.model.fields']._get(model_name, field_name)
+        default = self.search([
+            ('field_id', '=', field.id),
+            ('user_id', '=', user_id),
+            ('company_id', '=', company_id),
+            ('condition', '=', condition),
+        ], limit=1)
+        if default:
+            # Comentario de la fuente: "Avoid clearing the cache if nothing
+            # changes".
+            if default.json_value != json_value:
+                default.write({'json_value': json_value})
+        else:
+            self.create({
+                'field_id': field.id,
+                'user_id': user_id,
+                'company_id': company_id,
+                'condition': condition,
+                'json_value': json_value,
+            })
+        return True
 
-        > Se llamaba ``get_default``. El guion bajo es el contrato: la fuente
-        > lo declara ``_get``, o sea *uso interno*, y publicarlo sin él
-        > prometía una API que allá nadie ofrece
-        > (``porte-completo-no-parcial.md``).
-        """
-        condition = condition or ''
-        scopes = []
-        if user is not None and company is not None:
-            scopes.append({'user': user, 'company': company})
-        if user is not None:
-            scopes.append({'user': user, 'company': None})
-        if company is not None:
-            scopes.append({'user': None, 'company': company})
-        scopes.append({'user': None, 'company': None})
+    @api.model
+    def _get(self, model_name, field_name, user_id=False, company_id=False,
+             condition=False):
+        """≙ ``_get`` (``:140-168``). Docstring de la fuente, verbatim:
+        *"Return the default value for the given field, user and company, or
+        ``None`` if no default is available."*"""
+        if user_id is True:
+            user_id = self.env.uid
+        if company_id is True:
+            company_id = self.env.company_id
 
-        for scope in scopes:
-            default = cls.objects.filter(
-                model=model_name,
-                field=field_name,
-                condition=condition,
-                **scope,
-            ).first()
-            if default is not None:
-                return json.loads(default.json_value)
-        return None
+        field = self.env['ir.model.fields']._get(model_name, field_name)
+        default = self.search([
+            ('field_id', '=', field.id),
+            ('user_id', '=', user_id),
+            ('company_id', '=', company_id),
+            ('condition', '=', condition),
+        ], limit=1)
+        return json.loads(default.json_value) if default else None
 
-    @classmethod
-    @ormcache(
-        'model_name',
-        'condition',
-        'user_id',
-        'company_id',
-        cache='default',
-    )
-    def _get_model_defaults(
-        cls,
-        model_name,
-        condition=False,
-        user_id=None,
-        company_id=None,
-        using=DEFAULT_DB_ALIAS,
-    ):
-        """Todos los defaults de un modelo, como dict ``campo -> valor``.
-
-        ≙ ``_get_model_defaults`` (``:170-203``). La fuente hace **una**
-        consulta y se queda con el default de mayor prioridad por campo; aquí
-        igual, y la prioridad es la misma que :meth:`_get` resuelve.
-
-        La clave del ``ormcache`` nombra ``using`` además de los cuatro ejes
-        de la fuente — la divergencia de clave que ``tools/cache.py`` declara:
-        allá el ``Registry`` es por base y esa dimensión va implícita en él.
-        """
-        condition = condition or ''
-        rows = (
-            cls.objects.using(using)
-            .filter(
-                model=model_name,
-                condition=condition,
-            )
-            .filter(
-                models.Q(user__isnull=True) | models.Q(user_id=user_id),
-            )
-            .filter(
-                models.Q(company__isnull=True)
-                | models.Q(company_id=company_id),
-            )
-            .values_list('field', 'json_value', 'user_id', 'company_id', 'id')
-        )
-
-        def priority(row):
-            """
-            Más específico primero — el orden que la fuente pide al motor.
-            """
-            _field, _value, row_user, row_company, row_id = row
-            return (row_user is None, row_company is None, row_id)
-
+    @api.model
+    @ormcache('self.env.uid', 'self.env.company_id', 'model_name',
+              'condition', cache='default')
+    # Nota de la fuente sobre la invalidación: no hace falta al borrar un
+    # campo, un usuario o una empresa, porque sus defaults ya no se piden.
+    # Sólo cuando cambia la empresa de un usuario.
+    def _get_model_defaults(self, model_name, condition=False):
+        """≙ ``_get_model_defaults`` (``:170-203``). Docstring de la fuente,
+        verbatim: *"Return the available default values for the given model
+        (for the current user), as a dict mapping field names to values."*"""
+        self.flush_model()
+        # self.env.company está vacío cuando no hay usuario (controladores
+        # con auth=None).
+        condition_sql = (SQL('d.condition = %s', condition) if condition
+                         else SQL('d.condition IS NULL'))
+        rows = self.env.execute_query(SQL(
+            """ SELECT f.name, d.json_value
+                FROM ir_default d
+                JOIN ir_model_fields f ON d.field_id=f.id
+                WHERE f.model=%s
+                    AND (d.user_id IS NULL OR d.user_id=%s)
+                    AND (d.company_id IS NULL OR d.company_id=%s)
+                    AND %s
+                ORDER BY d.user_id, d.company_id, d.id
+            """,
+            model_name, self.env.uid, self.env.company_id,
+            condition_sql,
+        ))
         result = {}
-        for field_name, json_value, _u, _c, _i in sorted(rows, key=priority):
-            # Se queda con el de mayor prioridad de cada campo, como la fuente.
-            if field_name not in result:
-                result[field_name] = json.loads(json_value)
+        for name, json_value in rows:
+            # se queda con el default de mayor prioridad de cada campo
+            if name not in result:
+                result[name] = json.loads(json_value)
         return result
 
-    # === limpieza de defaults que quedaron sin referente ===================
+    @api.model
+    def discard_records(self, records):
+        """≙ ``discard_records`` (``:205-214``). Docstring de la fuente,
+        verbatim: *"Discard all the defaults of many2one fields using any of
+        the given records."*"""
+        json_vals = [json.dumps(id_) for id_ in records.ids]
+        domain = [('field_id.ttype', '=', 'many2one'),
+                  ('field_id.relation', '=', records._name),
+                  ('json_value', 'in', json_vals)]
+        return self.search(domain).unlink()
 
-    @classmethod
-    def discard_records(cls, records):
-        """Descarta los defaults de Many2one que apunten a estos registros.
+    @api.model
+    def discard_values(self, model_name, field_name, values):
+        """≙ ``discard_values`` (``:216-222``). Docstring de la fuente,
+        verbatim: *"Discard all the defaults for any of the given values."*"""
+        field = self.env['ir.model.fields']._get(model_name, field_name)
+        json_vals = [json.dumps(value, ensure_ascii=False)
+                     for value in values]
+        domain = [('field_id', '=', field.id), ('json_value', 'in', json_vals)]
+        return self.search(domain).unlink()
 
-        ≙ ``discard_records`` (``:205-213``). Su llamador es el borrado de un
-        registro: un default que guardaba su id apunta a algo que ya no está,
-        y dejarlo haría que el formulario propusiera un id muerto.
-
-        **La divergencia de mecanismo, y es de dónde sale el filtro.** La
-        fuente lo expresa como dominio sobre la FK —``field_id.ttype =
-        'many2one'`` y ``field_id.relation = records._name``— porque su
-        ``ir.model.fields`` guarda el tipo y la relación en columnas. Aquí eso
-        no está en la tabla: se deriva del registro de Django, buscando qué
-        pares ``(modelo, campo)`` son una FK al modelo dado. Con esa lista el
-        filtro vuelve a ser una sola consulta.
-
-        :param records: un ``QuerySet`` o una lista de instancias del mismo
-            modelo. Vacío es un no-op.
-        """
-        records = list(records)
-        if not records:
-            return 0
-        target_label = type(records[0])._meta.label
-        json_values = [json.dumps(record.pk) for record in records]
-
-        pairs = cls._many2one_pairs_to(target_label)
-        if not pairs:
-            return 0
-
-        condition = models.Q()
-        for model_label, field_name in pairs:
-            condition |= models.Q(model=model_label, field=field_name)
-        deleted, _detail = cls.objects.filter(
-            condition, json_value__in=json_values
-        ).delete()
-        registry.clear_cache('default')
-        return deleted
-
-    @staticmethod
-    def _many2one_pairs_to(target_label):
-        """Los pares ``(modelo, campo)`` cuya FK apunta a ``target_label``.
-
-        NO tiene contraparte con este nombre: es la mitad que la fuente lee de
-        las columnas ``ttype``/``relation`` de ``ir.model.fields``. Aquí la
-        pone el registro de Django, que es la fuente de verdad de las
-        relaciones en este stack.
-
-        Cubre las **dos** formas que un default por id puede tomar: la FK
-        normal, y el ``Many2one`` dependiente de empresa, cuyo destino viaja
-        en ``company_dependent_comodel`` porque un ``jsonb`` no aloja FK.
-        """
-        pairs = []
-        for model in apps.get_models():
-            label = model._meta.label
-            for field in model._meta.get_fields():
-                if getattr(field, 'company_dependent', False):
-                    if (
-                        getattr(field, 'company_dependent_comodel', None)
-                        == target_label
-                    ):
-                        pairs.append((label, field.name))
-                    continue
-                if not getattr(field, 'many_to_one', False):
-                    continue
-                related = getattr(field, 'related_model', None)
-                if related is not None and related._meta.label == target_label:
-                    pairs.append((label, field.name))
-        return pairs
-
-    @classmethod
-    def discard_values(cls, model_name, field_name, values):
-        """
-        Descarta los defaults de un campo que valgan alguno de estos valores.
-
-        ≙ ``discard_values`` (``:215-220``). Su llamador es el retiro de una
-        opción de un ``Selection``: el default que la nombraba ya no es
-        elegible.
-        """
-        json_values = [
-            json.dumps(value, ensure_ascii=False) for value in values
-        ]
-        deleted, _detail = cls.objects.filter(
-            model=model_name, field=field_name, json_value__in=json_values
-        ).delete()
-        registry.clear_cache('default')
-        return deleted
-
-    # === el respaldo de un campo dependiente de empresa ====================
-
-    @classmethod
     @ormcache('model_name', 'field_name', cache='default')
-    def _get_field_column_fallbacks(cls, model_name, field_name):
-        """El respaldo del campo, por empresa, como el ``jsonb`` de la columna.
-
-        ≙ ``_get_field_column_fallbacks`` (``:222-234``). Su consumidor es la
-        migración de un campo a ``company_dependent``: al convertir la columna
-        hay que sembrar el mapa ``{empresa: valor}``, y el valor de cada
-        empresa es el que ``ir.default`` responde para ella.
-
-        La divergencia, declarada: allá el valor pasa por
-        ``field.convert_to_column`` con el entorno cambiado de empresa; aquí
-        se serializa a JSON directamente, porque la columna **es** un ``jsonb``
-        y psycopg adapta el valor sin paso intermedio — el mismo colapso de dos
-        pasos en uno que ``get_company_dependent_fallback_sql`` ya declara.
-        """
-        Company = apps.get_model('base', 'ResCompany')
-        company_ids = list(Company.objects.values_list('id', flat=True))
-        fallbacks = {
-            str(company_id): (
-                cls._get_model_defaults(model_name, company_id=company_id).get(
-                    field_name
-                )
+    def _get_field_column_fallbacks(self, model_name, field_name):
+        """≙ ``_get_field_column_fallbacks`` (``:224-235``)."""
+        company_ids = self.env.execute_query(
+            SQL('SELECT ARRAY_AGG(id) FROM res_company'))[0][0] or []
+        field = self.env[model_name]._fields[field_name]
+        self_super = self.with_user(SUPERUSER_ID)
+        return json.dumps({
+            id_: field.convert_to_column(
+                self_super.with_company(id_)._get_model_defaults(
+                    model_name).get(field_name),
+                self_super.with_company(id_),
             )
-            for company_id in company_ids
-        }
-        return json.dumps(fallbacks, ensure_ascii=False)
+            for id_ in company_ids
+        })
 
-    @classmethod
-    def _evaluate_condition_with_fallback(
-        cls, model_name, field_expr, operator, value
-    ):
-        """¿El respaldo del campo satisface la condición? — ≙ ``:236-252``.
+    def _evaluate_condition_with_fallback(self, model_name, field_expr,
+                                          operator, value):
+        """≙ ``_evaluate_condition_with_fallback`` (``:237-252``). Docstring
+        de la fuente, verbatim: *"when the field value of the condition is
+        company_dependent without customization, evaluate if its fallback
+        value will be kept by the condition; return True/False/None(for
+        unknown)"*.
 
-        Devuelve ``True``, ``False``, o ``None`` cuando no se puede decidir.
-
-        **Por qué no se puede preguntar al motor.** Cuando un campo dependiente
-        de empresa no tiene valor propio para la empresa activa, lo que se lee
-        es el respaldo de ``ir.default`` — y ese valor **no está en ninguna
-        fila**. Un ``WHERE`` no lo puede evaluar: no hay fila que devolver. Por
-        eso la condición se construye sobre un registro en memoria y se filtra
-        con ``filtered_domain``, que evalúa el dominio sin ir a la base.
-
-        Ése era el bloqueo real de este método, y se levantó construyendo
-        ``filtered_domain`` en el mismo pase (``orm/models.py``).
+        DIVERGENCIA DE MECANISMO: la fuente siembra el respaldo con
+        ``model.new(...)`` y filtra con ``record.filtered_domain``. Aquí
+        ``filtered_domain`` sobre un registro de ``new()`` termina en
+        ``browse`` de un ``NewId``, que este puerto no resuelve (medido: el
+        alta de una cuenta contable, cuyo ``_search_code`` pasa por aquí,
+        levanta ``TypeError``). El equivalente es una instancia sin guardar
+        con el respaldo sembrado por el campo, filtrada con
+        :func:`~orm.models.filtered_domain`. Sucesor:
+        ``filtered-domain-on-new-records-0397``.
         """
         field_name, _property_name = parse_field_expr(field_expr)
-        # ``model_name`` llega como ``_name`` de la fuente —el ORM pasa
-        # ``model._name``— o como label de Django; ``model_by_key`` resuelve
-        # las dos formas (``apps.get_model`` sólo la segunda).
         target_model = registry.model_by_key(model_name)
         target_field = target_model._meta.get_field(field_name)
-        # La fuente pasa ``self.env[model_name]``, un recordset vacío; el
-        # equivalente aquí es una instancia sin guardar — el método sólo
-        # necesita el modelo, no la fila.
         fallback = target_field.get_company_dependent_fallback(target_model())
-        # Allá el valor pasa por ``field.convert_to_write`` y se siembra con
-        # ``model.new({...})``, que escribe en la caché del ORM. Aquí no hace
-        # falta convertir —el respaldo sale de ``json.loads``, ya en la forma
-        # que el campo escribe— pero sí hay que sembrarlo por la puerta
-        # correcta: un ``setattr`` sobre un campo dependiente de empresa
-        # **rehúsa** si no hay empresa activa, y con razón (no sabría a cuál
-        # escribir).
         record = target_model()
         company_id = get_current_company()
-        if company_id is None:
-            # Sin empresa activa el campo ya lee su respaldo: es exactamente
-            # lo que ``value_for_current_company`` devuelve cuando no hay a
-            # quién preguntarle. No hay nada que sembrar.
-            pass
-        elif hasattr(target_field, 'set_for_company'):
-            target_field.set_for_company(record, company_id, fallback)
-        else:
-            setattr(record, field_name, fallback)
-
+        if company_id is not None:
+            if hasattr(target_field, 'set_for_company'):
+                target_field.set_for_company(record, company_id, fallback)
+            else:
+                setattr(record, field_name, fallback)
         try:
             return bool(
-                filtered_domain([record], Domain(field_expr, operator, value))
-            )
+                filtered_domain([record], Domain(field_expr, operator, value)))
         except ValueError:
             return None
 

@@ -704,12 +704,13 @@ class DefaultGetMixin:
         Un campo que no esté en ``fields`` no se considera — la nota de la
         fuente, verbatim: *"Unrequested defaults won't be considered"*.
         """
-        IrDefault = apps.get_model('base', 'IrDefault')
         defaults = {}
         parent_fields = collections.defaultdict(list)
         context = get_context()
-        ir_defaults = IrDefault._get_model_defaults(
-            cls._meta.label, company_id=get_current_company())
+        # ≙ ``self.env['ir.default']._get_model_defaults(self._name)``
+        # (``odoo19c: odoo/orm/models.py:1287``).
+        ir_defaults = env()['ir.default']._get_model_defaults(
+            registry.identity_of(cls))
 
         for name in fields:
             # 1. el contexto manda sobre todo lo demás

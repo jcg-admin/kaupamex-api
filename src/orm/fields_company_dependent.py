@@ -139,6 +139,8 @@ from django.db.backends.utils import names_digest
 from django.db.models.query_utils import DeferredAttribute
 
 from orm.environments import env as current_env, get_current_company
+from orm.registry import identity_of
+from orm.utils import SUPERUSER_ID
 from orm.fields_nonstored import (
     annotate_related,
     apply_source_defaults,
@@ -383,10 +385,8 @@ class CompanyDependent(models.JSONField):
         —el default global y el de empresa son los que aplican a un campo
         dependiente de empresa, no el de un usuario concreto—.
         """
-        IrDefault = apps.get_model('base', 'IrDefault')
-        defaults = IrDefault._get_model_defaults(
-            type(record)._meta.label, company_id=get_current_company()
-        )
+        defaults = current_env()['ir.default'].with_user(
+            SUPERUSER_ID)._get_model_defaults(identity_of(type(record)))
         return defaults.get(self.name)
 
     def get_company_dependent_fallback_sql(self, model):
@@ -400,10 +400,8 @@ class CompanyDependent(models.JSONField):
         él PostgreSQL no sabe con qué tipo comparar las dos ramas del
         ``COALESCE``.
         """
-        IrDefault = apps.get_model('base', 'IrDefault')
-        defaults = IrDefault._get_model_defaults(
-            model._meta.label, company_id=get_current_company()
-        )
+        defaults = current_env()['ir.default'].with_user(
+            SUPERUSER_ID)._get_model_defaults(identity_of(model))
         return SQL("%s::" + self.sql_cast_type, defaults.get(self.name))
 
     def value_for_current_company(self, stored, record):

@@ -40,7 +40,9 @@ from psycopg.types.json import Jsonb
 
 import fields
 from addons.base.models.ir_default import IrDefault
+from addons.base.models.ir_model import IrModel, IrModelFields
 from addons.base.models.res_company import ResCompany
+from orm import registry
 from orm.environments import (
     company_scope,
     env as ambient_env,
@@ -178,7 +180,18 @@ def test_convert_to_column_insert_omits_the_value_equal_to_the_fallback():
     Es la mitad que discrimina: sin la comparacion, este caso devolveria un
     ``Jsonb`` y el mapa crecería con un valor que ya estaba declarado.
     """
-    IrDefault.set(ConversionProbe._meta.label, 'per_company', 'ABC')
+    # La sonda no se refleja en ``ir_model_fields`` (no es de un addon), y
+    # ``ir.default`` apunta a su campo por ``field_id``: se refleja la fila.
+    model_row, _ = IrModel.objects.get_or_create(
+        model='orm.conversion.probe', defaults={'name': 'Sonda'})
+    field_row, _ = IrModelFields.objects.get_or_create(
+        model='orm.conversion.probe', name='per_company',
+        defaults={'field_description': 'Per company', 'ttype': 'char',
+                  'state': 'base', 'model_id': model_row})
+    # La sonda es un modelo de Django sin ``_fields``, así que ni ``set`` ni
+    # ``_check_json_format`` la pueden recorrer: la fila se escribe directa.
+    IrDefault.objects.create(field_id=field_row, json_value='"ABC"')
+    registry.clear_cache('default')
     with company_scope(7):
         assert (
             field_of('per_company').convert_to_column_insert(

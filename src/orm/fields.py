@@ -112,9 +112,10 @@ from orm.fields_textual import Char, Html, Text                # noqa: F401
 from orm.fields_company_dependent import declared_index_name
 from orm.method_chain import chain_links
 from django.contrib.postgres.indexes import GinIndex, OpClass
-from orm.utils import (COLLECTION_TYPES, SQL_OPERATORS, as_record_list,
-                       browse, expand_ids, model_field_registry, model_of,
-                       model_of_field, record_ids)
+from orm.utils import (COLLECTION_TYPES, SQL_OPERATORS, SUPERUSER_ID,
+                       as_record_list, browse, expand_ids,
+                       model_field_registry, model_of, model_of_field,
+                       record_ids)
 
 #: La clave del almacén de la instancia donde se anotan los campos escritos
 #: cuyo inverso todavía no se ha despachado. Vive en ``__dict__`` y no en una
@@ -939,9 +940,9 @@ def _field_condition_to_q_company(self, q, field_expr, operator, value,
         and not (self.type in ('datetime', 'date') and field_expr != self.name)
     ):
         return q
-    IrDefault = apps.get_model('base', 'IrDefault')
-    kept = IrDefault._evaluate_condition_with_fallback(
-        model_of(model)._meta.label, field_expr, operator, value)
+    kept = get_environment()['ir.default']._evaluate_condition_with_fallback(
+        orm_registry.identity_of(model_of(model)), field_expr, operator,
+        value)
     if kept is False:
         return models.Q(**{f'{self.name}__isnull': False}) & q
     return q
@@ -3397,10 +3398,10 @@ def _field_convert_to_column_insert(self, value, record, values=None,
     value = self.convert_to_column(value, record, values, validate)
     if not self.company_dependent:
         return value
-    IrDefault = apps.get_model('base', 'IrDefault')
-    fallback = IrDefault._get_model_defaults(
-        model_of(record)._meta.label,
-        company_id=get_current_company()).get(self.name)
+    # ≙ ``record.env['ir.default']._get_model_defaults(record._name)``
+    # (``odoo19c: odoo/orm/fields.py:1003``).
+    fallback = get_environment()['ir.default']._get_model_defaults(
+        orm_registry.identity_of(model_of(record))).get(self.name)
     if value == self.convert_to_column(fallback, record):
         return None
     return Jsonb({get_current_company(): value})
@@ -4999,20 +5000,16 @@ def _field_get_company_dependent_fallback(self, records):
     sobre un campo llano devolvería el default de otro mecanismo y lo haría
     pasar por el de empresa.
 
-    **Divergencia de mecanismo.** La fuente encadena
-    ``records.env['ir.default'].with_user(SUPERUSER_ID).with_company(...)``;
-    aquí ``_get_model_defaults`` es un ``classmethod`` que recibe el modelo y
-    la empresa como argumentos, así que el encadenado se traduce a la llamada
-    directa. Lo consultado es lo mismo: el default de mayor prioridad para
-    ``self.name`` sobre el modelo de ``records``.
+    ≙ ``records.env['ir.default'].with_user(SUPERUSER_ID)
+    .with_company(records.env.company)._get_model_defaults(records._name)``
+    (``odoo19c: odoo/orm/fields.py:796-799``). ``with_user`` conserva el
+    contexto, y con él la empresa activa del entorno, así que el
+    ``with_company`` explícito no cambia nada aquí.
     """
     assert self.company_dependent
-    env = get_environment()
-    company = getattr(env, 'company', None)
-    defaults = orm_registry.MODELS_BY_NAME['ir.default']._get_model_defaults(
-        model_of(records)._name,
-        company_id=getattr(company, 'pk', None),
-    )
+    defaults = get_environment()['ir.default'].with_user(
+        SUPERUSER_ID)._get_model_defaults(
+            orm_registry.identity_of(model_of(records)))
     fallback = defaults.get(self.name)
     fallback = self.convert_to_cache(fallback, records, validate=False)
     return self.convert_to_record(fallback, records)

@@ -84,13 +84,11 @@ vive en ``base`` y no es nuestra para sobreescribir su ``save()`` desde
 se portan **con su cuerpo real** y quedan invocables a mano; lo que cambia es
 quién los dispara, no qué hacen.
 
-**D-2 — ``ir.default`` en vez de la propiedad de plantilla.** La referencia
+**D-2 — ``ir.default`` para la propiedad de plantilla.** La referencia
 guarda las ubicaciones de ajuste y de producción como *default por empresa* de
-``product.template.property_stock_inventory`` / ``property_stock_production``.
-Aquí se llama a ``IrDefault.set`` con la misma terna (modelo, campo, empresa),
-que es el mismo mecanismo: ``ir.default`` **sí** está portado
-(``src/addons/base/models/ir_default.py:145``). No es divergencia de fondo, sí
-de firma — se anota porque el lector que compare línea a línea lo verá.
+``product.template.property_stock_inventory`` / ``property_stock_production``,
+con ``self.env['ir.default'].set(..., company_id=company.id)``. Aquí la llamada
+es la misma, por el entorno.
 
 Lo que este archivo NO cierra
 ===============================
@@ -210,19 +208,15 @@ def _create_inventory_loss_location(self):
     ``product.template.property_stock_inventory`` (D-2).
     """
     stock_location = apps.get_model('stock', 'StockLocation')
-    ir_default = apps.get_model('base', 'IrDefault')
 
     location = stock_location.objects.create(
         name='Inventory adjustment',
         usage='inventory',
         company=self,
     )
-    ir_default.set_default(
-        'product.template',
-        'property_stock_inventory',
-        location.pk,
-        company=self,
-    )
+    env()['ir.default'].set(
+        'product.template', 'property_stock_inventory', location.pk,
+        company_id=self.pk)
     return location
 
 
@@ -232,19 +226,15 @@ def _create_production_location(self):
     De donde sale lo fabricado y a donde van los componentes consumidos.
     """
     stock_location = apps.get_model('stock', 'StockLocation')
-    ir_default = apps.get_model('base', 'IrDefault')
 
     location = stock_location.objects.create(
         name='Production',
         usage='production',
         company=self,
     )
-    ir_default.set_default(
-        'product.template',
-        'property_stock_production',
-        location.pk,
-        company=self,
-    )
+    env()['ir.default'].set(
+        'product.template', 'property_stock_production', location.pk,
+        company_id=self.pk)
     return location
 
 
@@ -371,18 +361,15 @@ def _companies_without_default(field_name):
     idéntico (``:134-148``). Se factoriza aquí en vez de duplicarlo — misma
     consulta, un solo sitio donde equivocarse.
 
-    La referencia llega al default por ``ir.model.fields._get(modelo, campo)``
-    y
-    filtra ``ir.default`` por esa FK. Aquí ``IrDefault.field`` es el **nombre**
-    del campo, no una FK (``src/addons/base/models/ir_default.py:160``), así
-    que
-    el filtro es directo: un salto menos, mismo conjunto.
+    ≙ ``self.env['ir.model.fields']._get('product.template', campo)`` y
+    ``self.env['ir.default'].sudo().search([('field_id', '=', ...)])
+    .mapped('company_id')`` (``odoo19c: :134-148``).
     """
-    ir_default = apps.get_model('base', 'IrDefault')
+    field = env()['ir.model.fields']._get('product.template', field_name)
     con_propiedad = set(
-        ir_default.objects.filter(model='product.template', field=field_name)
-        .exclude(company__isnull=True)
-        .values_list('company_id', flat=True)
+        env()['ir.default'].sudo().search(
+            [('field_id', '=', field.id if field is not None else False)])
+        .mapped('company_id').ids
     )
     return ResCompany.objects.exclude(pk__in=con_propiedad)
 

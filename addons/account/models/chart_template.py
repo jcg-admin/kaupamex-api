@@ -89,12 +89,11 @@ from collections import defaultdict
 from django.apps import apps
 from django.db import transaction
 
-from addons.base.models.ir_default import IrDefault
 from addons.base.models.ir_model import IrModelData
 import fields
 import models
 from exceptions import UserError
-from orm.environments import company_scope, env
+from orm.environments import company_scope, env, sudo
 from orm.registry import model_by_name
 from tools.translate import _
 
@@ -558,8 +557,9 @@ class ChartTemplate:
         """
         # La fuente carga con ``allowed_company_ids=[company.id]``
         # (``odoo19c: chart_template.py:198-206``): el código de una cuenta
-        # vive por empresa raíz y se escribe en la activa.
-        with company_scope(company.pk):
+        # vive por empresa raíz y se escribe en la activa. Y la carga entera
+        # corre elevada: ``self = self.sudo()`` (``:185``).
+        with sudo(), company_scope(company.pk):
             return cls._load_for_company(
                 template_code, company, force_create)
 
@@ -978,8 +978,8 @@ class ChartTemplate:
                 continue
             account = cls.ref(xmlid, company, raise_if_not_found=False)
             if account is not None:
-                IrDefault.set(model_name, field_name, account.pk,
-                              company=company)
+                env()['ir.default'].set(model_name, field_name, account.pk,
+                                        company_id=company.pk)
 
         for categ_field, company_field in (
             ('property_account_income_categ', 'income_account_id'),
@@ -987,8 +987,8 @@ class ChartTemplate:
         ):
             account = getattr(company, company_field, None)
             if account is not None:
-                IrDefault.set(category, categ_field, account.pk,
-                              company=company)
+                env()['ir.default'].set(category, categ_field, account.pk,
+                                        company_id=company.pk)
 
     # -- cuentas de utilidad del banco --------------------------------------
 

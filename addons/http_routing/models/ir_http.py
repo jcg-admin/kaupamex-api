@@ -247,7 +247,6 @@ from django.http import HttpResponsePermanentRedirect, HttpResponseRedirect
 from django.urls import Resolver404, register_converter, resolve, reverse
 from django.urls.exceptions import NoReverseMatch
 
-from addons.base.models.ir_default import IrDefault
 from addons.base.models.ir_http import (
     CompanyContextMiddleware,
     IrHttp,
@@ -255,6 +254,7 @@ from addons.base.models.ir_http import (
 )
 from addons.base.models.ir_template_expressions import keep_query
 from addons.base.models.res_lang import ResLang
+from orm.environments import env
 from orm.method_chain import chain_method, merge_dict
 from orm.registry import cache_of, model_by_name
 
@@ -449,7 +449,7 @@ def _get_default_lang(cls):
     ``_order = "active desc,name"`` de la fuente, así que "el primero" es el
     mismo registro de los dos lados.
     """
-    lang_code = IrDefault._get('res.partner', 'lang')
+    lang_code = env()['ir.default']._get('res.partner', 'lang')
     if lang_code:
         return ResLang.objects.filter(code=lang_code).first()
     return next(iter(ResLang._get_frontend().values()), None)

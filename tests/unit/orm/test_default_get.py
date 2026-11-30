@@ -45,7 +45,7 @@ valdría es no saberlo. El paso se restauró y ``git diff`` lo confirma.
 import pytest
 
 
-from addons.base.models import IrDefault, ResPartner
+from addons.base.models import ResPartner
 from addons.base.models.ir_config_parameter import SystemParameter
 from addons.base.models.ir_cron import IrCron
 from addons.base.models.res_users import ResUsersLog
@@ -53,9 +53,14 @@ from addons.base.models.ir_sequence import IrSequenceDateRange
 from addons.base.models.ir_ui_view import IrUiViewCustom
 from addons.base.models.res_users import ResUsers
 from orm import registry
-from orm.environments import context_scope, sudo
+from orm.environments import Environment, context_scope, sudo
 from orm.model_classes import ensure_rec_names, resolve_rec_name
 from orm.models import DefaultGetMixin, _delegated_origin, _field_names
+from orm.utils import SUPERUSER_ID
+
+
+def _ir_default():
+    return Environment(uid=SUPERUSER_ID, su=True)['ir.default']
 
 
 @pytest.fixture(autouse=True)
@@ -100,12 +105,12 @@ class TestUserDefaultWins:
         Si el orden estuviera invertido saldría ``True`` — el valor del campo—
         y el default que el administrador fijó no se vería nunca.
         """
-        IrDefault.set('base.ResPartner', 'active', False)
+        _ir_default().set('res.partner', 'active', False)
         registry.clear_cache('default')
         assert ResPartner.default_get(['active'])['active'] is False
 
     def test_the_context_still_beats_ir_default(self):
-        IrDefault.set('base.ResPartner', 'comment', 'del administrador')
+        _ir_default().set('res.partner', 'comment', 'del administrador')
         registry.clear_cache('default')
         with context_scope(default_comment='del contexto'):
             defaults = ResPartner.default_get(['comment'])
@@ -145,7 +150,7 @@ class TestCompanyDependentFallback:
     """4. El respaldo por empresa, el último de los cuatro."""
 
     def test_the_fallback_is_read_for_a_company_dependent_field(self):
-        IrDefault.set('base.ResPartner', 'barcode', 'RESPALDO-42')
+        _ir_default().set('res.partner', 'barcode', 'RESPALDO-42')
         registry.clear_cache('default')
         assert ResPartner.default_get(['barcode'])['barcode'] == 'RESPALDO-42'
 
@@ -155,12 +160,12 @@ class TestCompanyDependentFallback:
         Es el par que distingue el paso 3 del paso 4. Con los dos invertidos,
         el respaldo se colaría por delante del valor declarado en el campo.
         """
-        IrDefault.set('base.ResPartner', 'active', False)
+        _ir_default().set('res.partner', 'active', False)
         registry.clear_cache('default')
         # Con ``ir.default`` puesto gana el paso 2 (no dependiente de empresa);
         # sin el, el paso 3.
         assert ResPartner.default_get(['active'])['active'] is False
-        IrDefault.discard_values('base.ResPartner', 'active', [False])
+        _ir_default().discard_values('res.partner', 'active', [False])
         registry.clear_cache('default')
         assert ResPartner.default_get(['active'])['active'] is True
 
@@ -280,7 +285,7 @@ class TestCreateAppliesTheDefaults:
         assert partner.comment == 'explicito'
 
     def test_ir_default_reaches_the_row_too(self):
-        IrDefault.set('base.ResPartner', 'comment', 'del administrador')
+        _ir_default().set('res.partner', 'comment', 'del administrador')
         registry.clear_cache('default')
         with sudo():
             (partner,) = ResPartner.create([{'name': 'Alta con ir.default'}])

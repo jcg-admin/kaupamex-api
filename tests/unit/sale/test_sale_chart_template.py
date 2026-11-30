@@ -29,7 +29,7 @@ from addons.base.models.ir_model import IrModelData
 from addons.base.models import ResCompany
 from addons.sale.models.chart_template import add_downpayment_account
 from orm.commands import Command
-from orm.environments import env as current_env
+from orm.environments import env as current_env, sudo
 
 pytestmark = [pytest.mark.unit, pytest.mark.django_db]
 
@@ -143,13 +143,14 @@ class TestTheDefaultsAreSeeded:
             model='account.account',
             res_id=receivable.pk,
         )
-        ChartTemplate.set_property_account_defaults(
-            company, {'property_account_receivable_id': 'receivable_test'}, {}
-        )
+        with sudo():  # ≙ ``self = self.sudo()`` de ``_load`` (``:185``)
+            ChartTemplate.set_property_account_defaults(
+                company,
+                {'property_account_receivable_id': 'receivable_test'}, {})
         default = IrDefault.objects.get(
-            model='res.partner',
-            field='property_account_receivable_id',
-            company=company,
+            field_id__model='res.partner',
+            field_id__name='property_account_receivable_id',
+            company_id=company,
         )
         assert default.json_value == str(receivable.pk)
 
@@ -159,11 +160,11 @@ class TestTheDefaultsAreSeeded:
         ≙ la guarda ``field in self.env[model]._fields`` de la fuente: no
         aborta la carga del plan, se salta la entrada.
         """
-        ChartTemplate.set_property_account_defaults(
-            company, {'property_stock_journal': 'lo_que_sea'}, {}
-        )
+        with sudo():  # ≙ ``self = self.sudo()`` de ``_load`` (``:185``)
+            ChartTemplate.set_property_account_defaults(
+                company, {'property_stock_journal': 'lo_que_sea'}, {})
         assert not IrDefault.objects.filter(
-            field='property_stock_journal'
+            field_id__name='property_stock_journal'
         ).exists()
 
     def test_the_company_income_account_seeds_the_product_category(
@@ -174,14 +175,17 @@ class TestTheDefaultsAreSeeded:
         """≙ ``:772-777`` — la cuenta sale de la empresa, no del plan."""
         company.income_account_id = receivable
         company.save(update_fields=['income_account_id'])
-        ChartTemplate.set_property_account_defaults(company, {}, {})
+        with sudo():  # ≙ ``self = self.sudo()`` de ``_load`` (``:185``)
+            ChartTemplate.set_property_account_defaults(company, {}, {})
         default = IrDefault.objects.get(
-            model='product.category',
-            field='property_account_income_categ',
-            company=company,
+            field_id__model='product.category',
+            field_id__name='property_account_income_categ',
+            company_id=company,
         )
         assert default.json_value == str(receivable.pk)
 
     def test_a_company_without_the_account_seeds_nothing(self, company):
-        ChartTemplate.set_property_account_defaults(company, {}, {})
-        assert not IrDefault.objects.filter(model='product.category').exists()
+        with sudo():  # ≙ ``self = self.sudo()`` de ``_load`` (``:185``)
+            ChartTemplate.set_property_account_defaults(company, {}, {})
+        assert not IrDefault.objects.filter(
+            field_id__model='product.category').exists()

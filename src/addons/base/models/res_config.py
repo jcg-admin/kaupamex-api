@@ -117,9 +117,10 @@ import models
 from django.core.exceptions import ValidationError
 
 from addons.base.models.ir_config_parameter import SystemParameter
-from addons.base.models.ir_default import IrDefault
 from addons.base.models.ir_module import IrModule
 from addons.base.models.res_groups import ResGroups
+from orm.environments import env
+from orm.registry import identity_for_key
 
 _logger = logging.getLogger(__name__)
 
@@ -312,7 +313,7 @@ class ResConfigSettings(ResConfig):
         values = {}
 
         for name, model, field in classified['default']:
-            stored = IrDefault._get(model, field)
+            stored = env()['ir.default']._get(identity_for_key(model), field)
             if stored is not None:
                 values[name] = stored
 
@@ -380,7 +381,7 @@ class ResConfigSettings(ResConfig):
         for name, model, field in classified['default']:
             value = getattr(self, name)
             if current.get(name) != value:
-                IrDefault.set(model, field, value)
+                env()['ir.default'].set(identity_for_key(model), field, value)
 
         # Ordenar por el valor, como la fuente: aplicar antes de quitar deja
         # el conjunto de grupos en el mismo estado con independencia del

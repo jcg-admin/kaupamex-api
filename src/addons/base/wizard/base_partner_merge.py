@@ -452,12 +452,8 @@ class PartnerMerge:
 
         # 2. Merge the fallback values for company dependent many2one fields.
         #
-        # DIVERGENCIA DE UNION, y es la que ``ir_default.py`` ya declara: la
-        # fuente une por ``f.id = ir_default.field_id`` porque alli el campo
-        # objetivo es una FK a ``ir.model.fields``. Aqui esa FK se degrado a
-        # dos ``Char`` —``model`` y ``field``— con su razon escrita en aquel
-        # modulo, asi que la union equivalente es por el par de nombres. Es la
-        # misma fila la que se selecciona; cambia por donde se llega a ella.
+        # ≙ la union de la fuente por ``f.id = ir_default.field_id``: el
+        # campo objetivo de ``ir.default`` es la FK a ``ir.model.fields``.
         execute_query(
             SQL(
                 """
@@ -469,8 +465,7 @@ class PartnerMerge:
                     ELSE json_value
                 END
             FROM ir_model_fields f
-            WHERE f.model = ir_default.model
-            AND f.name = ir_default.field
+            WHERE f.id = ir_default.field_id
             AND f.company_dependent
             AND f.relation = %(model_name)s
             AND f.ttype = 'many2one'
