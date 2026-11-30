@@ -2400,6 +2400,16 @@
         "ir-sequence-company-default-0397"
       ],
       "writtenAt": "2026-11-30T01:29:57Z"
+    },
+    {
+      "planner": "conversational-session",
+      "items": [
+        "basemodel-adoption-res-bank-0397",
+        "res-partner-company-id-0397",
+        "create-returns-caller-env-0397",
+        "hr-res-partner-bank-extension-0397"
+      ],
+      "writtenAt": "2026-11-30T04:01:04Z"
     }
   ]
 }
