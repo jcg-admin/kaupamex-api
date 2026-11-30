@@ -91,3 +91,15 @@ recordset: los calculados se leen como campos y se escriben con `write`.
 Medido al adaptar: asignar un campo almacenado dentro de un `inverse` no
 persiste en este puerto; los dos `inverse` escriben con `write`, como
 `_inverse_params` de `ir.actions.client`.
+
+## Corrección tras el gate f2-e14d62ec
+
+El gate cayó en
+`tests/unit/orm/test_read_group_select_having.py::test_sum_currency_joins_the_latest_rate`:
+`BaseModel._read_group_select` hacía `self.env['res.currency.rate']()`,
+que instanciaba la clase de Django; con la adopción `env[...]` devuelve un
+recordset y la llamada levanta `TypeError`. La fuente no llama
+(`odoo19c: odoo/orm/models.py:1953-2013`, `CurrencyRate =
+self.env['res.currency.rate']` en `:1976`): se retiran los paréntesis.
+Medido: ninguna otra expresión `env['<modelo adoptado>']()` en `src`,
+`addons` ni `tests` para los cinco modelos de este tramo.
