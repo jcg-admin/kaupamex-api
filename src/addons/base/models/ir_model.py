@@ -225,7 +225,7 @@ from orm.fields import (
     __all__ as _FIELD_NAMES,
     type_for,
 )
-from orm.models import MAGIC_COLUMNS
+from orm.models import MAGIC_COLUMNS, ORM_CREATE_INSERTING
 from orm.utils import SUPERUSER_ID, check_object_name, check_pg_name
 from tools.safe_eval import safe_eval
 from tools.cache import ormcache
@@ -2619,7 +2619,7 @@ class IrModelRelation(models.BaseModel, TimeStampedModel):
             table, self.env.uid, self.env.uid, module, label))
 
 
-class IrModelAccess(TimeStampedModel):
+class IrModelAccess(models.BaseModel, TimeStampedModel):
     """``ir.model.access`` — permiso CRUD por modelo y grupo.
 
     Dato, no gate: la autorización efectiva de este árbol es por capacidad
@@ -2711,7 +2711,7 @@ class IrModelAccess(TimeStampedModel):
         return registry.identity_for_key(model)
 
     @classmethod
-    def _get_allowed_models(cls, access_mode='read', user=None):
+    def _get_allowed_models(cls, mode='read', user=None):
         """Los modelos con ``access_mode`` para ese usuario —
         ``_get_allowed_models``.
 
@@ -2743,16 +2743,16 @@ class IrModelAccess(TimeStampedModel):
         depende de verdad: dos usuarios con los mismos grupos ven el mismo
         conjunto, y la fuente les daría dos entradas iguales.
         """
-        cls._check_mode(access_mode)
+        cls._check_mode(mode)
         if user is None:
             user = get_current_user()
         group_ids = (frozenset(user._get_group_ids())
                      if user is not None else frozenset())
-        return cls._allowed_models_for_groups(group_ids, access_mode)
+        return cls._allowed_models_for_groups(group_ids, mode)
 
     @classmethod
-    @ormcache('group_ids', 'access_mode', cache='stable')
-    def _allowed_models_for_groups(cls, group_ids, access_mode):
+    @ormcache('group_ids', 'mode', cache='stable')
+    def _allowed_models_for_groups(cls, group_ids, mode):
         """La mitad memorizable de :meth:`_get_allowed_models`.
 
         Símbolo **nuestro**: la fuente no lo tiene porque no lo necesita —su
@@ -2761,15 +2761,17 @@ class IrModelAccess(TimeStampedModel):
         resolverlo **antes** de calcular la clave; ese corte es lo único que
         este método añade. La consulta es la de la fuente, sin cambios.
         """
+        # ≙ ``self.flush_model()`` antes de la consulta (``:2147``).
+        env()['ir.model.access'].flush_model()
         rows = cls.objects.filter(
-            active=True, **{f'perm_{access_mode}': True},
+            active=True, **{f'perm_{mode}': True},
         ).filter(
             models.Q(group_id__isnull=True) | models.Q(group_id__in=group_ids)
         ).values_list('model_id__model', flat=True)
         return frozenset(rows)
 
     @classmethod
-    def check(cls, model=None, access_mode='read', raise_exception=True,
+    def check(cls, model=None, mode='read', raise_exception=True,
               user=None, **django_checks):
         """¿Tiene el usuario ``access_mode`` sobre ``model``? — ``check``.
 
@@ -2801,17 +2803,17 @@ class IrModelAccess(TimeStampedModel):
         """
         if model is None:
             return super().check(**django_checks)
-        cls._check_mode(access_mode)
+        cls._check_mode(mode)
         if is_su():
             return True
         label = cls._model_label(model)
-        has_access = label in cls._get_allowed_models(access_mode, user=user)
+        has_access = label in cls._get_allowed_models(mode, user=user)
         if not has_access and raise_exception:
-            raise cls._make_access_error(label, access_mode)
+            raise cls._make_access_error(label, mode)
         return has_access
 
     @classmethod
-    def _make_access_error(cls, model, access_mode):
+    def _make_access_error(cls, model, mode):
         """El error que explica el rechazo — ``_make_access_error``.
 
         Tres partes, como la fuente: qué operación se negó sobre qué modelo,
@@ -2821,17 +2823,17 @@ class IrModelAccess(TimeStampedModel):
         """
         _logger.info(
             'Acceso denegado por la ACL — operación: %s, modelo: %s',
-            access_mode, model)
+            mode, model)
         described = IrModel.objects.filter(
             model=registry.identity_for_key(model)).values_list(
             'name', flat=True).first() or model
-        operation_error = ACCESS_ERROR_HEADER[access_mode] % {
+        operation_error = ACCESS_ERROR_HEADER[mode] % {
             'document_kind': described,
             'document_model': model,
         }
         groups = '\n'.join(
             f'\t- {name}'
-            for name in cls.group_names_with_access(model, access_mode))
+            for name in cls.group_names_with_access(model, mode))
         if groups:
             group_info = ACCESS_ERROR_GROUPS % {'groups_list': groups}
         else:
@@ -2919,13 +2921,40 @@ class IrModelAccess(TimeStampedModel):
         (``env.invalidate_all()``) y la familia ``stable`` del registry, con el
         comentario *"mainly _get_allowed_models"*.
 
-        Aquí sólo hay la segunda: el caché de registros de la fuente es su
-        ``env``, y este árbol no lo tiene —Django relee la fila—. La familia
-        ``stable`` sí existe (``orm.registry.clear_cache``) y es la que guarda
-        :meth:`_allowed_models_for_groups`, que es a lo que apunta el
-        comentario de la fuente.
+        Las dos existen aquí: el caché de registros del entorno y la familia
+        ``stable`` (``orm.registry.clear_cache``), que guarda
+        :meth:`_allowed_models_for_groups`, a lo que apunta el comentario de
+        la fuente.
         """
+        env().invalidate_all()
         registry.clear_cache('stable')
+
+    @api.model_create_multi
+    @classmethod
+    def create(cls, vals_list):
+        """≙ ``create`` (``odoo19c: ir_model.py:2203-2214``)."""
+        cls.call_cache_clearing_methods()
+        for ima in vals_list:
+            if 'group_id' in ima and not ima['group_id'] and any([
+                    ima.get('perm_read'),
+                    ima.get('perm_write'),
+                    ima.get('perm_create'),
+                    ima.get('perm_unlink')]):
+                _logger.warning(
+                    'Rule %s has no group, this is a deprecated feature. '
+                    'Every access-granting rule should specify a group.',
+                    ima.get('name'))
+        return super().create(vals_list)
+
+    def write(self, vals):
+        """≙ ``write`` (``odoo19c: ir_model.py:2216-2218``)."""
+        self.call_cache_clearing_methods()
+        return super().write(vals)
+
+    def unlink(self):
+        """≙ ``unlink`` (``odoo19c: ir_model.py:2220-2222``)."""
+        self.call_cache_clearing_methods()
+        return super().unlink()
 
     def save(self, *args, **kwargs):
         """Enganche de Django — ≙ ``create`` (``:2205-2214``) y ``write``
@@ -2944,7 +2973,10 @@ class IrModelAccess(TimeStampedModel):
         """
         creating = self._state.adding
         type(self).call_cache_clearing_methods()
-        if creating and self.group_id_id is None and any(
+        # ``create`` ya avisó al recibir los valores: la fila que inserta no
+        # avisa otra vez.
+        if creating and not ORM_CREATE_INSERTING.get() \
+                and self.group_id_id is None and any(
                 (self.perm_read, self.perm_write,
                  self.perm_create, self.perm_unlink)):
             _logger.warning(
@@ -3712,3 +3744,14 @@ def _clear_caches_after_unlink(sender, instance, using, **kwargs):
 
 signals.post_delete.connect(_clear_caches_after_unlink, sender=IrModelData,
                             dispatch_uid='ir_model_data_unlink_caches')
+
+
+def _clear_access_caches_after_unlink(sender, instance, using, **kwargs):
+    """≙ el vaciado de ``unlink`` (``odoo19c: ir_model.py:2220-2222``) en
+    un borrado en masa, que no pasa por ``unlink`` ni por ``delete()``."""
+    registry.registry_for_alias(using).clear_cache('stable')
+
+
+signals.post_delete.connect(
+    _clear_access_caches_after_unlink, sender=IrModelAccess,
+    dispatch_uid='ir_model_access_unlink_caches')
