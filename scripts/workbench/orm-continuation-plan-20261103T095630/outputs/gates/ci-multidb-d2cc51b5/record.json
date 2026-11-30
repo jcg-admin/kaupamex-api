@@ -1,0 +1,49 @@
+{
+ "database": "orm_bootstrap_38b9cb7a13ad",
+ "revision": "d2cc51b5a9da2a375d7c067bc8ef10039a57e9be",
+ "second_base": "provision",
+ "existed_before": false,
+ "companies_before": [
+  "company_11710386656870_db",
+  "company_11710386656871_db",
+  "company_122020071908891_db",
+  "company_199090988443798_db",
+  "company_201103761692838_db",
+  "company_201103761692839_db"
+ ],
+ "postgresql": "16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+ "role": "orm_x2hokp",
+ "role_createdb": true,
+ "check_ci_database_exit": 0,
+ "pytest_exit": "timeout",
+ "pytest_seconds": 10800,
+ "owner_after": "orm_x2hokp",
+ "companies_after": [
+  "company_11710386656870_db",
+  "company_11710386656871_db",
+  "company_122020071908891_db",
+  "company_199090988443798_db",
+  "company_201103761692838_db",
+  "company_201103761692839_db",
+  "company_205357501569571_db",
+  "company_205357501569572_db"
+ ],
+ "dropped_companies": [
+  "company_205357501569571_db",
+  "company_205357501569572_db"
+ ],
+ "dropped": true,
+ "companies_left": [
+  "company_11710386656870_db",
+  "company_11710386656871_db",
+  "company_122020071908891_db",
+  "company_199090988443798_db",
+  "company_201103761692838_db",
+  "company_201103761692839_db"
+ ],
+ "python": "3.13.18",
+ "django": "6.0.5",
+ "psycopg": "3.3.4",
+ "pytest": "7.4.4",
+ "command": "pytest tests/integration/company/test_multidb_isolation.py --create-db -v"
+}
