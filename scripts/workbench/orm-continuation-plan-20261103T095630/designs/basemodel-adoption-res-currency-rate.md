@@ -59,3 +59,34 @@ dentro del archivo, `ResCurrency._get_rates` por `cls.rates`.
 clase; `company_rate` e `inverse_company_rate` se leen y se escriben como
 campos; `_sanitize_vals` decide cuál gana; una sucursal rechaza la tasa; el
 aviso del 20 %; `_get_rates` sigue resolviendo.
+
+## La prosa heredada, validada
+
+- El docstring de `_rate_from_vals` decía que la resolución de las tres
+  tasas la hace aquí un paso explícito *«porque no hay quien dispare los
+  inverse»*. Con `BaseModel` el `inverse` de un campo calculado sí se
+  dispara en `create`/`write`: el paso desaparece.
+- `test_the_caller_dict_is_not_mutated` fijaba como contrato que
+  `_sanitize_vals` no mutara su argumento. La fuente sí lo muta y lo
+  devuelve; las copias las hacen `create` y `write`.
+- `_get_latest_rate` levantaba `ValidationError`; la fuente levanta
+  `UserError` (`:407`).
+
+## Medido
+
+| Símbolo | Archivo | Fuente |
+|---|---|---|
+| `ResCurrencyRate` sobre `models.BaseModel` con `_check_company_domain` | `src/addons/base/models/res_currency.py` | `odoo19c: odoo/addons/base/models/res_currency.py:346-351` |
+| `_default_root_company_id` (default de `company`), `name` con `context_today`, `company_rate` e `inverse_company_rate` calculados con `inverse` | ídem | `:353-377` |
+| `_sanitize_vals`, `write`, `create` | ídem | `:388-402` |
+| `_get_latest_rate`, `_get_last_rates_for_companies`, `_compute_rate`, `_compute_company_rate`, `_inverse_company_rate`, `_compute_inverse_company_rate`, `_inverse_inverse_company_rate`, `_onchange_rate_warning`, `_check_company_id` | ídem | `:404-477` |
+| `_search_display_name`, `_company_currency_name`, `_get_view_cache_key`, `_get_view` de instancia | ídem | `:479-517` |
+| migración `0166_res_currency_rate_basemodel` | `src/addons/base/migrations/0166_res_currency_rate_basemodel.py` | `:353-377` |
+| `matching_by_search_method` llama al buscador sobre el recordset de un `BaseModel` | `tests/conftest.py` | — |
+
+Prueba: `tests/integration/base/test_res_currency_rate.py`, adaptada al
+recordset: los calculados se leen como campos y se escriben con `write`.
+
+Medido al adaptar: asignar un campo almacenado dentro de un `inverse` no
+persiste en este puerto; los dos `inverse` escriben con `write`, como
+`_inverse_params` de `ir.actions.client`.
