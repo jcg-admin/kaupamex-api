@@ -1,0 +1,11 @@
+{
+ "databases": [
+  "orm_bootstrap_3939e1214dea",
+  "company_209370296105604_db",
+  "company_209370296105605_db"
+ ],
+ "role": "orm_x2hokp",
+ "revision": "6a5377bd6c735e8cd952f98af1ae9148057a9d5c",
+ "boot_id": "599aa1e6-390c-409b-b361-53751f1b0526",
+ "started": "2026-11-30T18:56:17Z"
+}
