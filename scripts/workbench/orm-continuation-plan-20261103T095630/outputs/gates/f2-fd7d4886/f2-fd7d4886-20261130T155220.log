@@ -1,0 +1,226 @@
+System check identified some issues:
+
+WARNINGS:
+base.PropertiesBaseDefinition.properties_field: (fields.W342) Setting unique=True on a ForeignKey has the same effect as using a OneToOneField.
+	HINT: ForeignKey(unique=True) is usually better served by a OneToOneField.
+fleet.FleetVehicleLogServices.account_move_line: (fields.W342) Setting unique=True on a ForeignKey has the same effect as using a OneToOneField.
+	HINT: ForeignKey(unique=True) is usually better served by a OneToOneField.
+Catálogo técnico: 0 añadidos, 9 actualizados (alcance medido: 124 addon(s) en /home/user/kaupamex-api/src/addons, /home/user/kaupamex-api/addons).
+auto_install coherente: 0 pendientes (alcance medido: 124 addon(s) con manifest de 124 en el árbol).
+/home/user/kaupamex-api/src/orm/fields.py:4641: UserWarning: Field <django.db.models.fields.related.ForeignKey: country_id> in dependency of base_setup.SiteConfigSettings.company_country_code should be searchable. This is necessary to determine which records to recompute when base.ResCountry.code is modified. You should either make the field searchable, or simplify the field dependency.
+  warnings.warn(
+/home/user/kaupamex-api/src/orm/fields.py:4641: UserWarning: Field <django.db.models.fields.related.ForeignKey: country_id> in dependency of base_setup.SiteConfigSettings.company_country_group_codes should be searchable. This is necessary to determine which records to recompute when base.ResCountry.country_group_codes is modified. You should either make the field searchable, or simplify the field dependency.
+  warnings.warn(
+/home/user/kaupamex-api/src/orm/fields.py:4641: UserWarning: Field <django.db.models.fields.related.ForeignKey: account_id> in dependency of account.AccountCodeMapping.code should be searchable. This is necessary to determine which records to recompute when account.AccountAccount.code is modified. You should either make the field searchable, or simplify the field dependency.
+  warnings.warn(
+PREPARE orm_x2hokp_qa_gw0: 1 migraciones aplicadas
+System check identified some issues:
+
+WARNINGS:
+base.PropertiesBaseDefinition.properties_field: (fields.W342) Setting unique=True on a ForeignKey has the same effect as using a OneToOneField.
+	HINT: ForeignKey(unique=True) is usually better served by a OneToOneField.
+fleet.FleetVehicleLogServices.account_move_line: (fields.W342) Setting unique=True on a ForeignKey has the same effect as using a OneToOneField.
+	HINT: ForeignKey(unique=True) is usually better served by a OneToOneField.
+Catálogo técnico: 0 añadidos, 9 actualizados (alcance medido: 124 addon(s) en /home/user/kaupamex-api/src/addons, /home/user/kaupamex-api/addons).
+auto_install coherente: 0 pendientes (alcance medido: 124 addon(s) con manifest de 124 en el árbol).
+/home/user/kaupamex-api/src/orm/fields.py:4641: UserWarning: Field <django.db.models.fields.related.ForeignKey: country_id> in dependency of base_setup.SiteConfigSettings.company_country_code should be searchable. This is necessary to determine which records to recompute when base.ResCountry.code is modified. You should either make the field searchable, or simplify the field dependency.
+  warnings.warn(
+/home/user/kaupamex-api/src/orm/fields.py:4641: UserWarning: Field <django.db.models.fields.related.ForeignKey: country_id> in dependency of base_setup.SiteConfigSettings.company_country_group_codes should be searchable. This is necessary to determine which records to recompute when base.ResCountry.country_group_codes is modified. You should either make the field searchable, or simplify the field dependency.
+  warnings.warn(
+/home/user/kaupamex-api/src/orm/fields.py:4641: UserWarning: Field <django.db.models.fields.related.ForeignKey: account_id> in dependency of account.AccountCodeMapping.code should be searchable. This is necessary to determine which records to recompute when account.AccountAccount.code is modified. You should either make the field searchable, or simplify the field dependency.
+  warnings.warn(
+PREPARE orm_x2hokp_qa_gw1: 1 migraciones aplicadas
+System check identified some issues:
+
+WARNINGS:
+base.PropertiesBaseDefinition.properties_field: (fields.W342) Setting unique=True on a ForeignKey has the same effect as using a OneToOneField.
+	HINT: ForeignKey(unique=True) is usually better served by a OneToOneField.
+fleet.FleetVehicleLogServices.account_move_line: (fields.W342) Setting unique=True on a ForeignKey has the same effect as using a OneToOneField.
+	HINT: ForeignKey(unique=True) is usually better served by a OneToOneField.
+Catálogo técnico: 0 añadidos, 9 actualizados (alcance medido: 124 addon(s) en /home/user/kaupamex-api/src/addons, /home/user/kaupamex-api/addons).
+auto_install coherente: 0 pendientes (alcance medido: 124 addon(s) con manifest de 124 en el árbol).
+/home/user/kaupamex-api/src/orm/fields.py:4641: UserWarning: Field <django.db.models.fields.related.ForeignKey: country_id> in dependency of base_setup.SiteConfigSettings.company_country_code should be searchable. This is necessary to determine which records to recompute when base.ResCountry.code is modified. You should either make the field searchable, or simplify the field dependency.
+  warnings.warn(
+/home/user/kaupamex-api/src/orm/fields.py:4641: UserWarning: Field <django.db.models.fields.related.ForeignKey: country_id> in dependency of base_setup.SiteConfigSettings.company_country_group_codes should be searchable. This is necessary to determine which records to recompute when base.ResCountry.country_group_codes is modified. You should either make the field searchable, or simplify the field dependency.
+  warnings.warn(
+/home/user/kaupamex-api/src/orm/fields.py:4641: UserWarning: Field <django.db.models.fields.related.ForeignKey: account_id> in dependency of account.AccountCodeMapping.code should be searchable. This is necessary to determine which records to recompute when account.AccountAccount.code is modified. You should either make the field searchable, or simplify the field dependency.
+  warnings.warn(
+PREPARE orm_x2hokp_qa_gw2: 1 migraciones aplicadas
+System check identified some issues:
+
+WARNINGS:
+base.PropertiesBaseDefinition.properties_field: (fields.W342) Setting unique=True on a ForeignKey has the same effect as using a OneToOneField.
+	HINT: ForeignKey(unique=True) is usually better served by a OneToOneField.
+fleet.FleetVehicleLogServices.account_move_line: (fields.W342) Setting unique=True on a ForeignKey has the same effect as using a OneToOneField.
+	HINT: ForeignKey(unique=True) is usually better served by a OneToOneField.
+Catálogo técnico: 0 añadidos, 9 actualizados (alcance medido: 124 addon(s) en /home/user/kaupamex-api/src/addons, /home/user/kaupamex-api/addons).
+auto_install coherente: 0 pendientes (alcance medido: 124 addon(s) con manifest de 124 en el árbol).
+/home/user/kaupamex-api/src/orm/fields.py:4641: UserWarning: Field <django.db.models.fields.related.ForeignKey: country_id> in dependency of base_setup.SiteConfigSettings.company_country_code should be searchable. This is necessary to determine which records to recompute when base.ResCountry.code is modified. You should either make the field searchable, or simplify the field dependency.
+  warnings.warn(
+/home/user/kaupamex-api/src/orm/fields.py:4641: UserWarning: Field <django.db.models.fields.related.ForeignKey: country_id> in dependency of base_setup.SiteConfigSettings.company_country_group_codes should be searchable. This is necessary to determine which records to recompute when base.ResCountry.country_group_codes is modified. You should either make the field searchable, or simplify the field dependency.
+  warnings.warn(
+/home/user/kaupamex-api/src/orm/fields.py:4641: UserWarning: Field <django.db.models.fields.related.ForeignKey: account_id> in dependency of account.AccountCodeMapping.code should be searchable. This is necessary to determine which records to recompute when account.AccountAccount.code is modified. You should either make the field searchable, or simplify the field dependency.
+  warnings.warn(
+PREPARE orm_x2hokp_qa_gw3: 1 migraciones aplicadas
+PREFLIGHT OK (4 bases medidas)
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [  0%]
+........................................................................ [  0%]
+........................................................................ [  1%]
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  2%]
+........................................................................ [  3%]
+........................................................................ [  3%]
+........................................................................ [  4%]
+........................................................................ [  4%]
+........................................................................ [  5%]
+........................................................................ [  5%]
+........................................................................ [  6%]
+........................................................................ [  6%]
+........................................................................ [  7%]
+........................................................................ [  7%]
+........................................................................ [  7%]
+........................................................................ [  8%]
+........................................................................ [  8%]
+........................................................................ [  9%]
+........................................................................ [  9%]
+.......x.x.............................................................. [ 10%]
+................................................xx.xx................... [ 10%]
+........................................................................ [ 11%]
+........................................................................ [ 11%]
+........................................................................ [ 12%]
+........................................................................ [ 12%]
+........................................................................ [ 13%]
+......................................................................... [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 15%]
+........................................................................ [ 15%]
+........................................................................ [ 16%]
+........................................................................ [ 16%]
+......................................................................... [ 17%]
+........................................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 18%]
+........................................................................ [ 19%]
+........................................................................ [ 19%]
+........................................................................ [ 20%]
+........................................................................ [ 20%]
+........................................................................ [ 21%]
+........................................................................ [ 21%]
+........................................................................ [ 22%]
+........................................................................ [ 22%]
+........................................................................ [ 22%]
+........................................................................ [ 23%]
+........................................................................ [ 23%]
+........................................................................ [ 24%]
+........................................................................ [ 24%]
+........................................................................ [ 25%]
+........................................................................ [ 25%]
+........................................................................ [ 26%]
+........................................................................ [ 26%]
+........................................................................ [ 27%]
+........................................................................ [ 27%]
+........................................................................ [ 28%]
+........................................................................ [ 28%]
+........................................................................ [ 29%]
+........................................................................ [ 29%]
+........................................................................ [ 30%]
+........................................................................ [ 30%]
+........................................................................ [ 30%]
+........................................................................ [ 31%]
+........................................................................ [ 31%]
+........................................................................ [ 32%]
+........................................................................ [ 32%]
+........................................................................ [ 33%]
+........................................................................ [ 33%]
+........................................................................ [ 34%]
+........................................................................ [ 34%]
+........................................................................ [ 35%]
+........................................................................ [ 35%]
+........................................................................ [ 36%]
+........................................................................ [ 36%]
+........................................................................ [ 37%]
+........................................................................ [ 37%]
+........................................................................ [ 38%]
+........................................................................ [ 38%]
+........................................................................ [ 38%]
+........................................................................ [ 39%]
+.....................................................s.................s [ 39%]
+sssss....ssssssssss..................................................... [ 40%]
+........................................................................ [ 40%]
+........................................................................ [ 41%]
+........................................................................ [ 41%]
+........................................................................ [ 42%]
+........................................................................ [ 42%]
+........................................................................ [ 43%]
+......................................................................... [ 43%]
+...................................F.................................... [ 44%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+........................................................................ [ 45%]
+........................................................................ [ 45%]
+........................................................................ [ 46%]
+........................................................................ [ 46%]
+........................................................................ [ 47%]
+........................................................................ [ 47%]
+........................................................................ [ 48%]
+........................................................................ [ 48%]
+........................................................................ [ 49%]
+........................................................................ [ 49%]
+........................................................................ [ 50%]
+........................................................................ [ 50%]
+........................................................................ [ 51%]
+........................................................................ [ 51%]
+........................................................................ [ 52%]
+........................................................................ [ 52%]
+........................................................................ [ 53%]
+...................................sssssssss.sssssssss.ssssssss......... [ 53%]
+........................................................................ [ 53%]
+........................................................................ [ 54%]
+........................................................................ [ 54%]
+........................................................................ [ 55%]
+........................................................................ [ 55%]
+........................................................................ [ 56%]
+....................
+=================================== FAILURES ===================================
+____________ TestSetupModels.test_it_marks_the_registry_invalidated ____________
+[gw3] linux -- Python 3.13.18 /home/user/kaupamex-api/.venv/bin/python
+tests/unit/orm/test_registry_load_axis.py:207: in test_it_marks_the_registry_invalidated
+    registry._setup_models__(None)
+src/tools/func.py:191: in locked
+    return func(inst, *args, **kwargs)
+src/orm/registry.py:2279: in _setup_models__
+    _call_hooks(self, '_register_hook')
+src/orm/registry.py:3208: in _call_hooks
+    getattr(model._from_ids(environment, (), ()), name)()
+src/addons/base/models/res_lang.py:263: in _register_hook
+    if not self.search_count([]):
+src/orm/models.py:11760: in within_environment
+    return bound(*args, **kwargs)
+src/orm/models.py:9300: in search_count
+    query = cls._search(domain, limit=limit)
+src/orm/models.py:9172: in _search
+    self.browse().check_access('read')
+src/orm/models.py:10709: in check_access
+    raise result[1]()
+E   django.core.exceptions.PermissionDenied: No tiene permiso para consultar registros de «Languages» (res.lang).
+E   
+E   Esta operación está permitida para los siguientes grupos:
+E   	- Role / Administrator
+E   	- Role / Portal
+E   	- Role / Public
+E   	- Role / User
+E   
+E   Contacte a su administrador para solicitar el acceso si lo necesita.
+referencia: 17 de 21 pruebas marcadas se omitieron (el árbol está en /home/user/odoo-tools/19.x/odoo-19.0/odoo-19.0/odoo-19.0; los motivos, con -rs); sus contratos NO se verificaron en esta ejecución
+=========================== short test summary info ============================
+FAILED tests/unit/orm/test_registry_load_axis.py::TestSetupModels::test_it_marks_the_registry_invalidated
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!!!!!!!!!!! xdist.dsession.Interrupted: stopping after 1 failures !!!!!!!!!!!!!
+1 failed, 8613 passed, 44 skipped, 6 xfailed in 1086.66s (0:18:06)
+EXIT=2
