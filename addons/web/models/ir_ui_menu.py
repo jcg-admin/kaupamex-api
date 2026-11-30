@@ -14,21 +14,14 @@ redeclarando la clase.
 **No es el consumidor actual, y se declara por qué (medido hoy)**
 ====================================================================
 
-``authz/controllers/main.py::MyMenuView`` (líneas 47-89) sirve
-``model.objects.load_menus_tree(...)`` — el árbol **anidado** que el SPA
-React ya consume, no el dict plano + shape OWL de ``load_web_menus``. Ese
-mismo archivo lo documenta explícitamente (línea 51-54): *"Todo el
-mecanismo... vive en el manager del modelo"*, y el docstring de
-``load_menus`` en ``base/models/ir_ui_menu.py:200-204`` fija la decisión:
-*"El endpoint me/menu/ no sirve hoy esta forma... migrarlo es un cambio del
-contrato público, que se decide aparte... no se hace de rebote al adaptar
-el modelo"*.
+``authz/controllers/main.py::MyMenuView`` sirve
+``env()['ir.ui.menu'].load_menus_tree()`` — el árbol **anidado** que el SPA
+React ya consume, no el dict plano + shape OWL de ``load_web_menus``.
 
 Eso no vuelve a ``load_web_menus`` un símbolo sin destino posible — se porta
-igual, como método de conjunto propio del manager
-(``CapabilityPrunedMenuManager``,
-mismo lugar que ``load_menus``/``load_menus_tree``), disponible para quien
-lo necesite en ese shape. La razón para NO cablearlo en ``MyMenuView`` hoy es
+igual, sobre ``ir.ui.menu`` como en la fuente (mismo lugar que
+``load_menus``/``load_menus_tree``), disponible para quien lo necesite en
+ese shape. La razón para NO cablearlo en ``MyMenuView`` hoy es
 que cambiar el contrato público del endpoint es una decisión de scope propia
 del SPA (``kaupamex-ui``), no un efecto colateral de completar este archivo.
 
@@ -66,19 +59,19 @@ descendiente que sí tenga" (``while child and not action_id: ...``) sí se
 porta verbatim — es lógica de recorrido del árbol, no de formato de campo.
 """
 
-from orm.method_chain import chain_method
+import api
+from orm.model_classes import extend_model
 
-from addons.base.models.ir_ui_menu import CapabilityPrunedMenuManager
 
-
-def load_web_menus(self, user, capabilities, superadmin=False):
+@api.model
+def load_web_menus(self, debug):
     """≙ ``load_web_menus`` (``odoo19c: web/models/ir_ui_menu.py:12-87``).
 
     Ver el docstring del módulo para las divergencias de campo (todas
     medidas contra la tabla de procedencia de ``base/models/ir_ui_menu.py``)
     y por qué no es el shape que sirve hoy ``MyMenuView``.
     """
-    menus = self.load_menus(user, capabilities, superadmin)
+    menus = self.load_menus(debug)
 
     web_menus = {}
     for menu_id, menu in menus.items():
@@ -122,11 +115,11 @@ def load_web_menus(self, user, capabilities, superadmin=False):
 
 
 def apply_web_extensions():
-    """Cuelga ``load_web_menus`` sobre ``CapabilityPrunedMenuManager``.
+    """Cuelga ``load_web_menus`` sobre ``ir.ui.menu`` — ≙ ``_inherit``.
 
-    Sobre el **manager**, no sobre ``IrUiMenu`` — mismo lugar que
-    ``load_menus``/``load_menus_tree`` (``base/models/ir_ui_menu.py``): son
-    métodos de conjunto, no de registro. Se invoca desde
-    ``WebConfig.ready()`` (``web/apps.py::_EXTENSIONES``).
+    Sobre el modelo, como en la fuente: ``load_menus`` vive allí desde la
+    adopción de ``BaseModel``. Se invoca desde ``WebConfig.ready()``
+    (``web/apps.py::_EXTENSIONES``).
     """
-    chain_method(CapabilityPrunedMenuManager, 'load_web_menus', load_web_menus)
+    extend_model('base', 'IrUiMenu',
+                 metodos={'load_web_menus': load_web_menus})

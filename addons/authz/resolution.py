@@ -31,11 +31,13 @@ from addons.authz.models import (
     RoleAssignment,
     RoleCapability,
 )
+from addons.base.models.ir_ui_menu import ANY_CAPABILITY
+from orm.model_classes import extend_model
 
 SUPERADMIN_ROLE_CODE = 'superadmin'
-# Rol base del comprador (DEC-AUTHZ-BUYER): agrupa las capacidades ``account.*``
-# que gobiernan el menú de cuenta dinámico. Se asigna al registrarse y con el
-# backfill de compradores existentes.
+# Rol base del comprador (DEC-AUTHZ-BUYER): agrupa las capacidades
+# ``account.*`` que gobiernan el menú de cuenta dinámico. Se asigna al
+# registrarse y con el backfill de compradores existentes.
 BUYER_ROLE_CODE = 'comprador'
 # Dominios que exigen capacidad explícita incluso al superadmin (DEC-06).
 _NO_BYPASS_PREFIXES = ('pos.',)
@@ -61,8 +63,9 @@ def is_superadmin(user):
 
 
 def resolve_capabilities(user):
-    """Set de códigos ``'dominio.verbo'`` que el usuario posee (sin el bypass de
-    superadmin — ese se aplica en ``has_capability``). Cacheado ``_CACHE_TTL``s."""
+    """Set de códigos ``'dominio.verbo'`` que el usuario posee (sin el bypass
+    de superadmin — ese se aplica en ``has_capability``). Cacheado
+    ``_CACHE_TTL``s."""
     if not getattr(user, 'is_authenticated', False) or user.pk is None:
         return set()
 
@@ -79,17 +82,21 @@ def resolve_capabilities(user):
     )
 
     # Gate L1-a (DEC-T7 / SOL-085): filtra las capacidades L2 por los módulos
-    # con suscripción activa de la ResCompany del usuario. ``company=None`` (operador
-    # L0 cross-company o usuario sin asignar) → sin gate. Se aplica al origen de
-    # las capacidades (roles + directas); las revocaciones nunca se filtran.
+    # con suscripción activa de la ResCompany del usuario. ``company=None``
+    # (operador L0 cross-company o usuario sin asignar) → sin gate. Se aplica
+    # al origen de las capacidades (roles + directas); las revocaciones nunca
+    # se filtran.
     company = getattr(user, 'company', None)
-    active_modules = None if company is None else company.active_module_codes(now)
+    active_modules = (None if company is None
+                      else company.active_module_codes(now))
 
     role_cap_qs = RoleCapability.objects.filter(role_id__in=role_ids)
     direct_qs = DirectEntitlement.objects.filter(user_id=user.pk)
     if active_modules is not None:
-        role_cap_qs = role_cap_qs.filter(capability__module__code__in=active_modules)
-        direct_qs = direct_qs.filter(capability__module__code__in=active_modules)
+        role_cap_qs = role_cap_qs.filter(
+            capability__module__code__in=active_modules)
+        direct_qs = direct_qs.filter(
+            capability__module__code__in=active_modules)
 
     # Graded nouns (code sin punto) → nivel máximo entre roles; acciones
     # nombradas (code con punto, no verbo CRUD) → membresía directa (DEC-11).
@@ -119,7 +126,8 @@ def resolve_capabilities(user):
 def _split_graded_named(code_level_pairs):
     """Parte ``(code, level)`` en ``({noun: max_level}, {named_action_code})``.
 
-    ``code`` sin punto → noun graduado; con punto → acción nombrada (membresía).
+    ``code`` sin punto → noun graduado; con punto → acción nombrada
+    (membresía).
     """
     graded = {}
     named = set()
@@ -178,10 +186,38 @@ def has_level(user, noun, min_level):
         return False
     if is_superadmin(user) and not f'{noun}.'.startswith(_NO_BYPASS_PREFIXES):
         return True
-    return resolve_capability_levels(user).get(noun, AccessLevel.NONE) >= min_level
+    level = resolve_capability_levels(user).get(noun, AccessLevel.NONE)
+    return level >= min_level
 
 
 def invalidate_capabilities(user_id):
     """Purga la cache de capacidades de un usuario (llamar tras mutar sus
     roles/grants)."""
     cache.delete(_cache_key(user_id))
+
+
+def _get_capability_codes(self):
+    """Las capacidades de ``self`` como conjunto inmutable: la clave de
+    ``ir.ui.menu._visible_menu_ids``.
+
+    Ocupa el lugar de ``res.users._get_group_ids`` en la clave de la fuente
+    (``odoo19c: odoo/addons/base/models/ir_ui_menu.py:74``), porque aquí se
+    autoriza por capacidad (DEC-11). El superadmin no materializa sus
+    capacidades (ver el docstring del módulo): su conjunto es
+    ``{ANY_CAPABILITY}``, que abre todas las puertas del menú, como hacía el
+    ``superadmin=True`` que los llamadores pasaban al podado. Sin espejo en
+    la fuente (clase E).
+    """
+    if is_superadmin(self):
+        return frozenset({ANY_CAPABILITY})
+    return frozenset(resolve_capabilities(self))
+
+
+def apply_res_users_extensions():
+    """Cuelga ``_get_capability_codes`` sobre ``res.users``; se invoca desde
+    ``AuthzConfig.ready``."""
+    extend_model(
+        'base',
+        'ResUsers',
+        metodos={'_get_capability_codes': _get_capability_codes},
+    )

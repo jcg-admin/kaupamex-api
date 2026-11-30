@@ -24,7 +24,7 @@ real en vez del asset de archivo que la referencia usa:
   ``home.py`` cede ``web_load_menus`` a
   ``authz/controllers/main.py::MyMenuView``
   citando esta misma línea de la referencia (``home.py:97``) y delegando en
-  ``IrUiMenu.objects.load_menus_tree()``;
+  ``env()['ir.ui.menu'].load_menus_tree()``;
 - el logotipo de la compañía (``ResCompany.logo_web``, ya servido por
   ``binary.py::company_logo``) — el único asset de branding real que este
   backend expone, y suficiente para cubrir todos los puntos donde la
@@ -82,7 +82,7 @@ no tiene ese mapa: el menú se siembra por **sección de dominio**
 
 Mismo dato — "una lista de apps con una URL de entrada al backoffice, podada
 por lo que el usuario puede ver"—, otra fuente: las raíces visibles de
-``base.IrUiMenu.objects.load_menus_tree()`` (idéntico mecanismo de podado por
+``env()['ir.ui.menu'].load_menus_tree()`` (idéntico mecanismo de podado por
 capacidad que ``MyMenuView``, ``authz/controllers/main.py:73-81``). Una
 sección (``sec-*``) no tiene ``route`` propio — es un contenedor
 (``IrUiMenu.is_section``, ``base/models/ir_ui_menu.py:356-359``) —, así que
@@ -188,7 +188,6 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from addons.authz.services import is_superadmin, resolve_capabilities
 from addons.base.models import IrUiMenu
 from modules.module import Manifest
 from tools.misc import str2bool
@@ -254,11 +253,7 @@ def _get_shortcuts(request):
     if not getattr(user, 'is_authenticated', False):
         return []
 
-    roots = IrUiMenu.objects.load_menus_tree(
-        user,
-        capabilities=resolve_capabilities(user),
-        superadmin=is_superadmin(user),
-    )
+    roots = env()[IrUiMenu._name].with_user(user).load_menus_tree()
     shortcuts = []
     for root in roots:
         target = root if root.route else next(

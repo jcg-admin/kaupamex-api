@@ -2,108 +2,85 @@
 
 Porta ``_load_menus_blacklist`` (``odoo19c: odoo/addons/base/models/
 ir_ui_menu.py:209-211``, LGPL-3), que la fuente declara devolviendo ``[]`` y
-consume antes de filtrar por visibilidad (``:237-241``).
-
-Por qué se declara sin consumidor todavía
-------------------------------------------
+consume en ``load_menus`` antes de filtrar por visibilidad (``:237-241``).
 
 Enterprise 19 lo extiende **7 veces**, más que ningún otro símbolo de
 ``ir.ui.menu`` (:ref:`h-api-819`), y cada addon **suma** sus ids a los del
-``super()``. Sin base que extender, dos addons que lo declararan se pisarían —
-el mismo defecto que ``SELF_READABLE_FIELDS`` tenía y que #66 cerró.
+``super()``.
+
+Desde la adopción de ``BaseModel`` la lista negra se descuenta donde la
+fuente la descuenta —en ``load_menus``, cuya clave lleva ``self.env.uid``—
+y no en ``_visible_menu_ids``, cuya clave es el conjunto de capacidades. Así
+un veto calculado por usuario (``hr``) no contamina la entrada que comparten
+los usuarios del mismo perfil.
 
 El control que puede fallar
 ---------------------------
 
-Devolviendo la lista de ítems **sin** el ``exclude`` —el estado anterior— cae
-``test_a_blacklisted_menu_is_not_visible`` y sobreviven los otros dos, que
-miden la forma del punto y no su efecto.
+Sin el descuento en ``load_menus`` cae
+``test_a_blacklisted_menu_is_not_loaded``; sin el ``clear_cache`` de
+``write`` cae ``test_a_menu_write_invalidates_the_loaded_menus``.
 
-*Métrica:* ids devueltos por ``_visible_menu_ids`` con y sin veto.
-*Ciega a:* la caché — la clave se compone de la generación y las capacidades,
-no de la lista negra, así que un veto calculado por usuario no se propagaría.
-Está declarado en el docstring del método; hoy la lista es estática.
+*Métrica:* ids de ``load_menus`` y ``load_menus_tree`` con y sin veto.
+*Ciega a:* un veto que cambie sin escribir ningún menú (un usuario que entra
+en ``hr.group_hr_user``): la clave de ``load_menus`` no lo ve, igual que en
+la fuente.
 """
 
 import pytest
-from django.core.cache import cache
 
-from addons.base.models.ir_ui_menu import CapabilityPrunedMenuManager, IrUiMenu
+from addons.base.models.ir_ui_menu import IrUiMenu
+from orm.environments import env
 
 pytestmark = [pytest.mark.unit, pytest.mark.django_db]
 
 
-@pytest.fixture(autouse=True)
-def _clean_cache():
-    cache.clear()
-    yield
-    cache.clear()
+@pytest.fixture
+def menus(db):
+    env().registry.clear_cache()
+    vetado = IrUiMenu.objects.create(
+        name='Vetado', route='/vetado', sequence=1, key='test.vetado')
+    otro = IrUiMenu.objects.create(
+        name='Otro', route='/otro', sequence=2, key='test.otro')
+    yield vetado, otro
+    env().registry.clear_cache()
+
+
+def _veto(monkeypatch, menu):
+    monkeypatch.setattr(IrUiMenu, '_load_menus_blacklist',
+                        lambda self: [menu.pk])
 
 
 def test_the_hook_exists_and_is_empty_by_default(db):
     """≙ ``return []`` de la fuente: el punto existe y no veta nada."""
-    assert IrUiMenu.objects._load_menus_blacklist() == []
+    assert env()['ir.ui.menu']._load_menus_blacklist() == []
 
 
-def test_a_blacklisted_menu_is_not_visible(db, monkeypatch):
-    """El veto gana a la capacidad, como en la fuente (``:237-241``)."""
-    vetado = IrUiMenu.objects.create(
-        name='Vetado', route='/vetado', sequence=1, key='test.vetado'
-    )
-    otro = IrUiMenu.objects.create(
-        name='Otro', route='/otro', sequence=2, key='test.otro'
-    )
+def test_a_blacklisted_menu_is_not_loaded(menus, monkeypatch):
+    """El veto gana a la capacidad en ``load_menus`` (``:237-241``), y no
+    toca el conjunto visible que comparten los usuarios del perfil."""
+    vetado, otro = menus
+    model = env()['ir.ui.menu'].sudo()
+    assert {vetado.pk, otro.pk} <= set(model.load_menus(False))
 
-    visibles = IrUiMenu.objects._visible_menu_ids(
-        None, frozenset(), superadmin=True
-    )
-    assert {vetado.pk, otro.pk} <= set(visibles)
-
-    monkeypatch.setattr(
-        CapabilityPrunedMenuManager,
-        '_load_menus_blacklist',
-        lambda self: [vetado.pk],
-    )
-    cache.clear()
-    visibles = IrUiMenu.objects._visible_menu_ids(
-        None, frozenset(), superadmin=True
-    )
-    assert vetado.pk not in visibles
-    assert otro.pk in visibles
+    _veto(monkeypatch, vetado)
+    env().registry.clear_cache()
+    loaded = model.load_menus(False)
+    assert vetado.pk not in loaded
+    assert otro.pk in loaded
+    assert vetado.pk not in [menu.id for menu in model.load_menus_tree()]
+    assert vetado.pk in model._visible_menu_ids(False)
 
 
-def test_the_cache_does_not_see_the_blacklist(db, monkeypatch):
-    """La ceguera declarada, medida en vez de supuesta.
+def test_a_menu_write_invalidates_the_loaded_menus(menus, monkeypatch):
+    """``write`` vacía las cachés del registro (``:158-162``): un veto nuevo
+    llega a ``load_menus`` en cuanto se escribe un menú."""
+    vetado, otro = menus
+    model = env()['ir.ui.menu'].sudo()
+    assert vetado.pk in model.load_menus(False)
 
-    La clave de :meth:`_visible_menu_ids` se compone de la generación y del
-    conjunto de capacidades; la lista negra **no** entra en ella. Con la lista
-    estática por instalación eso es correcto —un addon la fija al cargarse— y
-    dejaría de serlo el día que alguien la calcule por usuario o por empresa.
+    _veto(monkeypatch, vetado)
+    assert vetado.pk in model.load_menus(False)  # memorizado
 
-    Este caso no arregla nada: prueba que el hueco existe, para que ese día no
-    haya que redescubrirlo. Es el mismo instrumento que :ref:`h-api-816` usó
-    con el invalidador de grupos.
-    """
-    menu = IrUiMenu.objects.create(
-        name='Tarde', route='/tarde', sequence=1, key='test.tarde'
-    )
-
-    visibles = IrUiMenu.objects._visible_menu_ids(
-        None, frozenset(), superadmin=True
-    )
-    assert menu.pk in visibles  # entra al caché
-
-    monkeypatch.setattr(
-        CapabilityPrunedMenuManager,
-        '_load_menus_blacklist',
-        lambda self: [menu.pk],
-    )
-    # Sin tocar la generación, el veto no llega: el caché responde lo viejo.
-    assert menu.pk in IrUiMenu.objects._visible_menu_ids(
-        None, frozenset(), superadmin=True
-    )
-
-    cache.clear()
-    assert menu.pk not in IrUiMenu.objects._visible_menu_ids(
-        None, frozenset(), superadmin=True
-    )
+    model.browse(otro.pk).write({'sequence': 3})
+    assert vetado.pk not in model.load_menus(False)

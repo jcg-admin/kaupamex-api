@@ -13,7 +13,7 @@ símbolo, con la mitad de dato BLOQUEADA (ver divergencia 2).
 Divergencias declaradas
 ==========================
 
-1. **``self.env.user`` → argumento ``user`` explícito** — mismo criterio
+1. **``self.env.user`` y ``super()`` como en la fuente** — mismo criterio
    que ``hr/models/ir_ui_menu.py::_load_menus_blacklist``.
 2. **``env.ref('hr_recruitment.menu_hr_job_position')``/
    ``…menu_hr_job_position_interviewer`` → búsqueda por ``key``** — el
@@ -21,35 +21,34 @@ Divergencias declaradas
    filas sembradas (data, no esquema), la rama simplemente no aplica.
 """
 
+from addons.hr.models.ir_ui_menu import _menu_by_key
 from orm.method_chain import chain_method, extend_list
 from orm.model_classes import extend_model
 
 
-def _load_menus_blacklist(cls, user):
+def _load_menus_blacklist(self):
     """≙ ``_load_menus_blacklist`` (``odoo19c: hr_recruitment/models/
-    ir_ui_menu.py:9-19``) — encadena sobre el veto de ``hr`` (menú de
-    empleados) con el propio de reclutamiento."""
-    result = []
+    ir_ui_menu.py:9-22``) — se suma al veto de ``hr`` (menú de empleados)
+    con el propio de reclutamiento."""
+    res = []
+    user = self.env.user
     is_interviewer = user is not None and user.has_group(
-        'hr_recruitment.group_hr_recruitment_interviewer',
-    )
-    if not is_interviewer:
-        job_menu = cls.objects.filter(key='hr.menu_view_hr_job').first()
-        if job_menu is not None:
-            result.append(job_menu.pk)
-    elif not user.has_group('hr_recruitment.group_hr_recruitment_user'):
-        pos_menu = cls.objects.filter(
-            key='hr_recruitment.menu_hr_job_position'
-        ).first()
-        if pos_menu is not None:
-            result.append(pos_menu.pk)
-    else:
-        int_menu = cls.objects.filter(
-            key='hr_recruitment.menu_hr_job_position_interviewer',
-        ).first()
-        if int_menu is not None:
-            result.append(int_menu.pk)
-    return result
+        'hr_recruitment.group_hr_recruitment_interviewer')
+    if not is_interviewer and (
+            job_menu := _menu_by_key(self, 'hr.menu_view_hr_job')):
+        res.append(job_menu.id)
+    elif (
+        is_interviewer
+        and not user.has_group(
+            'hr_recruitment.group_hr_recruitment_user')
+        and (pos_menu := _menu_by_key(
+            self, 'hr_recruitment.menu_hr_job_position'))
+    ):
+        res.append(pos_menu.id)
+    elif int_menu := _menu_by_key(
+            self, 'hr_recruitment.menu_hr_job_position_interviewer'):
+        res.append(int_menu.id)
+    return res
 
 
 def _wire(model):
@@ -60,7 +59,7 @@ def _wire(model):
     chain_method(
         model,
         '_load_menus_blacklist',
-        classmethod(_load_menus_blacklist),
+        _load_menus_blacklist,
         combine=extend_list,
     )
 

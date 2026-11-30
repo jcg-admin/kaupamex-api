@@ -18,6 +18,7 @@ from addons.base.models import IrUiMenu
 from addons.website.models import WebsiteMenu
 from addons.authz_reauth.models import ReauthSession
 from addons.authz.controllers.serializers import MenuNodeSerializer
+from orm.environments import env
 from addons.authz.services import (
     REAUTH_CAP_CODE,
     _client_ip,
@@ -32,7 +33,8 @@ from addons.authz.services import (
 
 
 class MyCapabilitiesView(APIView):
-    """El set de capacidades del usuario autenticado (para route-guards del SPA)."""
+    """El set de capacidades del usuario autenticado (para route-guards del
+    SPA)."""
 
     permission_classes = [IsAuthenticated]
 
@@ -65,7 +67,8 @@ class MyMenuView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    #: Exenta del candado por tiempo — ≙ ``auth_timeout/controllers/web_home.py``,
+    #: Exenta del candado por tiempo — ≙
+    #: ``auth_timeout/controllers/web_home.py``,
     #: que re-declara ``@http.route(check_identity=False)`` sobre
     #: ``web_load_menus``. El menú es lo que el cliente pide para **dibujar la
     #: pantalla en la que se confirma la identidad**: someterlo al candado deja
@@ -81,17 +84,24 @@ class MyMenuView(APIView):
         audience = request.query_params.get('audience', 'admin')
         model = self.MENU_MODEL_BY_AUDIENCE.get(audience, IrUiMenu)
 
-        tree = model.objects.load_menus_tree(
-            request.user,
-            capabilities=resolve_capabilities(request.user),
-            superadmin=is_superadmin(request.user),
-        )
+        if model is IrUiMenu:
+            # ≙ ``request.env['ir.ui.menu'].load_menus(...)`` de la fuente:
+            # el usuario viaja en el entorno, no como argumento.
+            tree = env()['ir.ui.menu'].with_user(
+                request.user).load_menus_tree()
+        else:
+            tree = model.objects.load_menus_tree(
+                request.user,
+                capabilities=resolve_capabilities(request.user),
+                superadmin=is_superadmin(request.user),
+            )
         response = Response(MenuNodeSerializer(tree, many=True).data)
         # ``home.py:97`` de la referencia sella la respuesta de ``load_menus``
-        # con ``Cache-Control: no-store``. Es seguridad, no rendimiento: el menú
-        # depende del perfil, así que un proxy que lo cachee se lo serviría a
-        # otro usuario con otras capacidades. El caché vive del lado del
-        # servidor y por conjunto de capacidades (``_visible_menu_ids``).
+        # con ``Cache-Control: no-store``. Es seguridad, no rendimiento: el
+        # menú depende del perfil, así que un proxy que lo cachee se lo
+        # serviría a otro usuario con otras capacidades. El caché vive del
+        # lado del servidor y por conjunto de capacidades
+        # (``_visible_menu_ids``).
         response['Cache-Control'] = 'no-store'
         return response
 
@@ -99,13 +109,13 @@ class MyMenuView(APIView):
 class ReauthSessionView(APIView):
     """Sesión reautenticada — DEC-12 shape A.
 
-    Confirma la identidad del usuario para operar acciones **sensibles** durante
-    una ventana con TTL. **NO es una elevación de privilegios** (deliberadamente
-    no se llama "sudo"): no otorga poderes nuevos, sólo ratifica intención sobre
-    lo que el Role del usuario ya autoriza.
+    Confirma la identidad del usuario para operar acciones **sensibles**
+    durante una ventana con TTL. **NO es una elevación de privilegios**
+    (deliberadamente no se llama "sudo"): no otorga poderes nuevos, sólo
+    ratifica intención sobre lo que el Role del usuario ya autoriza.
 
-    - ``GET`` — estado de la reautenticación de la sesión actual (para el contador
-      del SPA): ``{active, expires_at, expires_in}``.
+    - ``GET`` — estado de la reautenticación de la sesión actual (para el
+      contador del SPA): ``{active, expires_at, expires_in}``.
     - ``POST`` — abre/renueva la ventana re-autenticando con **password**.
       Éxito → 200 ``{expires_at, expires_in}``; password inválido → 400
       ``{codigo_error: REAUTH_INVALID_PASSWORD}``.
