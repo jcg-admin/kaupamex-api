@@ -58,19 +58,29 @@ clase y la forma de la escritura, y deja la tasa y su firma con sucesor.
    escribirlo a mano.
 3. `create`, `write` y `unlink` con el cuerpo de la fuente, incluidas las
    condiciones de `write`. `save()` sigue siendo la puerta de Django
-   (`objects.get_or_create` de `res_company`, la siembra) y conserva la
-   conmutación y el vaciado.
+   (`objects.get_or_create` de `res_company`, la siembra): calcula
+   `decimal_places`, valida y conmuta con `self.sudo()`, porque esa puerta
+   corre también sin usuario. Dentro de `create` (`ORM_CREATE_INSERTING`,
+   que `models` reexporta) no conmuta ni vacía: `create` lo hace una vez por
+   lote. `delete()` conserva la conmutación para `instance.delete()`.
 4. `_toggle_group_multi_currency`, `_activate_group_multi_currency` y
    `_deactivate_group_multi_currency` con `@api.model` y el cuerpo de la
-   fuente (`search_count`, `env.ref`, `sudo()`).
+   fuente (`search_count`, `env.ref`). `res.groups` es todavía de Django:
+   `env.ref` devuelve su fila y `_apply_group`/`_remove_group` corren sin el
+   `sudo()` de recordset de la fuente; el `sudo()` queda en quien conmuta.
+   El ayudante propio `_group_pair` se retira: la fuente resuelve el par en
+   cada método.
 5. `_check_company_currency_stays_active` con `@api.constrains('active')`,
-   `UserError` y las dos claves de contexto de la fuente.
+   `UserError` con el mensaje de la fuente y las dos claves de contexto leídas
+   de `self.env.context`. La consulta a `res.company` va por su manager de
+   Django mientras el modelo no adopte `BaseModel`.
 6. `ensure_one()` en `round`, `compare_amounts` e `is_zero`.
-7. `currency_unit_label` y `currency_subunit_label` con `translate=True`, si el
-   cambio de columna cabe en la misma migración; si no, sucesor.
 
 ## Fuera de esta unidad, con sucesor
 
+- `currency_unit_label` y `currency_subunit_label` con `translate=True`:
+  dependen del almacenamiento `jsonb` de los campos traducibles
+  (TASK-GEN-0060). Sucesor: `res-currency-unit-labels-translate-0397`.
 - `rate`, `inverse_rate`, `rate_string`, `date` e
   `is_current_company_currency` como campos calculados con
   `depends_context`, y `rate_ids` como `One2many`: hoy son propiedades y
@@ -101,6 +111,11 @@ Controles de anulación:
 - quitar `@api.depends('rounding')` hace caer la aserción de `write`;
 - quitar `force_deactivate` del constraint hace caer la de la clave de contexto;
 - quitar `ensure_one` de `round` hace caer la de dos monedas.
+
+Pruebas adaptadas: `tests/integration/base/test_res_currency_engine.py`
+(`UserError` del constraint y la conmutación desde el recordset) y
+`tests/unit/orm/test_environment_getitem.py`, que toma `res.company` como
+ejemplo de modelo de Django.
 
 Subconjunto derivado: `grep -rlE "ResCurrency|res\.currency|res_currency"
 tests`, más este archivo.
