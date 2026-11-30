@@ -2810,9 +2810,9 @@ class _ResUsersApikeysBase(TimeStampedModel):
          portado**: ``_selection_duration`` sólo filtra la lista que ofrece,
          y la regla que decide vive en ``_check_expiration_date``;
        - ``check_access_make_key`` —*"Only internal users can create API
-         keys"*— **no tiene contraparte todavía**. Es una regla de negocio, no
-         de diálogo: la pone quien exponga el endpoint, y ``_is_internal()``
-         ya existe en este árbol para expresarla.
+         keys"*— es una regla de negocio, no de diálogo, y **sí está
+         portada**: :meth:`check_access_make_key` sobre ``_is_internal()``,
+         con su prueba en ``tests/unit/base/test_apikeys_access_make_key.py``.
     """
 
     name = fields.Char(
@@ -3095,7 +3095,7 @@ class _ResUsersApikeysBase(TimeStampedModel):
         _logger.info("GC %r delete %d entries", cls._name, deleted)
 
 
-class ResUsersApikeys(_ResUsersApikeysBase):
+class ResUsersApikeys(models.BaseModel, _ResUsersApikeysBase):
     """``res.users.apikeys`` — la clave de API de integración externa.
 
     El concreto del prototipo: aporta el nombre del modelo, su tabla y la FK a
@@ -3124,9 +3124,9 @@ class ResUsersApikeys(_ResUsersApikeysBase):
     )
 
     class Meta:
-        db_table            = 'res_users_apikeys'
-        ordering            = ['-id']
-        verbose_name        = 'Clave de API'
+        db_table = 'res_users_apikeys'
+        ordering = ['-id']
+        verbose_name = 'Clave de API'
         verbose_name_plural = 'Claves de API'
         indexes = [
             # ≙ el ``CREATE INDEX … ON %(table)s (user_id, index)`` de

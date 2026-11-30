@@ -45,6 +45,26 @@ _RULES = (
         'domain_force': "[('create_uid','=', user.id)]",
         'perm_read': False,
     },
+    # ``res.users.apikeys`` (``odoo19c: odoo/addons/base/security/
+    # base_security.xml:185-205``).
+    {
+        'name': "Public users can't interact with keys at all",
+        'model': 'base.ResUsersApikeys',
+        'domain_force': "[(0, '=', 1)]",
+        'groups': ['base.group_public'],
+    },
+    {
+        'name': 'Users can read and delete their own keys',
+        'model': 'base.ResUsersApikeys',
+        'domain_force': "[('user_id', '=', user.id)]",
+        'groups': ['base.group_portal', 'base.group_user'],
+    },
+    {
+        'name': 'Administrators can view user keys to revoke them',
+        'model': 'base.ResUsersApikeys',
+        'domain_force': "[(1, '=', 1)]",
+        'groups': ['base.group_system'],
+    },
     {
         'name': 'ir.ui.view_custom rule',
         'model': 'base.IrUiViewCustom',
@@ -130,7 +150,7 @@ _RULE_PERMS = ('perm_read', 'perm_write', 'perm_create', 'perm_unlink')
 
 
 def _seed(IrRule, rules, using):
-    """El cuerpo, sobre el modelo que le den — idempotente por nombre.
+    """El cuerpo, sobre el modelo que le den — idempotente por nombre y modelo.
 
     Una entrada ``(nombre, modelo)`` es la regla multicompañía global. Una
     entrada ``dict`` es un ``<record model="ir.rule">`` de la fuente con sus
@@ -156,12 +176,18 @@ def _seed_rules(IrRule, rules, using):
             rule = {'name': name, 'model': model_name,
                     'domain_force': DOMAIN_MULTICOMPANY}
         defaults = {
-            'model_name': registry.identity_for_key(rule['model']),
             'domain_force': rule['domain_force'],
             **{perm: rule.get(perm, True) for perm in _RULE_PERMS},
         }
+        # El nombre no basta como identidad: la fuente repite los tres de
+        # ``res.users.apikeys`` en ``auth_totp.device``
+        # (``odoo19c: addons/auth_totp/security/security.xml``), y allá los
+        # separa el identificador externo de cada módulo. Aquí los separa el
+        # modelo.
         record, _created = IrRule.objects.using(using).get_or_create(
-            name=rule['name'], defaults=defaults)
+            name=rule['name'],
+            model_name=registry.identity_for_key(rule['model']),
+            defaults=defaults)
         if rule.get('groups'):
             data = IrRule._meta.apps.get_model('base', 'IrModelData')
             group_ids = [
