@@ -15,7 +15,7 @@ from django.db import connection
 
 from addons.account.data import seed_manual_payment_methods
 from addons.base.models import ResCompany, ResPartnerBank
-from orm.environments import sudo
+from orm.environments import env, sudo
 
 pytestmark = pytest.mark.django_db
 
@@ -116,8 +116,8 @@ def test_unlinking_a_journal_removes_its_payment_method_lines(manual,
 
 
 def _bank_account(company, number):
-    return ResPartnerBank.objects.create(acc_number=number,
-                                         partner=company.partner)
+    return env()['res.partner.bank'].create(
+        {'acc_number': number, 'partner': company.partner.pk})
 
 
 def test_unlink_removes_the_bank_account_only_it_used(manual, company):
@@ -130,5 +130,8 @@ def test_unlink_removes_the_bank_account_only_it_used(manual, company):
     second.write({'bank_account_id': shared.pk})
     keeper.write({'bank_account_id': shared.pk})
     (first | second).unlink()
-    assert not ResPartnerBank.objects.filter(pk=own.pk).exists()
-    assert ResPartnerBank.objects.filter(pk=shared.pk).exists()
+    # ``res.partner.bank.unlink`` archiva (``odoo19c: odoo/addons/base/
+    # models/res_bank.py:174-180``): la cuenta que sólo usaban los diarios
+    # borrados queda archivada; la compartida sigue activa.
+    assert ResPartnerBank.objects.get(pk=own.pk).active is False
+    assert ResPartnerBank.objects.get(pk=shared.pk).active is True

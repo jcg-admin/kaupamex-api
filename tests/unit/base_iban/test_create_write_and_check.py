@@ -10,8 +10,8 @@ Qué mide cada bloque:
 - ``create``/``write`` normalizan el número **antes** de que llegue a la fila,
   que es el punto que la fuente intercepta — distinto de ``save()``, que ya
   estaba cubierto por ``test_iban.py``.
-- ``_check_iban`` conserva el nombre de la fuente (guion bajo incluido) y
-  ``clean()`` lo invoca, así que el rechazo llega por las dos puertas.
+- ``_check_iban`` conserva el nombre de la fuente (guion bajo incluido) y es
+  un ``@api.constrains('acc_number')``, como allá.
 """
 
 import pytest
@@ -82,10 +82,9 @@ class TestWrite:
             [{'partner': partner, 'acc_number': '0012 3456 78'}]
         )
 
-        returned = account.write(acc_number=SPANISH_IBAN)
+        assert account.write({'acc_number': SPANISH_IBAN}) is True
 
-        assert returned is account
-        account.refresh_from_db()
+        account.invalidate_recordset()
         assert account.acc_number == SPANISH_IBAN_PRETTY
         assert account.acc_type == 'iban'
 
@@ -95,9 +94,9 @@ class TestWrite:
             [{'partner': partner, 'acc_number': SPANISH_IBAN}]
         )
 
-        account.write(acc_number='0099 8877 66')
+        account.write({'acc_number': '0099 8877 66'})
 
-        account.refresh_from_db()
+        account.invalidate_recordset()
         assert account.acc_number == '0099 8877 66'
         assert account.acc_type == 'bank'
 
@@ -108,9 +107,9 @@ class TestWrite:
             [{'partner': partner, 'acc_number': SPANISH_IBAN}]
         )
 
-        account.write(acc_holder_name='María de la Luz Cárdenas')
+        account.write({'acc_holder_name': 'María de la Luz Cárdenas'})
 
-        account.refresh_from_db()
+        account.invalidate_recordset()
         assert account.acc_holder_name == 'María de la Luz Cárdenas'
         # El número no se tocó y sigue en su forma canónica.
         assert account.acc_number == SPANISH_IBAN_PRETTY
@@ -134,11 +133,3 @@ class TestCheckIban:
         """La guarda de la fuente: sólo mira las filas marcadas ``iban``."""
         account = ResPartnerBank(acc_number='0001234567', acc_type='bank')
         account._check_iban()
-
-    def test_clean_delegates_to_check_iban(self):
-        """``clean`` es el puente del stack, no una segunda implementación."""
-        account = ResPartnerBank(
-            acc_number='ES9121000418450200051333', acc_type='iban'
-        )
-        with pytest.raises(ValidationError):
-            account.clean()

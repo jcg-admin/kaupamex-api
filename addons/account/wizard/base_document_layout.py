@@ -64,7 +64,7 @@ El material sí existe (``ResPartnerBank`` con ``acc_number`` /
 wizard, que es el caso que este flujo ejerce.
 """
 
-from addons.base.models import ResPartnerBank
+from orm.environments import env
 from addons.web.models.base_document_layout import (
     BaseDocumentLayout as WebBaseDocumentLayout,
 )
@@ -93,8 +93,9 @@ class BaseDocumentLayout(WebBaseDocumentLayout):
     @classmethod
     def _inverse_account_number(cls, partner, account_number, company=None):
         """≙ ``_inverse_account_number`` — edita la primera cuenta del
-        partner, o crea una nueva (creación directa — ver la divergencia
-        declarada del módulo).
+        partner, o busca o crea una con
+        ``_find_or_create_bank_account`` (``odoo19c: addons/account/wizard/
+        base_document_layout.py:65-77``).
 
         El baile ``allow_out_payment = False → acc_number → True`` de la
         referencia existe porque cambiar el número debe re-autorizar los
@@ -105,16 +106,10 @@ class BaseDocumentLayout(WebBaseDocumentLayout):
         bank = partner.bank_accounts.first()
         if bank is not None:
             if bank.acc_number != account_number:
-                bank.allow_out_payment = False
-                bank.acc_number = account_number
-                bank.allow_out_payment = True
-                bank.save()
+                bank.write({'allow_out_payment': False})
+                bank.write({'acc_number': account_number})
+                bank.write({'allow_out_payment': True})
             return bank
-        # ``company`` se acepta por paridad de firma con la referencia;
-        # ``ResPartnerBank`` no declara FK a empresa (la cuenta es del
-        # partner), así que no se persiste.
-        return ResPartnerBank.objects.create(
-            acc_number=account_number,
-            partner=partner,
-            allow_out_payment=True,
-        )
+        return env()['res.partner.bank']._find_or_create_bank_account(
+            account_number=account_number, partner=partner,
+            allow_company_account_creation=True, company=company)

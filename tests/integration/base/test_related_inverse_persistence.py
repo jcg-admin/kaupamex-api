@@ -7,8 +7,17 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext, override_settings
 
 from addons.base.models import ResBank, ResCountry, ResPartner, ResPartnerBank
+from orm.environments import env, sudo
 
 pytestmark = [pytest.mark.integration, pytest.mark.django_db]
+
+
+@pytest.fixture(autouse=True)
+def _elevated():
+    """``res.bank`` y ``res.partner.bank`` son ``BaseModel``: el inverso del
+    ``related`` escribe el banco por su recordset, que comprueba ACL."""
+    with sudo():
+        yield
 
 
 @pytest.fixture
@@ -133,9 +142,9 @@ def test_inverse_keeps_the_target_database_despite_a_conflicting_router(
 
 
 def test_batch_snapshots_source_values_before_target_writes(account):
-    second = ResPartnerBank.objects.create(
-        acc_number='01234567892', bank=account.bank, partner=account.partner
-    )
+    second = env()['res.partner.bank'].create({
+        'acc_number': '01234567892', 'bank': account.bank_id,
+        'partner': account.partner_id})
     account.bank_name = 'First snapshot'
     second.bank_name = 'Second snapshot'
 

@@ -24,6 +24,15 @@ import pytest
 from django.apps import apps
 
 import fields
+from orm.environments import env, sudo
+
+
+@pytest.fixture(autouse=True)
+def _elevated():
+    """``res.bank`` y ``res.partner.bank`` son ``BaseModel``: el inverso del
+    ``related`` escribe el banco por su recordset, que comprueba ACL."""
+    with sudo():
+        yield
 
 
 @pytest.fixture
@@ -136,20 +145,20 @@ class TestTheRelationalShape:
            al ``add()`` de lo que reciba. Vaciar el conjunto huerfanaría filas
            requeridas, y el stack lo impide por construcción.
 
-           Se midió antes de escribir este caso: ``set([])`` sobre este manager
-           deja el conteo intacto, sin error. La primera versión afirmaba lo
-           contrario y medía una conducta que Django no ofrece.
+           Las cuentas se crean por el recordset: ``res.partner.bank`` es
+           ``BaseModel`` y ``objects.create`` no sanearía el número, con lo
+           que dos cuentas del mismo titular chocarían en
+           ``unique_partner_bank_account``.
         """
-        sibling = apps.get_model('base', 'ResPartnerBank').objects.create(
-            acc_number='555', partner=account.partner, bank=account.bank
-        )
-        third = apps.get_model('base', 'ResPartnerBank').objects.create(
-            acc_number='777',
-            partner=apps.get_model('base', 'ResPartner').objects.create(
-                name='Otro titular'
-            ),
-            bank=account.bank,
-        )
+        sibling = env()['res.partner.bank'].create({
+            'acc_number': '555', 'partner': account.partner_id,
+            'bank': account.bank_id})
+        third = env()['res.partner.bank'].create({
+            'acc_number': '777',
+            'partner': apps.get_model('base', 'ResPartner').objects.create(
+                name='Otro titular').pk,
+            'bank': account.bank_id,
+        })
 
         descriptor = fields.One2many(
             related='partner.bank_accounts', readonly=False
@@ -162,9 +171,10 @@ class TestTheRelationalShape:
         assert (
             account.partner.bank_accounts.count() == 3
         ), 'las dos que ya tenía más la que el inverso movió por .set()'
-        third.refresh_from_db()
-        assert third.partner_id == account.partner_id
-        assert sibling.partner_id == account.partner_id
+        model = apps.get_model('base', 'ResPartnerBank')
+        assert model.objects.get(pk=third.pk).partner_id == account.partner_id
+        assert model.objects.get(pk=sibling.pk).partner_id == (
+            account.partner_id)
 
 
 class TestResCompanyBankIds:

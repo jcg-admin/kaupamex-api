@@ -4,9 +4,10 @@ Adaptación de ``odoo19c: addons/base_iban/models/res_partner_bank.py``
 (``odoo-tools@622ddc2aa5563d12295b4ab7d3eb438a43eb31de``, LGPL-3) — atribución
 y aviso de licencia preservados (DEC-KX-03).
 
-Porte completo: los **13 símbolos** del archivo de la referencia (5 funciones de
-módulo + el mapa de países + 7 métodos de la clase). Ninguno queda fuera; el
-mapeo de los que cambian de forma está en la tabla de abajo.
+Porte completo: los **13 símbolos** del archivo de la referencia
+(5 funciones de módulo + el mapa de países + 7 métodos de la clase).
+Ninguno queda fuera; el mapeo de los que cambian de forma está en la tabla
+de abajo.
 
 Los siete métodos de ``ResPartnerBank`` conservan **el nombre de la fuente**,
 guion bajo incluido, y se instalan uno a uno con nombre literal desde
@@ -20,11 +21,11 @@ colgar funciones de módulo sobre la clase desde ``AppConfig.ready()``, con
 ``orm.method_chain.chain_method`` como el ``super()`` que ese idioma no tiene
 (ver ``orm/method_chain.py`` y :ref:`h-api-364`).
 
-``retrieve_acc_type`` y ``_get_supported_account_types`` son ``@classmethod`` en
-nuestro ``base`` — encadenarlos exigió arreglar el mecanismo antes
-(:ref:`h-api-381`): ``getattr`` sobre un ``@classmethod`` devuelve un método ya
-ligado, así que la cadena pasaba la instancia como argumento extra. Este addon
-es su primer consumidor real.
+``create`` y ``write`` van por ``orm.method_chain.wrap_method``, que entrega
+la implementación previa en la mano: el cuerpo normaliza los valores y llama a
+``previous`` donde la fuente llama a ``super()``. ``res.partner.bank`` es
+``BaseModel`` desde ``designs/basemodel-adoption-res-bank.md``, así que los
+siete métodos tienen la firma de la fuente.
 
 Mapeo de forma frente a la referencia
 ======================================
@@ -32,20 +33,11 @@ Mapeo de forma frente a la referencia
 ===========================  ==================================================
 Referencia                   Aquí
 ===========================  ==================================================
-``create(vals_list)``        ``create(cls, vals_list)`` — la misma firma
-                             desde :ref:`h-api-1108`; la normalización va en
-                             un relevo de ``chain_method`` que devuelve
-                             ``None`` y deja el alta al ``create`` previo
-``write(vals)``              ``write(self, **vals)`` — el idioma ya establecido
-                             para portar ``write`` sobre un modelo sin
-                             ``write`` previa (``stock_location.py:575``)
-``save()``                   NO está en la fuente: es el punto del stack por el
-                             que pasan los dos caminos anteriores, así que
-                             normaliza también quien no usa ``create``/``write``
-``@api.constrains``          ``_check_iban()`` con su nombre, y ``clean()`` —el
-``_check_iban``              hook de Django, 34 precedentes— lo invoca
-``@api.model`` +             ``@classmethod`` — el terminal de ``base`` ya
-``super()``                  estaba declarado así
+``create(vals_list)``        ``create(cls, previous, vals_list)``: ``previous``
+                             es el ``super().create``
+``write(vals)``              ``write(self, previous, vals)``
+``@api.constrains``          ``@api.constrains('acc_number')`` sobre la misma
+``_check_iban``              función, instalada con su nombre
 ``_lt(...)`` con args        ``ValidationError(_('… %(x)s'), params=…)``, la
                              forma de Django para un mensaje con datos
 ===========================  ==================================================
@@ -54,17 +46,17 @@ Divergencia declarada
 ======================
 
 **El widget JS de entrada de IBAN no se porta.** La referencia declara
-``depends: ['account', 'web']`` y sirve ``static/src/js`` — el campo con máscara
-del cliente web de Odoo. Este producto expone REST + React; el formateo de
-entrada es responsabilidad de ``ui``, y el backend conserva lo que importa: la
-validación y el formato canónico al guardar.
+``depends: ['account', 'web']`` y sirve ``static/src/js`` — el campo con
+máscara del cliente web de Odoo. Este producto expone REST + React; el
+formateo de entrada es responsabilidad de ``ui``, y el backend conserva lo
+que importa: la validación y el formato canónico al guardar.
 """
 import re
 
 from addons.base.models.res_bank import ResPartnerBank
 from exceptions import UserError, ValidationError
 import api
-from orm.method_chain import chain_method, extend_list
+from orm.method_chain import chain_method, extend_list, wrap_method
 from tools.translate import _
 
 
@@ -229,49 +221,27 @@ def _prettify_iban_in_vals(vals):
     return vals
 
 
-def create(cls, vals_list):
-    """Alta con el IBAN ya normalizado — ≙ ``create`` (``odoo19c: base_iban:110``).
+def create(cls, previous, vals_list):
+    """Alta con el IBAN ya normalizado — ≙ ``create`` (``odoo19c:
+    base_iban:110-119``).
 
-    La referencia es ``@api.model_create_multi``: recibe una **lista** de
-    dicts, normaliza cada ``acc_number`` y delega en ``super().create``. Aquí
-    la firma es la misma desde :ref:`h-api-1108` —``DefaultGetMixin.create``
-    porta ``BaseModel.create`` por contenido y ``base.ResPartnerBank`` lo
-    adopta— y el ``super()`` de la fuente es el **relevo por ``None``** de
-    ``chain_method``: este eslabón normaliza ``vals`` **en sitio** y devuelve
-    ``None``, con lo que la cadena entrega la misma lista, ya bonita, al
-    ``create`` previo.
-
-    Hasta ese hallazgo el docstring de este método decía *"se porta el paso,
-    no la firma"* y su cuerpo era ``cls(**vals).save()`` — un alta sin
-    defaults, sin ``check_access`` y sin el resto de pasos de la fuente. La
-    normalización es idempotente, igual que allá (su ``super().create``
-    recalcula ``acc_type`` sobre el número ya bonito), así que el ``save()``
-    encadenado de este addon puede volver a pasar por ella.
+    ``previous`` es el ``super().create`` de la fuente, que en ``base``
+    sanea el número (``_sanitize_vals``) y lo persiste. La lista se admite
+    también como un ``dict`` suelto, que es lo que ``@api.model_create_multi``
+    normaliza en la fuente antes de entrar al cuerpo.
     """
+    if isinstance(vals_list, dict):
+        vals_list = [vals_list]
     for vals in vals_list:
         _prettify_iban_in_vals(vals)
-    return None
+    return previous(vals_list)
 
 
-def write(self, **vals):
-    """Escritura con el IBAN ya normalizado — ≙ ``write`` (``base_iban:121``).
-
-    Mismo cuerpo que ``create`` en la fuente, y misma razón para existir aparte
-    de ``save``: la fuente intercepta los valores **antes** de que lleguen a la
-    fila, no la fila ya construida.
-
-    La firma es ``**vals`` y el cuerpo es *poner los atributos y guardar*,
-    que es el idioma ya establecido en este árbol para portar el ``write`` de
-    la referencia sobre un modelo sin ``write`` previa —
-    ``addons/stock/models/stock_location.py:575``,
-    ``stock_package_type.py:318``, ``stock_quant.py:868``. Devuelve ``self``,
-    como esos tres.
-    """
-    vals = _prettify_iban_in_vals(dict(vals))
-    for name, value in vals.items():
-        setattr(self, name, value)
-    self.save()
-    return self
+def write(self, previous, vals):
+    """Escritura con el IBAN ya normalizado — ≙ ``write`` (``odoo19c:
+    base_iban:121-128``)."""
+    _prettify_iban_in_vals(vals)
+    return previous(vals)
 
 
 def get_bban(self):
@@ -283,60 +253,13 @@ def get_bban(self):
     return get_bban_from_iban(self.acc_number)
 
 
-def save(self, *args, **kwargs):
-    """Guarda el IBAN en su formato canónico — ≙ ``create`` + ``write``.
-
-    La referencia repite el mismo cuerpo en los dos (``base_iban:110`` y
-    ``:121``) porque su ORM separa alta y modificación; aquí ambos caminos
-    pasan por ``save()``, así que el hook es uno.
-
-    Devuelve ``None`` a propósito: eso hace que ``chain_method`` delegue en el
-    ``save()`` de ``base``, que deriva ``sanitized_acc_number`` y ``acc_type``
-    y persiste. Es el mismo ``return super().create(...)`` de la referencia.
-    """
-    if self.acc_number:
-        try:
-            validate_iban(self.acc_number)
-            self.acc_number = pretty_iban(normalize_iban(self.acc_number))
-        except ValidationError:
-            # silent OK because guardar un número que no es IBAN es legítimo
-            # (una cuenta doméstica); sólo se deja de reformatear. El rechazo
-            # de un IBAN inválido lo hace clean(), no este hook.
-            pass
-
-
+@api.constrains('acc_number')
 def _check_iban(self):
-    """Un IBAN declarado tiene que validar — ≙ ``_check_iban``, ``base_iban:130``.
-
-    Conserva el **nombre de la fuente, guion bajo incluido**: allá es
-    ``@api.constrains('acc_number')``, es decir superficie interna que el ORM
-    invoca y nadie llama desde fuera. Quitarle el guion bajo lo promovería a
-    API pública, que es un contrato que la fuente nunca ofreció
-    (``porte-completo-no-parcial.md``, «el guion bajo se porta»).
-
-    La referencia itera ``for bank in self`` porque su ``self`` es un
-    recordset; aquí es una instancia, así que el bucle desaparece y el cuerpo
-    es el mismo.
-
-    Lee ``acc_type``, que allí es un ``compute`` siempre fresco y aquí es
-    **columna almacenada**: leerla es la comprobación *más fuerte*, porque
-    atrapa una fila marcada ``iban`` cuyo ``acc_number`` se editó por un camino
-    que no pasó por ``save()``.
-    """
-    if self.acc_type == 'iban':
-        validate_iban(self.acc_number)
-
-
-def clean(self):
-    """El hook de validación de Django — invoca ``_check_iban``.
-
-    ``@api.constrains`` no tiene contraparte directa: el punto que este stack
-    ofrece para «valida antes de aceptar la fila» es ``Model.clean()``, con 34
-    precedentes en ``src/addons/``. Por eso el constraint de la referencia
-    conserva su nombre en :func:`_check_iban` y ``clean`` sólo lo llama — así
-    el símbolo portado es el de la fuente, y el hook del stack es el puente.
-    """
-    self._check_iban()
+    """Un IBAN declarado tiene que validar — ≙ ``_check_iban`` (``odoo19c:
+    base_iban:130-134``)."""
+    for bank in self:
+        if bank.acc_type == 'iban':
+            validate_iban(bank.acc_number)
 
 
 def check_iban(self, iban=''):
@@ -362,29 +285,24 @@ def apply_base_iban_extensions():
                  _get_supported_account_types, combine=extend_list)
 
     # RELEVO — cada eslabón atiende su país y devuelve ``None`` para el resto.
-    # Es el punto que ``base/models/res_partner_bank.py:retrieve_acc_type``
-    # reservaba, y el que obligó a arreglar ``chain_method`` (:ref:`h-api-381`).
     chain_method(ResPartnerBank, 'retrieve_acc_type', retrieve_acc_type)
 
-    # RELEVO sobre los dos hooks del ciclo de vida.
-    chain_method(ResPartnerBank, 'save', save)
-    chain_method(ResPartnerBank, 'clean', clean)
+    # ``super()`` en la mano: el cuerpo normaliza y delega.
+    wrap_method(ResPartnerBank, 'create', classmethod(create))
+    wrap_method(ResPartnerBank, 'write', write)
 
-    # Métodos nuevos: no había previa, se instalan tal cual. Van uno por uno y
-    # NO en un bucle: el bucle pasaba el nombre en una variable, así que el
-    # recorrido AST de ``scripts/check_porte_completo.py`` leía ``name`` en vez
-    # del símbolo y los daba por no portados. Un nombre literal por llamada es
-    # lo que hace la instalación atribuible.
+    # Métodos nuevos: no había previa, se instalan tal cual. Un nombre
+    # literal por llamada, para que el recorrido AST de
+    # ``scripts/check_porte_completo.py`` los atribuya.
     chain_method(ResPartnerBank, 'get_bban', get_bban)
     chain_method(ResPartnerBank, 'check_iban', check_iban)
     chain_method(ResPartnerBank, '_check_iban', _check_iban)
-    chain_method(ResPartnerBank, 'write', write)
-    chain_method(ResPartnerBank, 'create', api.model_create_multi(classmethod(create)))
+
 
 #: Mapa ISO 3166-1 -> plantilla IBAN, copiado verbatim de la referencia
 #: (``odoo19c: base_iban:146-218``, 70 países). La descripción del formato
-#: por país está en
-#: http://en.wikipedia.org/wiki/International_Bank_Account_Number#IBAN_formats_by_country
+#: por país está en el artículo «International Bank Account Number» de
+#: Wikipedia, sección «IBAN formats by country».
 _map_iban_template = {
     'ad': 'ADkk BBBB SSSS CCCC CCCC CCCC',  # Andorra
     'ae': 'AEkk BBBC CCCC CCCC CCCC CCC',  # United Arab Emirates
@@ -438,10 +356,11 @@ _map_iban_template = {
     'mu': 'MUkk BBBB BBSS CCCC CCCC CCCC CCCC CC',  # Mauritius
     'nl': 'NLkk BBBB CCCC CCCC CC',  # Netherlands
     'no': 'NOkk BBBB CCCC CCK',  # Norway
-    'om': 'OMkk BBBC CCCC CCCC CCCC CCC', # Oman
+    'om': 'OMkk BBBC CCCC CCCC CCCC CCC',  # Oman
     'pk': 'PKkk BBBB CCCC CCCC CCCC CCCC',  # Pakistan
     'pl': 'PLkk BBBS SSSK CCCC CCCC CCCC CCCC',  # Poland
-    # Palestinian territories: Wikipedia has no 'X's, just uses 'C', Harvard reference does the same.
+    # Palestinian territories: Wikipedia has no 'X's, just uses 'C',
+    # Harvard reference does the same.
     'ps': 'PSkk BBBB CCCC CCCC CCCC CCCC CCCC C',  # Palestinian
     'pt': 'PTkk BBBB SSSS CCCC CCCC CCCK K',  # Portugal
     'qa': 'QAkk BBBB CCCC CCCC CCCC CCCC CCCC C',  # Qatar

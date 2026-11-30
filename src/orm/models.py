@@ -3232,7 +3232,11 @@ class RecordLoaderMixin(FieldSqlMixin):
                     self.__dict__[LOG_ACCESS_EXPLICIT] = [
                         fname for fname in LOG_ACCESS_COLUMNS
                         if fname in written]
-                self.save(update_fields=update_fields)
+                # La fila se escribe en la base de la que salió, como la
+                # fuente escribe en ``self.env.cr``: sin ``using`` un router
+                # de Django decidiría otra.
+                self.save(update_fields=update_fields,
+                          using=self._state.db or self.env.db_alias)
                 # La escritura llegó a la fila: otra instancia que la haya
                 # leído antes tiene ahora una copia vieja en ``__dict__``.
                 # Una asignación sin ``write`` NO entra: no llegó a la fila y

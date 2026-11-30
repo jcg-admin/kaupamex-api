@@ -77,7 +77,7 @@ import api
 import models
 from addons.account.models.account_journal import AccountJournal
 from addons.account.models.account_move import AccountMove
-from addons.base.models import ResBank, ResPartnerBank
+from orm.environments import env
 from addons.onboarding.models.onboarding_onboarding_step import (
     OnboardingOnboardingStep,
 )
@@ -375,16 +375,14 @@ class AccountSetupBankManualConfig(TransientModel):
 
         Y la segunda mitad: sin banco elegido, un BIC busca o crea el banco.
         """
-        bank_account = ResPartnerBank.objects.create(
-            acc_number=acc_number, partner=company.partner
-        )
+        bank_account = env()['res.partner.bank'].create({
+            'acc_number': acc_number, 'partner': company.partner.pk})
         if bank is None and bank_bic:
-            bank = ResBank.objects.filter(bic=bank_bic).first()
-            if bank is None:
-                bank = ResBank.objects.create(name=bank_bic, bic=bank_bic)
-        if bank is not None:
-            bank_account.bank = bank
-            bank_account.save(update_fields=['bank'])
+            banks = env()['res.bank']
+            bank = (banks.search([('bic', '=', bank_bic)], limit=1)
+                    or banks.create({'name': bank_bic, 'bic': bank_bic}))
+        if bank:
+            bank_account.write({'bank': bank.id})
         return cls.objects.create(
             company_id=company,
             res_partner_bank_id=bank_account,

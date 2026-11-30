@@ -15,6 +15,7 @@ from addons.base.models import (
     ResPartnerBank,
     sanitize_account_number,
 )
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
 
@@ -92,8 +93,9 @@ class TestTypeOfAccount:
         es que el punto de extensión existe con la misma forma que en la
         referencia, no que ya haya alguien extendiéndolo.
         """
-        assert ResPartnerBank.retrieve_acc_type('ES9121000418') == 'bank'
-        assert callable(ResPartnerBank.retrieve_acc_type)
+        accounts = env()['res.partner.bank']
+        assert accounts.retrieve_acc_type('ES9121000418') == 'bank'
+        assert callable(accounts.retrieve_acc_type)
 
 
 class TestDefaultsFieles:

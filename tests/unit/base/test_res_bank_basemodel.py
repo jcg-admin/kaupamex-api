@@ -10,23 +10,32 @@ Cada caso cita el tramo de la fuente que mide. Las cuentas se crean con
 
 import pytest
 
-from addons.base.models import ResBank, ResPartner, ResPartnerBank
+from django.contrib.auth import get_user_model
+
+from addons.base.models import ResBank, ResCompany, ResPartner, ResPartnerBank
 from exceptions import UserError
-from orm.environments import Environment, sudo
+from orm.environments import env, sudo, user_scope
 from orm.models import BaseModel
-from orm.utils import SUPERUSER_ID
 
 pytestmark = [pytest.mark.unit, pytest.mark.django_db]
 
 
 @pytest.fixture(autouse=True)
 def _as_superuser():
+    """La fuente siempre tiene ``env.user``: el entorno ambiente actúa como
+    un usuario real, elevado. Se fija en el ambiente y no en un
+    ``Environment(uid=...)`` porque ``create`` es de clase y hoy devuelve los
+    registros en el entorno ambiente (sucesor
+    ``create-returns-caller-env-0397``)."""
     with sudo():
-        yield
+        uid = get_user_model().objects.create_user(
+            login='res-bank@kaupamex.mx', password='Pw123456!').pk
+        with user_scope(uid):
+            yield
 
 
 def _env():
-    return Environment(uid=SUPERUSER_ID)
+    return env()
 
 
 @pytest.fixture
@@ -135,7 +144,7 @@ def test_the_user_can_trust_the_account(holder):
 def test_find_or_create_creates_then_finds(holder):
     """``_find_or_create_bank_account`` (``:186-222``)."""
     accounts = _env()['res.partner.bank']
-    company = _env().company
+    company = ResCompany.objects.create(name='Empresa de la cuenta')
     created = accounts._find_or_create_bank_account('333', holder, company)
     assert created.acc_number == '333'
     again = accounts._find_or_create_bank_account('333', holder, company)
@@ -145,7 +154,7 @@ def test_find_or_create_creates_then_finds(holder):
 def test_find_or_create_refuses_a_company_partner():
     """``_find_or_create_bank_account`` (``:208-213``): no crea la cuenta de
     una empresa propia sin ``allow_company_account_creation``."""
-    company = _env().company
+    company = ResCompany.objects.create(name='Empresa propia')
     with pytest.raises(UserError):
         _env()['res.partner.bank']._find_or_create_bank_account(
             '444', company.partner, company)

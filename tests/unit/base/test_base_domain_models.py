@@ -124,7 +124,7 @@ class TestResBank:
         bank = ResBank.objects.create(name='BBVA', bic='BCMRMXMM', country=mx)
         assert bank.active is True
         assert bank.country == mx
-        assert str(bank) == 'BBVA - BCMRMXMM'
+        assert bank.display_name == 'BBVA - BCMRMXMM'
 
 
 class TestIrSequence:

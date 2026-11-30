@@ -1,58 +1,38 @@
-"""El vocabulario de ``acc_type`` llega vivo al contrato DRF — y cuándo no.
+"""El vocabulario de ``acc_type`` crece con los addons instalados.
 
-``base_iban`` encadena ``_get_supported_account_types`` sobre
-``ResPartnerBank``, así que el vocabulario del campo ``acc_type`` **crece con
-los addons instalados**: ``base`` aporta ``bank``, ``base_iban`` aporta
-``iban``, y un addon futuro puede aportar el suyo. El campo lo declara con un
-``choices`` **invocable** (``base/models/res_partner_bank.py``), que es la
-forma con la que Django resuelve el vocabulario en cada iteración en vez de
-congelarlo al importar.
+``acc_type`` es un ``Selection`` calculado cuya ``selection`` es un invocable
+sobre el recordset: ``lambda x: x.env['res.partner.bank']
+.get_supported_account_types()`` (``odoo19c: odoo/addons/base/models/
+res_bank.py:89``). ``base`` aporta ``bank``, ``base_iban`` encadena ``iban``
+sobre ``_get_supported_account_types`` (``base_iban:91-95``), y un addon que
+llegue después puede aportar el suyo.
 
-Estos tests fijan que esa propiedad **sobrevive el cruce a DRF**, que no es
-gratis: Django y DRF resuelven ``choices`` de forma distinta.
-
-- **Django** guarda el invocable en un ``CallableChoiceIterator`` y lo
-  re-resuelve en cada iteración (``django/utils/choices.py::normalize_choices``
-  → ``CallableChoiceIterator.__iter__``).
-- **DRF** lo **materializa**: ``ChoiceField._set_choices``
-  (``rest_framework/fields.py:1430-1441``) aplana las opciones a un dict plano
-  en el momento de construir el campo, y ``utils/field_mapping.py:154-155`` lee
-  ``model_field.choices`` una sola vez.
-
-Que no haya defecto hoy depende de **cuándo** corre esa materialización, no de
-que DRF sea perezoso —no lo es—. La evidencia completa, con las líneas de los
-dos paquetes instaladas y la medición que las respalda, está en
-``docs: …/completar-familia-base/evidencia-choices-invocables-django-drf.rst``.
+Estos casos fijan que el vocabulario publicado —``fields_get``, lo que lee
+quien construye un formulario o un contrato— se resuelve en cada lectura y no
+se congela al importar. Sustituyen a los que medían el cruce del ``choices``
+invocable de la columna ``acc_type`` a DRF: la columna se retiró al adoptar
+``BaseModel`` (``designs/basemodel-adoption-res-bank.md``).
 """
 
 import pytest
-from rest_framework import serializers
 
-from addons.base.models.res_bank import (
-    ResPartnerBank,
-    _supported_account_types,
-)
+from addons.base.models.res_bank import ResPartnerBank
+from orm.environments import env, sudo
 from orm.method_chain import chain_method, extend_list
 
 pytestmark = pytest.mark.django_db
 
 
-class AccTypeAutoSerializer(serializers.ModelSerializer):
-    """Campo derivado por ``ModelSerializer`` — se construye por instancia."""
-
-    class Meta:
-        model = ResPartnerBank
-        fields = ['acc_type']
+@pytest.fixture(autouse=True)
+def _elevated():
+    with sudo():
+        yield
 
 
 @pytest.fixture
 def restored_account_types():
-    """Deja ``_get_supported_account_types`` como estaba.
-
-    Encadenar sobre una clase muta estado **global** del proceso: sin esta
-    restauración, el tipo que instala un test aparecería en todos los que
-    corran después y el orden de la suite cambiaría los resultados.
-    """
+    """Deja ``_get_supported_account_types`` como estaba: encadenar muta
+    estado global del proceso."""
     original = ResPartnerBank.__dict__.get('_get_supported_account_types')
     yield
     if original is None:
@@ -61,76 +41,28 @@ def restored_account_types():
         setattr(ResPartnerBank, '_get_supported_account_types', original)
 
 
-def test_the_contract_carries_what_the_chain_declares():
-    """Lo que el serializer publica es lo que la cadena resuelve, no un
-    subconjunto: si ``base_iban`` está instalado, ``iban`` está en el contrato.
-    """
-    published = list(AccTypeAutoSerializer().fields['acc_type'].choices)
-    assert published == [code for code, _label in _supported_account_types()]
-    assert 'iban' in published
+def _published():
+    description = env()['res.partner.bank'].fields_get(['acc_type'])
+    return [code for code, _label in description['acc_type']['selection']]
 
 
-def test_a_model_serializer_field_is_rebuilt_per_instance():
-    """La razón por la que el contrato no se congela.
-
-    DRF materializa las opciones al construir el campo; lo que salva la
-    frescura es que ``get_fields()`` corre **por instancia** de serializer —y
-    un serializer se instancia por petición—, no que DRF sea perezoso.
-    """
-    assert AccTypeAutoSerializer().fields is not AccTypeAutoSerializer().fields
-    assert AccTypeAutoSerializer._declared_fields == {}
+def test_the_published_vocabulary_is_what_the_chain_declares():
+    """Con ``base_iban`` instalado, ``iban`` está en lo publicado."""
+    accounts = env()['res.partner.bank']
+    expected = [code for code, _label
+                in accounts.get_supported_account_types()]
+    assert _published() == expected
+    assert 'iban' in expected
 
 
-def test_a_type_chained_later_reaches_the_contract(restored_account_types):
-    """
-    Un addon que llegue después entra al contrato sin tocar el serializer.
-    """
+def test_a_type_chained_later_reaches_the_published_vocabulary(
+        restored_account_types):
+    """Un addon que llegue después entra sin tocar la declaración."""
 
-    def extra_types(cls):
+    def extra_types(self):
         return [('clabe', 'CLABE')]
 
-    chain_method(
-        ResPartnerBank,
-        '_get_supported_account_types',
-        classmethod(extra_types),
-        combine=extend_list,
-    )
+    chain_method(ResPartnerBank, '_get_supported_account_types',
+                 extra_types, combine=extend_list)
 
-    assert 'clabe' in list(AccTypeAutoSerializer().fields['acc_type'].choices)
-
-
-def test_an_explicit_choice_field_freezes_the_vocabulary(
-    restored_account_types,
-):
-    """El anti-patrón que este archivo existe para impedir.
-
-    Declarar el campo explícito con ``choices=_supported_account_types()``
-    evalúa el invocable **al importar el módulo** y lo deja en
-    ``_declared_fields``, que es estado de clase. El vocabulario queda
-    congelado para toda la vida del proceso: un tipo encadenado después no
-    aparece nunca, y el contrato publicado miente sobre lo que el modelo
-    acepta.
-    """
-
-    class FrozenSerializer(serializers.ModelSerializer):
-        acc_type = serializers.ChoiceField(choices=_supported_account_types())
-
-        class Meta:
-            model = ResPartnerBank
-            fields = ['acc_type']
-
-    def extra_types(cls):
-        return [('clabe', 'CLABE')]
-
-    chain_method(
-        ResPartnerBank,
-        '_get_supported_account_types',
-        classmethod(extra_types),
-        combine=extend_list,
-    )
-
-    assert 'clabe' in [code for code, _label in _supported_account_types()]
-    assert 'clabe' not in list(FrozenSerializer().fields['acc_type'].choices)
-    # Y el automático del mismo proceso sí lo ve — la diferencia es la forma
-    # de declararlo, no el estado del modelo.
-    assert 'clabe' in list(AccTypeAutoSerializer().fields['acc_type'].choices)
+    assert 'clabe' in _published()

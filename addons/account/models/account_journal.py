@@ -5,7 +5,6 @@ sale/purchase/cash/bank/credit/general). Campos núcleo: ``name``, ``code``,
 ``type``, ``currency``, ``default_account``, ``company``, ``active``.
 """
 
-from django.apps import apps
 
 import api
 import fields
@@ -364,27 +363,20 @@ class AccountJournal(models.BaseModel, PortalMixin, MailThread,
 
     def unlink(self):
         """≙ ``unlink`` (``odoo19c: addons/account/models/
-        account_journal.py:725-733``): borra las líneas de método de pago
-        del diario con su ``unlink``, luego el diario, y después las cuentas
-        bancarias que sólo usaban los diarios borrados."""
-        bank_account_ids = []
-        # ≙ ``self.mapped('bank_account_id')``, registro a registro: el
-        # ``mapped`` relacional multi-registro sobre un comodelo de Django
-        # es TASK-API-0401.
-        used = {journal.bank_account_id.pk for journal in self
-                if journal.bank_account_id}
-        for bank_account_id in used:
+        account_journal.py:724-733``): borra las líneas de método de pago
+        del diario con su ``unlink``, luego el diario, y después retira con
+        su ``unlink`` (que las archiva) las cuentas bancarias que sólo usaban
+        los diarios borrados."""
+        bank_accounts = self.env['res.partner.bank'].browse()
+        for bank_account in self.mapped('bank_account_id'):
             accounts = self.search(
-                [('bank_account_id', '=', bank_account_id)])
+                [('bank_account_id', '=', bank_account.id)])
             if accounts <= self:
-                bank_account_ids.append(bank_account_id)
+                bank_accounts += bank_account
         self.env['account.payment.method.line'].search(
             [('journal_id', 'in', self.ids)]).unlink()
         ret = super().unlink()
-        # ``res.partner.bank`` es un modelo de Django: su borrado lo emite
-        # el ``Collector``, como en ``BaseModel.unlink``.
-        apps.get_model('base', 'ResPartnerBank').objects.filter(
-            pk__in=bank_account_ids).delete()
+        bank_accounts.unlink()
         return ret
 
     def _get_available_payment_method_lines(self, payment_type):

@@ -186,24 +186,25 @@ def _masked_acc_number(self):
     return acc_number[:2] + '*' * len(acc_number[2:-4]) + acc_number[-4:]
 
 
-def _compute_display_name(self, user=None):
-    """≙ ``_compute_display_name`` (``:51-58``) — el nombre visible de la
-    cuenta: enmascarado cuando el partner es empleado y ``user`` no es de
-    RR.HH.
+def _compute_display_name(self, previous):
+    """≙ ``_compute_display_name`` (``odoo19c: addons/hr/models/
+    res_partner_bank.py:51-58``): sin el grupo de RR.HH., la cuenta de un
+    empleado muestra el número enmascarado.
 
-    DIVERGENCIA: ``self.env.user`` → argumento ``user``; sin usuario se
-    enmascara (fail-closed, al revés que un ``sudo``).
+    ``previous`` es el ``super()._compute_display_name()``. La fuente lo
+    llama sobre ``self - account_employee``; aquí corre sobre todo ``self``
+    primero y el enmascarado se escribe después, que deja los mismos valores:
+    las cuentas de empleado terminan enmascaradas y el resto con el nombre de
+    ``base``.
     """
-    is_hr = bool(user is not None and user.has_group('hr.group_hr_user'))
-    if (
-        not is_hr
-        and self.partner_id
-        and self.partner.employee_ids.exists()
-    ):
-        self.display_name = label = self._masked_acc_number()
-        return label
-    self.display_name = label = str(self)
-    return label
+    previous()
+    if self.env.user.has_group('hr.group_hr_user'):
+        return
+    account_employee = self.sudo().filtered(
+        lambda account: account.partner
+        and account.partner.employee_ids.exists())
+    for account in account_employee:
+        account.sudo(self.env.su).display_name = account._masked_acc_number()
 
 
 def apply_hr_res_partner_bank_extensions():
@@ -217,6 +218,8 @@ def apply_hr_res_partner_bank_extensions():
             '_compute_salary_amount': _compute_salary_amount,
             '_search_employee_id': classmethod(_search_employee_id),
             '_masked_acc_number': _masked_acc_number,
+        },
+        overrides={
             '_compute_display_name': _compute_display_name,
         },
         propiedades={

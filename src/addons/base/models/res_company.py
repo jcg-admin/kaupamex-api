@@ -255,6 +255,10 @@ class ResCompanyManager(models.AccessManager):
                 kwargs['currency'], _ = ResCurrency.objects.get_or_create(
                     name='MXN', defaults={'symbol': '$'}
                 )
+        # ≙ ``self.env.registry.clear_cache()`` (``odoo19c:
+        # res_company.py:322``): una empresa nueva invalida lo memorizado,
+        # entre ello :meth:`ResCompany._get_company_partner_ids`.
+        Environment().registry.clear_cache()
         return super().create(**kwargs)
 
 
@@ -1093,6 +1097,15 @@ class ResCompany(TimeStampedModel):
         if path != self.parent_path:
             self.parent_path = path
             super().save(update_fields=['parent_path'])
+
+    @classmethod
+    @ormcache()
+    def _get_company_partner_ids(cls):
+        """≙ ``_get_company_partner_ids`` (``odoo19c:
+        res_company.py:506-508``): los contactos de todas las empresas,
+        archivadas incluidas, memorizados hasta que se cree una empresa."""
+        return tuple(
+            cls.objects.order_by('id').values_list('partner_id', flat=True))
 
     @ormcache('self.id', cache='stable')
     def _get_zeep_cache__(self):
