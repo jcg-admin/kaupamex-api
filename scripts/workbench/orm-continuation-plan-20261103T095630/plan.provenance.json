@@ -2424,6 +2424,13 @@
         "basemodel-adoption-res-users-apikeys-0397"
       ],
       "writtenAt": "2026-11-30T06:46:09Z"
+    },
+    {
+      "planner": "conversational-session",
+      "items": [
+        "basemodel-adoption-ir-model-fields-selection-0397"
+      ],
+      "writtenAt": "2026-11-30T08:13:03Z"
     }
   ]
 }
