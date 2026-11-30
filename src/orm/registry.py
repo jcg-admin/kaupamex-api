@@ -1886,7 +1886,11 @@ class Registry(Mapping):
         # ``with registry.cursor() as cr`` y ``Environment(cr, SUPERUSER_ID,
         # {})``): con el entorno activo se volcaban las marcas pendientes de
         # quien pidió el registro. Un registro de metadatos sobre un nombre
-        # sin conexión declarada no tiene cursor ni nada propio que volcar.
+        # sin conexión declarada no tiene cursor ni nada propio que volcar,
+        # y tampoco base sobre la que un gancho pueda responder: en la fuente
+        # no existe registro sin base, y STEP 9 corre sobre su cursor. Por eso
+        # ahí no se llaman: ``res.lang._register_hook`` cuenta los idiomas, y
+        # sin cursor propio contaba los de la base por defecto.
         alias = registry._alias()
         if (db_name == alias or connections[alias].settings_dict.get('NAME')
                 == db_name):
@@ -1902,8 +1906,6 @@ class Registry(Mapping):
                     cr.alias, SUPERUSER_ID, {}):
                 _call_hooks(registry, '_register_hook')
                 orm.environments.env().flush_all()
-        else:
-            _call_hooks(registry, '_register_hook')
         registry._init = False
         registry.ready = True
         _logger.debug("Registry loaded in %.3fs", time.time() - t0)

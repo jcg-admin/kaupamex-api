@@ -71,18 +71,15 @@ def _hooked(registry):
                   if isinstance(model, type) and issubclass(model, BaseModel))
 
 
-def test_loading_registers_each_model_once_before_ready(calls):
+def test_loading_without_a_database_calls_no_hooks(calls):
+    """``hooks`` no nombra ninguna conexión: el registro no tiene cursor, y
+    STEP 9 de ``load_modules`` (``odoo19c: odoo/modules/loading.py:588-595``)
+    corre sobre el cursor del registro. Sin base propia no hay gancho que
+    llamar ni nada que volcar; el entorno de quien lo pide no es suyo."""
     registry = Registry(NAME)
     assert registry.ready is True
     assert _hooked(registry)
-    hooks = _hook_calls(calls)
-    assert sorted(call[1] for call in hooks) == _hooked(registry)
-    assert {call[0] for call in hooks} == {'register'}
-    assert all(call[2] for call in hooks)
-    assert {call[3] for call in hooks} == {False}
-    # ``hooks`` no nombra ninguna conexión: el registro no tiene cursor ni
-    # nada propio que volcar, y el entorno de quien lo pide no es suyo.
-    assert 'flush' not in {call[0] for call in calls}
+    assert calls == []
 
 
 def test_setup_on_a_ready_registry_unregisters_then_registers(calls):
