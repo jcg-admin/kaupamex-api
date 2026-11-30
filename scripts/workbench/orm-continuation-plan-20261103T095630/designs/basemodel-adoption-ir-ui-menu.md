@@ -85,8 +85,8 @@ Puerto: `src/addons/base/models/ir_ui_menu.py`.
    - `create`, `write` y `unlink` llaman `self.env.registry.clear_cache()`.
      `unlink` desprende antes a los hijos directos. `save()` conserva
      `parent_path`.
-   - `copy` con `NUMBER_PARENS`, `_check_parent_id` con `_has_cycle()` y
-     `_compute_display_name`.
+   - `_check_parent_id` con `_has_cycle()` y `_compute_display_name`.
+     `copy` queda para el sucesor de campos (ver abajo).
 3. `authz` extiende `res.users` con `_get_capability_codes(self)`: devuelve
    `resolve_capabilities(self)` más el marcador de superadmin. Va en `authz`
    porque `base` no puede importar `authz.resolution` al cargar el módulo
@@ -105,9 +105,63 @@ Puerto: `src/addons/base/models/ir_ui_menu.py`.
 
 ## Consumidores tocados, por símbolo
 
-Se rellena al implementar, con la misma tabla que
-`basemodel-adoption-ir-config-parameter.md`: símbolo, archivo, fuente y
-prueba.
+Cada fila nombra el símbolo cambiado, su contraparte en `odoo19c` (rango del
+`def`) y la prueba que lo ejerce. Las de clase E no tienen espejo en la
+referencia.
+
+| Símbolo | Archivo | Fuente | Prueba |
+|---|---|---|---|
+| `_get_full_name` | `src/addons/base/models/ir_ui_menu.py` | `odoo19c: odoo/addons/base/models/ir_ui_menu.py:48-55` | `tests/unit/base/test_ir_ui_menu_basemodel.py` |
+| `_check_parent_id` | `src/addons/base/models/ir_ui_menu.py` | `odoo19c: odoo/addons/base/models/ir_ui_menu.py:68-71` | `tests/unit/base/test_ir_ui_menu_basemodel.py` |
+| `_visible_menu_ids` | `src/addons/base/models/ir_ui_menu.py` | `odoo19c: odoo/addons/base/models/ir_ui_menu.py:73-135` | `tests/unit/base/test_ir_ui_menu_basemodel.py` |
+| `_filter_visible_menus` | `src/addons/base/models/ir_ui_menu.py` | `odoo19c: odoo/addons/base/models/ir_ui_menu.py:137-143` | `tests/unit/base/test_ir_ui_menu_basemodel.py` |
+| `_compute_display_name` | `src/addons/base/models/ir_ui_menu.py` | `odoo19c: odoo/addons/base/models/ir_ui_menu.py:145-148` | `tests/unit/base/test_ir_ui_menu_basemodel.py` |
+| `create` | `src/addons/base/models/ir_ui_menu.py` | `odoo19c: odoo/addons/base/models/ir_ui_menu.py:150-156` | `tests/unit/base/test_ir_ui_menu_basemodel.py` |
+| `write` | `src/addons/base/models/ir_ui_menu.py` | `odoo19c: odoo/addons/base/models/ir_ui_menu.py:158-162` | `tests/unit/base/test_ir_ui_menu_blacklist.py` |
+| `unlink` | `src/addons/base/models/ir_ui_menu.py` | `odoo19c: odoo/addons/base/models/ir_ui_menu.py:179-188` | `tests/unit/base/test_ir_ui_menu_basemodel.py` |
+| `get_user_roots` | `src/addons/base/models/ir_ui_menu.py` | `odoo19c: odoo/addons/base/models/ir_ui_menu.py:201-208` | `tests/unit/base/test_ir_ui_menu_basemodel.py` |
+| `_load_menus_blacklist` | `src/addons/base/models/ir_ui_menu.py` | `odoo19c: odoo/addons/base/models/ir_ui_menu.py:210-211` | `tests/unit/base/test_ir_ui_menu_blacklist.py` |
+| `load_menus_root` | `src/addons/base/models/ir_ui_menu.py` | `odoo19c: odoo/addons/base/models/ir_ui_menu.py:213-232` | `tests/unit/base/test_ir_ui_menu_basemodel.py` |
+| `load_menus` | `src/addons/base/models/ir_ui_menu.py` | `odoo19c: odoo/addons/base/models/ir_ui_menu.py:234-313` | `tests/unit/base/test_ir_ui_menu_blacklist.py` |
+| `_get_menuitems_xmlids` | `src/addons/base/models/ir_ui_menu.py` | `odoo19c: odoo/addons/base/models/ir_ui_menu.py:315-324` | `tests/unit/base/test_ir_ui_menu_basemodel.py` |
+| `save` | `src/addons/base/models/ir_ui_menu.py` | sin espejo (clase E) | `tests/unit/base/test_ir_ui_menu_basemodel.py` |
+| `delete` | `src/addons/base/models/ir_ui_menu.py` | sin espejo (clase E) | `tests/unit/base/test_ir_ui_menu_basemodel.py` |
+| `load_menus_tree` | `src/addons/base/models/ir_ui_menu.py` | sin espejo (clase E) | `tests/unit/base/test_ir_ui_menu_blacklist.py` |
+| `load_menus._set_app_id` | `src/addons/base/models/ir_ui_menu.py` | `odoo19c: odoo/addons/base/models/ir_ui_menu.py:249-252` | `tests/unit/base/test_ir_ui_menu_consumers.py` |
+| `load_menus_tree.build` | `src/addons/base/models/ir_ui_menu.py` | sin espejo (clase E) | `tests/integration/authz/test_me_menu.py` |
+| `_visible_for_load` | `src/addons/base/models/ir_ui_menu.py` | sin espejo (clase E) | `tests/unit/base/test_ir_ui_menu_blacklist.py` |
+| `_menu_capability_codes` | `src/addons/base/models/ir_ui_menu.py` | sin espejo (clase E) | `tests/unit/base/test_ir_ui_menu_basemodel.py` |
+| `_capability_allows` | `src/addons/base/models/ir_ui_menu.py` | sin espejo (clase E) | `tests/unit/base/test_ir_ui_menu_basemodel.py` |
+| `_prune_visible` | `src/addons/base/models/ir_ui_menu.py` | sin espejo (clase E) | `tests/unit/base/test_ir_ui_menu_basemodel.py` |
+| `_visible_menu_ids` | `src/addons/base/models/ir_ui_menu.py (`CapabilityPrunedMenuManager`)` | sin espejo (clase E) | `tests/integration/authz/test_account_menu.py` |
+| `_get_capability_codes` | `addons/authz/resolution.py` | sin espejo (clase E) | `tests/integration/authz/test_me_menu.py` |
+| `apply_res_users_extensions` | `addons/authz/resolution.py` | sin espejo (clase E) | `tests/integration/authz/test_me_menu.py` |
+| `ready` | `addons/authz/apps.py` | sin espejo (clase E) | `tests/integration/authz/test_me_menu.py` |
+| `get` | `addons/authz/controllers/main.py` | sin espejo (clase E) | `tests/integration/authz/test_me_menu.py` |
+| `_get_shortcuts` | `addons/web/controllers/webmanifest.py` | `odoo19c: addons/web/controllers/webmanifest.py:16-42` | `tests/unit/web/test_scoped_app_name.py` |
+| `load_web_menus` | `addons/web/models/ir_ui_menu.py` | `odoo19c: addons/web/models/ir_ui_menu.py:12-87` | `tests/unit/base/test_ir_ui_menu_consumers.py` |
+| `apply_web_extensions` | `addons/web/models/ir_ui_menu.py` | sin espejo (clase E) | `tests/unit/base/test_ir_ui_menu_consumers.py` |
+| `_load_menus_blacklist` | `addons/hr/models/ir_ui_menu.py` | `odoo19c: addons/hr/models/ir_ui_menu.py:9-19` | `tests/unit/base/test_ir_ui_menu_consumers.py` |
+| `_menu_by_key` | `addons/hr/models/ir_ui_menu.py` | sin espejo (clase E) | `tests/unit/base/test_ir_ui_menu_consumers.py` |
+| `_wire` | `addons/hr/models/ir_ui_menu.py` | sin espejo (clase E) | `tests/unit/base/test_ir_ui_menu_consumers.py` |
+| `apply_hr_ir_ui_menu_extensions` | `addons/hr/models/ir_ui_menu.py` | sin espejo (clase E) | `tests/unit/base/test_ir_ui_menu_consumers.py` |
+| `_load_menus_blacklist` | `addons/hr_recruitment/models/ir_ui_menu.py` | `odoo19c: addons/hr_recruitment/models/ir_ui_menu.py:9-22` | `tests/unit/base/test_ir_ui_menu_consumers.py` |
+
+`copy` (`:190-199`) no se porta en esta unidad: `key` hace de xmlid y es
+único, así que la copia de la fuente (que no copia el xmlid) chocaría. Va al
+sucesor `ir-ui-menu-fields-0397`, con `key` opcional.
+
+### Lo que la primera ejecución de las pruebas obligó a ajustar
+
+- `env.user` es `None` cuando no actúa nadie (fuera de una petición). La
+  clave de `_visible_menu_ids` la calcula `_menu_capability_codes`, que da el
+  conjunto vacío en ese caso, con el criterio `user is not None` de
+  `export_data`; las extensiones de `hr` usan la misma guarda.
+- La lista negra se descuenta en `load_menus` (y `load_menus_tree`), como la
+  fuente (`:237-241`), y no en `_visible_menu_ids`: la clave de éste es el
+  perfil de capacidades, y un veto por usuario (`hr`) la contaminaría.
+- `search` comprueba el ACL de `ir.ui.menu` (lectura para `group_user`),
+  como la fuente; las pruebas que leen sin usuario lo hacen con `sudo()`.
 
 ## Sucesores (no se cierran en esta unidad; se registran en el plan)
 
@@ -119,7 +173,7 @@ prueba.
 - `ir-ui-menu-web-icon-data-0397`: `web_icon_data` Binary, `_read_image`,
   `_compute_web_icon_data`.
 - `ir-ui-menu-fields-0397`: `name` `required`/`translate`, `complete_name`
-  como campo calculado recursivo, `child_id`.
+  como campo calculado recursivo, `child_id`, y `copy` con `key` opcional.
 - `request-session-debug-0397`: el `debug` de `request.session` y
   `base.group_no_one`.
 
@@ -128,7 +182,10 @@ prueba.
 - Pruebas nuevas en `tests/unit/base/test_ir_ui_menu_basemodel.py`:
   `_visible_menu_ids` comparte la entrada de caché entre usuarios con las
   mismas capacidades; `write` invalida; `unlink` desprende a los hijos;
-  `copy` numera; un ciclo de padres da `ValidationError`; `get_user_roots`.
+  un ciclo de padres da `ValidationError`; `get_user_roots`;
+  `load_menus_root`; `_get_menuitems_xmlids` y `display_name`.
+- `tests/unit/base/test_ir_ui_menu_consumers.py`: vetos de `hr` y
+  `hr_recruitment` sumados; `load_web_menus`.
 - Se adaptan `test_ir_ui_menu_blacklist.py`, `test_me_menu.py`,
   `test_account_menu.py`, `test_model_menu_create.py` y
   `test_parent_path_check.py`.
