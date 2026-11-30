@@ -81,10 +81,74 @@ Puerto: `src/addons/base/models/res_lang.py`.
 7. Consumidores sobre la clase pasan a `env()['res.lang']`; la extensión de
    `http_routing` pasa `_get_frontend` a método de recordset.
 
+## Consumidores tocados, por símbolo
+
+Cada fila nombra el símbolo cambiado, su contraparte en `odoo19c` y la
+prueba que lo ejerce. Las de clase E no tienen espejo en la referencia.
+
+| Símbolo | Archivo | Fuente | Prueba |
+|---|---|---|---|
+| `ResConfigSettings._compute_language_count` | `addons/base_setup/models/res_config_settings.py` | `odoo19c: addons/base_setup/models/res_config_settings.py:111-115` | `tests/unit/base_setup/test_res_config_settings.py` |
+| `_is_multilang_url` | `addons/http_routing/models/ir_http.py` | `odoo19c: addons/http_routing/models/ir_http.py:221-257` | `tests/unit/http_routing/test_lang_routing.py` |
+| `_match` | `addons/http_routing/models/ir_http.py` | `odoo19c: addons/http_routing/models/ir_http.py:323-481` | `tests/unit/http_routing/test_lang_routing.py` |
+| `_url_lang` | `addons/http_routing/models/ir_http.py` | `odoo19c: addons/http_routing/models/ir_http.py:163-208` | `tests/unit/http_routing/test_url_tools.py` |
+| `get_nearest_lang` | `addons/http_routing/models/ir_http.py` | `odoo19c: addons/http_routing/models/ir_http.py:302-321` | `tests/unit/http_routing/test_lang_routing.py` |
+| `_get_frontend` | `addons/http_routing/models/res_lang.py` | `odoo19c: addons/http_routing/models/res_lang.py:10-14` | `tests/unit/http_routing/test_url_tools.py` |
+| `apply_res_lang_extensions` | `addons/http_routing/models/res_lang.py` | sin espejo (clase E) | `tests/unit/http_routing/test_url_tools.py` |
+| `0167_res_lang_basemodel` | `src/addons/base/migrations/0167_res_lang_basemodel.py` | sin espejo (clase E) | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang.CACHED_FIELDS` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:274-283` | `tests/unit/base/test_res_lang_data.py` |
+| `ResLang._activate_and_install_lang` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:171-179` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang._activate_lang` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:161-169` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang._check_active` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:123-127` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang._check_format` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:129-137` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang._create_lang` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:181-245` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang._create_lang.fix_datetime_format` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:209-220` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang._create_lang.fix_grouping` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:222-228` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang._create_lang.fix_xa0` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:201-207` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang._get_code` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:305-307` | `tests/unit/base/test_res_lang_data.py` |
+| `ResLang._get_data` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:285-299` | `tests/unit/base/test_res_lang_data.py` |
+| `ResLang._lang_get` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:301-303` | `tests/unit/base/test_res_lang_data.py` |
+| `ResLang._get_date_format_selection` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:58-70` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang._onchange_format` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:139-154` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang._unlink_except_default_lang` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:391-400` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang.action_activate_langs` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:449-463` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang.install_lang` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:247-266` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang.date_format` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:78` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang.decimal_point` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:96` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang.direction` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:77` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang.grouping` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:90-95` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang.iso_code` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:74` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang.thousands_sep` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:97` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang.time_format` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:79-82` | `tests/unit/base/test_res_lang_basemodel.py` |
+| `ResLang.url_code` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:75` | `tests/unit/base/test_res_lang_basemodel.py` |
+
+`tools/misc.py` (`get_lang`, `format_amount`, la fila de idioma y
+`format_duration`) y `tools/translate.py` (`get_locales`, `resetlocale`)
+pasan a `env['res.lang']` y a la forma de la fuente.
+
+### Lo que la primera ejecución de las pruebas obligó a ajustar
+
+- `flag_image` es `fields.Image`, y este árbol no lee un binario guardado en
+  `ir.attachment`: `_field_read` levanta `NotImplementedError` al traer el
+  campo con `search_fetch`. `flag_image`, `flag_image_url` y su cálculo
+  quedan con el sucesor `binary-attachment-read-0397`, y `CACHED_FIELDS` sin
+  `flag_image_url`.
+- `trim=False` (`:96-97`) no tiene receptor: el `Char` de este árbol no
+  recorta nunca, que es lo que la fuente pide.
+- `save()` sigue vaciando la familia `stable`: `objects.create` y los datos
+  de base persisten sin pasar por `create`.
+- `time_format` valida la selección al escribir, como la fuente; la prueba
+  de `_check_format` usa `date_format`, cuya selección es una función.
+- `res.users` y `res.partner` son todavía modelos de Django: `write` cuenta
+  con sus gestores, y el idioma de un usuario es el de su contacto.
+
 ## Sucesores
 
 - `ir-module-update-translations-0397`: `_update_translations` y
   `_load_module_terms` con `TranslationImporter`.
+- `binary-attachment-read-0397`: leer y escribir un `Binary`/`Image` en
+  `ir.attachment`, y con él `flag_image`, `flag_image_url` y
+  `_compute_field_flag_image_url` (`:99-108`).
 
 ## Verificación
 
