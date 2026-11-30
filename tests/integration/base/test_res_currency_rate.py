@@ -18,10 +18,15 @@ from django.db import IntegrityError, transaction
 
 from addons.base.models import ResCompany, ResCurrency
 from addons.base.models.res_currency import ResCurrencyRate
+from exceptions import UserError
 from tests.conftest import matching_by_display_name
-from orm.environments import company_scope, sudo
+from orm.environments import company_scope, env, sudo
 
 pytestmark = pytest.mark.integration
+
+
+def _rates():
+    return env()['res.currency.rate']
 
 
 @pytest.fixture(autouse=True)
@@ -259,8 +264,11 @@ class TestGetLatestRate:
         llamador lee «no hay tasa anterior» donde la verdad es «falta la
         fecha».
         """
-        orphan = ResCurrencyRate(currency=currency, rate=Decimal('4'))
-        with pytest.raises(ValidationError):
+        # ``name`` lleva el default ``context_today``: la fecha vacía se pone
+        # a mano, que es el caso que la guarda existe para atrapar.
+        orphan = ResCurrencyRate(currency=currency, rate=Decimal('4'),
+                                 name=None)
+        with pytest.raises(UserError):
             orphan._get_latest_rate()
 
 
@@ -273,8 +281,8 @@ class TestLastRatesForCompanies:
         Sin ella el divisor es ``None`` y ``_compute_company_rate`` revienta
         en toda instalación recién creada.
         """
-        rates = ResCurrencyRate._get_last_rates_for_companies([company])
-        assert rates[company.pk] == Decimal('1.0')
+        rates = _rates()._get_last_rates_for_companies([company])
+        assert rates[company] == Decimal('1.0')
 
     def test_a_global_rate_counts_for_the_company(self, currency, company):
         """Qué haría fallar al control: filtrar sólo ``company=company``.
@@ -289,8 +297,8 @@ class TestLastRatesForCompanies:
             name=date(2026, 3, 1),
             rate=Decimal('7'),
         )
-        rates = ResCurrencyRate._get_last_rates_for_companies([company])
-        assert rates[company.pk] == Decimal('7')
+        rates = _rates()._get_last_rates_for_companies([company])
+        assert rates[company] == Decimal('7')
 
     def test_the_latest_wins_over_the_older(self, currency, company):
         """Qué haría fallar al control: tomar el primero en vez del último."""
@@ -306,8 +314,8 @@ class TestLastRatesForCompanies:
             name=date(2026, 3, 1),
             rate=Decimal('8'),
         )
-        rates = ResCurrencyRate._get_last_rates_for_companies([company])
-        assert rates[company.pk] == Decimal('8')
+        rates = _rates()._get_last_rates_for_companies([company])
+        assert rates[company] == Decimal('8')
 
 
 class TestTheThreeRates:
@@ -334,7 +342,8 @@ class TestTheThreeRates:
             name=date(2026, 3, 1),
             rate=None,
         )
-        assert fresh._compute_rate() == Decimal('3')
+        fresh._compute_rate()
+        assert fresh.rate == Decimal('3')
 
     def test_compute_rate_falls_back_to_one_without_any_predecessor(
         self, currency, company
@@ -345,7 +354,8 @@ class TestTheThreeRates:
             name=date(2026, 3, 1),
             rate=None,
         )
-        assert fresh._compute_rate() == Decimal('1.0')
+        fresh._compute_rate()
+        assert fresh.rate == Decimal('1.0')
 
     def test_company_rate_divides_by_the_company_currency_rate(
         self, currency, other_currency, company
@@ -375,7 +385,7 @@ class TestTheThreeRates:
             name=date(2026, 3, 1),
             rate=Decimal('8'),
         )
-        assert row._compute_company_rate() == Decimal('4')
+        assert row.company_rate == Decimal('4')
 
     def test_a_rate_in_the_company_currency_measures_one(
         self, currency, company
@@ -392,10 +402,10 @@ class TestTheThreeRates:
             name=date(2026, 3, 1),
             rate=Decimal('8'),
         )
-        assert row._compute_company_rate() == Decimal('1')
+        assert row.company_rate == Decimal('1')
 
     def test_inverse_company_rate_writes_back_the_stored_rate(
-        self, currency, company
+        self, currency, other_currency, company
     ):
         """≙ ``:433-437`` — el lado de escritura.
 
@@ -409,13 +419,15 @@ class TestTheThreeRates:
             name=date(2026, 1, 1),
             rate=Decimal('2'),
         )
-        row = ResCurrencyRate(
-            currency=currency,
+        row = ResCurrencyRate.objects.create(
+            currency=other_currency,
             company=company,
             name=date(2026, 3, 1),
-            rate=Decimal('8'),
+            rate=Decimal('1'),
         )
-        assert row._inverse_company_rate(Decimal('4')) == Decimal('8')
+        row.write({'company_rate': Decimal('4')})
+        row.refresh_from_db()
+        assert row.rate == Decimal('8')
 
     def test_the_two_derived_rates_are_reciprocal(
         self, currency, other_currency, company
@@ -442,11 +454,11 @@ class TestTheThreeRates:
             name=date(2026, 3, 1),
             rate=Decimal('8'),
         )
-        assert row._compute_company_rate() == Decimal('4')
-        assert row._compute_inverse_company_rate() == Decimal('0.25')
+        assert row.company_rate == Decimal('4')
+        assert row.inverse_company_rate == Decimal('0.25')
 
     def test_writing_the_inverse_round_trips_to_the_stored_rate(
-        self, currency, company
+        self, currency, other_currency, company
     ):
         """≙ ``:445-449`` — el lado de escritura del recíproco."""
         ResCurrencyRate.objects.create(
@@ -455,31 +467,39 @@ class TestTheThreeRates:
             name=date(2026, 1, 1),
             rate=Decimal('2'),
         )
-        row = ResCurrencyRate(
-            currency=currency,
+        row = ResCurrencyRate.objects.create(
+            currency=other_currency,
             company=company,
             name=date(2026, 3, 1),
-            rate=Decimal('8'),
+            rate=Decimal('1'),
         )
-        assert row._inverse_inverse_company_rate(Decimal('0.25')) == Decimal(
-            '8'
-        )
+        row.write({'inverse_company_rate': Decimal('0.25')})
+        row.refresh_from_db()
+        assert row.rate == Decimal('8')
 
-    def test_a_falsy_inverse_falls_back_to_one(self, currency, company):
+    def test_a_falsy_inverse_falls_back_to_one(
+            self, currency, other_currency, company):
         """≙ la caída a 1 de ``:447-448``.
 
         Qué haría fallar al control: quitar el ``or 1``. Con 0 la línea
-        siguiente divide entre cero.
+        siguiente divide entre cero. Con el divisor en 2, el inverso caído a
+        1 deja ``company_rate = 1`` y ``rate = 2``.
         """
-        row = ResCurrencyRate(
+        ResCurrencyRate.objects.create(
             currency=currency,
+            company=company,
+            name=date(2026, 1, 1),
+            rate=Decimal('2'),
+        )
+        row = ResCurrencyRate.objects.create(
+            currency=other_currency,
             company=company,
             name=date(2026, 3, 1),
             rate=Decimal('8'),
         )
-        assert row._inverse_inverse_company_rate(Decimal('0')) == Decimal(
-            '1.0'
-        )
+        row.write({'inverse_company_rate': 0})
+        row.refresh_from_db()
+        assert row.rate == Decimal('2')
 
 
 class TestCurrentCompanyResolution:
@@ -602,7 +622,7 @@ class TestCheckCompanyId:
     """≙ ``_check_company_id`` (``odoo19c: res_currency.py:473-477``)."""
 
     def test_a_rate_for_a_branch_company_is_rejected(self, currency, company):
-        """Qué haría fallar al control: quitar la guarda de ``save()``.
+        """Qué haría fallar al control: quitar ``@api.constrains``.
 
         Una sucursal hereda la moneda de su raíz, así que una tasa colgada de
         ella describiría una moneda que no es suya.
@@ -614,12 +634,12 @@ class TestCheckCompanyId:
             parent=company,
         )
         with pytest.raises(ValidationError):
-            ResCurrencyRate.objects.create(
-                currency=currency,
-                company=branch,
-                name=date(2026, 3, 1),
-                rate=Decimal('2'),
-            )
+            _rates().create({
+                'currency': currency,
+                'company': branch,
+                'name': date(2026, 3, 1),
+                'rate': Decimal('2'),
+            })
 
     def test_a_rate_for_a_root_company_is_accepted(self, currency, company):
         """El control positivo: sin él, una guarda que rechazara TODO también
@@ -652,17 +672,17 @@ class TestSanitizeVals:
         El orden de la fuente es explícito: ``rate`` gana sobre
         ``company_rate``, y ``company_rate`` sobre ``inverse_company_rate``.
         """
-        out = ResCurrencyRate._sanitize_vals({'rate': 2, 'company_rate': 3})
+        out = _rates()._sanitize_vals({'rate': 2, 'company_rate': 3})
         assert out == {'rate': 2}
 
     def test_company_rate_wins_over_the_inverse(self):
-        out = ResCurrencyRate._sanitize_vals(
+        out = _rates()._sanitize_vals(
             {'company_rate': 3, 'inverse_company_rate': 4}
         )
         assert out == {'company_rate': 3}
 
     def test_rate_wins_over_both(self):
-        out = ResCurrencyRate._sanitize_vals(
+        out = _rates()._sanitize_vals(
             {'rate': 2, 'company_rate': 3, 'inverse_company_rate': 4}
         )
         assert out == {'rate': 2}
@@ -670,20 +690,19 @@ class TestSanitizeVals:
     def test_a_lone_value_survives(self):
         """El control negativo: sin él, un ``_sanitize_vals`` que borrara
         siempre las dos derivadas pasaría los tres casos anteriores."""
-        assert ResCurrencyRate._sanitize_vals({'inverse_company_rate': 4}) == {
+        assert _rates()._sanitize_vals({'inverse_company_rate': 4}) == {
             'inverse_company_rate': 4
         }
-        assert ResCurrencyRate._sanitize_vals({'company_rate': 3}) == {
+        assert _rates()._sanitize_vals({'company_rate': 3}) == {
             'company_rate': 3
         }
 
-    def test_the_caller_dict_is_not_mutated(self):
-        """Qué haría fallar al control: borrar el ``dict(vals)`` de la primera
-        línea. La fuente muta su argumento; aquí no, y esa diferencia tiene
-        que ser observable o nadie la mantiene."""
+    def test_it_works_on_the_dict_it_receives(self):
+        """La fuente borra las claves del mismo diccionario y lo devuelve
+        (``:388-393``); ``create`` y ``write`` le pasan una copia."""
         original = {'rate': 2, 'company_rate': 3}
-        ResCurrencyRate._sanitize_vals(original)
-        assert original == {'rate': 2, 'company_rate': 3}
+        assert _rates()._sanitize_vals(original) is original
+        assert original == {'rate': 2}
 
 
 class TestSearchDisplayName:
@@ -898,11 +917,7 @@ class TestCreateAndWrite:
         assert row.rate == Decimal('8')
 
     def test_write_still_runs_the_company_guard(self, currency, company):
-        """``write`` pasa por ``save()``, así que la guarda de sucursal sigue.
-
-        Qué haría fallar al control: que ``write`` escribiera con
-        ``queryset.update()``, que no dispara ``save()``.
-        """
+        """``write`` dispara ``@api.constrains("company_id")``."""
         branch = ResCompany.objects.create(
             code='rate-b3',
             name='Branch Three',
@@ -931,7 +946,7 @@ class TestViewLabels:
         exactamente la pregunta que un tipo de cambio plantea.
         """
         with company_scope(company.pk):
-            labels = ResCurrencyRate._get_view()
+            labels = _rates()._get_view()
         assert labels == {
             'company_rate': f'Unidades por {currency.name}',
             'inverse_company_rate': f'{currency.name} por unidad',
@@ -947,13 +962,13 @@ class TestViewLabels:
         que hace inútil rotular.
         """
         with company_scope(company.pk):
-            labels = ResCurrencyRate._get_view()
+            labels = _rates()._get_view()
         assert labels['company_rate'] != labels['inverse_company_rate']
 
     def test_a_view_type_that_is_not_a_list_gets_no_labels(self, company):
         """La fuente sólo toca ``view_type == 'list'``."""
         with company_scope(company.pk):
-            assert ResCurrencyRate._get_view(view_type='form') == {}
+            assert _rates()._get_view(view_type='form') == {}
 
     def test_the_cache_key_varies_with_the_company_currency(
         self, currency, other_currency, company
@@ -968,9 +983,9 @@ class TestViewLabels:
             code='rate-co2', name='Rate Co Two', currency=other_currency
         )
         with company_scope(company.pk):
-            k1 = ResCurrencyRate._get_view_cache_key()
+            k1 = _rates()._get_view_cache_key()
         with company_scope(other_company.pk):
-            k2 = ResCurrencyRate._get_view_cache_key()
+            k2 = _rates()._get_view_cache_key()
         assert k1 != k2
         assert currency.name in k1 and other_currency.name in k2
 
@@ -979,6 +994,6 @@ class TestViewLabels:
         también pasaría el caso anterior y no cachearía nada."""
         with company_scope(company.pk):
             assert (
-                ResCurrencyRate._get_view_cache_key()
-                == ResCurrencyRate._get_view_cache_key()
+                _rates()._get_view_cache_key()
+                == _rates()._get_view_cache_key()
             )

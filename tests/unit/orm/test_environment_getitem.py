@@ -52,6 +52,6 @@ def test_the_recordset_api_chains_on_the_empty_recordset(env):
 
 
 def test_a_django_model_without_recordset_returns_its_class(env):
-    model = env['res.currency.rate']
+    model = env['res.lang']
     assert isinstance(model, type)
     assert not issubclass(model, BaseModel)

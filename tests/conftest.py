@@ -72,7 +72,7 @@ from orm.environments import get_transaction
 from orm.utils import SUPERUSER_ID
 from service.db import savepoint
 from orm.environments import _discard_connection_transaction, get_transaction
-from orm.environments import Environment, context_scope
+from orm.environments import Environment, context_scope, env
 from orm.registry import Registry, clear_cache
 from tests.cursor_support import TestCursor
 from tests.mocks.mail_server import MockSmtplibCase
@@ -561,7 +561,11 @@ def matching_by_search_method(model_cls, method_name, operator, value):
     que lo necesitan —``_search_display_name`` y ``_search_full_name``— y el
     tercer campo con ``search=`` no debería traer un helper propio.
     """
-    domain = getattr(model_cls, method_name)(operator, value)
+    # En un ``BaseModel`` el buscador es de instancia, como en la fuente: se
+    # llama sobre el recordset vacío del entorno ambiente.
+    target = (env()[model_cls._name] if hasattr(model_cls, '_from_ids')
+              else model_cls)
+    domain = getattr(target, method_name)(operator, value)
     return model_cls.objects.filter(to_q(domain, model_cls))
 
 

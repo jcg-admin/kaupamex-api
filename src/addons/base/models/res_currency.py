@@ -141,6 +141,7 @@ import fields
 import api
 import models
 from orm.environments import env, get_context, get_current_company
+from exceptions import UserError
 from orm.utils import COLLECTION_TYPES
 from orm.domains import Domain
 from tools.misc import format_amount, get_lang
@@ -888,47 +889,51 @@ class ResCurrency(
         return self.round(amount) == 0
 
 
-class ResCurrencyRate(
-    models.DefaultGetMixin,
-    models.RecordLoaderMixin,
-    models.CheckCompanyMixin,
-    models.Model,
-):
-    """``res.currency.rate`` — tipo de cambio de una moneda en una fecha."""
+def _default_root_company_id():
+    """≙ ``default=lambda self: self.env.company.root_id``
+    (``odoo19c: res_currency.py:376-377``)."""
+    company = env().company
+    root = company.root_id if company is not None else None
+    return root.pk if root is not None else None
+
+
+class ResCurrencyRate(models.BaseModel):
+    """``res.currency.rate`` — tipo de cambio de una moneda en una fecha.
+
+    ≙ ``odoo19c: odoo/addons/base/models/res_currency.py:346-506``. Diseño:
+    ``designs/basemodel-adoption-res-currency-rate.md``.
+    """
 
     _name = 'res.currency.rate'
     _description = "Currency Rate"
     _rec_names_search = ['name', 'rate']
     _order = "name desc, id"
+    _check_company_domain = models.check_company_domain_parent_of
 
     name = fields.Date(
-        db_index=True,
-        help_text='Fecha del tipo de cambio (Odoo name, requerido).',
-    )
+        string='Date', required=True, db_index=True,
+        default=fields.Date.context_today)
+    #: ``fields.Float(digits=0)`` en la fuente, que su ORM guarda como
+    #: ``numeric`` sin precisión: aquí la columna decimal equivalente.
     rate = fields.Monetary(
-        max_digits=24,
-        decimal_places=12,
-        default=Decimal('1.0'),
-        help_text=(
-            'Tasa por unidad de la moneda de tasa 1 (Odoo rate). Es la '
-            'ÚNICA de las tres que se almacena.'
-        ),
-    )
+        max_digits=24, decimal_places=12, default=Decimal('1.0'),
+        string='Technical Rate',
+        help='The rate of the currency to the currency of rate 1')
+    company_rate = fields.Float(
+        digits=0, compute='_compute_company_rate',
+        inverse='_inverse_company_rate',
+        help='The currency of rate 1 to the rate of the currency.')
+    inverse_company_rate = fields.Float(
+        digits=0, compute='_compute_inverse_company_rate',
+        inverse='_inverse_inverse_company_rate',
+        help='The rate of the currency to the currency of rate 1 ')
     currency = fields.Many2one(
-        'base.ResCurrency',
-        null=False, on_delete=models.CASCADE,
-        related_name='rates',
-        db_index=True,
-        help_text='Moneda (Odoo currency_id).',
-    )
+        'base.ResCurrency', string='Currency', null=False,
+        ondelete='cascade', related_name='rates', db_index=True)
     company = fields.Many2one(
-        'base.ResCompany',
-        on_delete=models.SET_NULL,
-        related_name='currency_rates',
-        null=True,
-        blank=True,
-        help_text='Empresa (Odoo company_id). Null = la tasa aplica a todas.',
-    )
+        'base.ResCompany', string='Company', ondelete='set null',
+        related_name='currency_rates', null=True, blank=True,
+        default=_default_root_company_id)
 
     class Meta:
         db_table = 'res_currency_rate'
@@ -942,14 +947,7 @@ class ResCurrencyRate(
                 name='unique_currency_rate_per_day',
             ),
             # ≙ ``_currency_rate_check`` (``odoo19c:
-            # res_currency.py:383-386``),
-            # objeto de tabla de la referencia. Su hogar aquí es
-            # ``Meta.constraints`` con el nombre conservado
-            # (``atributos-de-clase-de-modelo.md``).
-            #
-            # Una tasa de 0 no es «sin tasa»: hace que toda conversión que la
-            # use dé 0 o reviente al invertirla. La restricción impide la fila,
-            # que es lo que ningún método puede impedir.
+            # res_currency.py:383-386``).
             models.CheckConstraint(
                 condition=models.Q(rate__gt=0),
                 name='res_currency_rate_currency_rate_check',
@@ -961,273 +959,170 @@ class ResCurrencyRate(
         verbose_name = 'Tipo de cambio'
         verbose_name_plural = 'Tipos de cambio'
 
-    def _get_latest_rate(self):
-        """≙ ``_get_latest_rate`` (``odoo19c: res_currency.py:404-412``).
+    def __str__(self) -> str:
+        return f'{self.currency_id} @ {self.name}: {self.rate}'
 
-        La última tasa **anterior** a la de esta fila, para la misma moneda y
-        empresa. Es lo que da sentido a ``company_rate``: una tasa nueva se
-        interpreta contra la que había.
-
-        El ``< self.name`` es estricto en la fuente y aquí igual: la del mismo
-        día es **esta**, no la anterior.
-        """
-        if not self.name:
-            raise ValidationError(
-                'La fecha de la tasa está vacía. Hay que ponerla.'
-            )
-        company = self.company or self._current_company()
-        return (
-            type(self)
-            .objects.filter(
-                currency=self.currency_id,
-                company=company,
-                name__lt=self.name,
-                rate__gt=0,
-            )
-            .order_by('name')
-            .last()
-        )
-
-    @classmethod
-    def _get_last_rates_for_companies(cls, companies):
-        """≙ ``_get_last_rates_for_companies`` (``odoo19c: :414-421``).
-
-        La última tasa de la moneda **de cada empresa**, indexada por empresa.
-        Cae a 1 cuando no hay ninguna — que es lo correcto: sin tasa, la moneda
-        de la empresa vale una unidad de sí misma.
-
-        El filtro de la fuente es ``x.company_id == company or not
-        x.company_id``: cuenta también la tasa **sin empresa**, que es la
-        global. Se porta entero; quedarse sólo con la de la empresa haría que
-        una instalación que sólo declara tasas globales midiera 1 siempre.
-        """
-        rates = {}
-        for company in companies:
-            if company is None:
-                continue
-            latest = (
-                cls.objects.filter(
-                    currency=company.currency_id,
-                    rate__gt=0,
-                )
-                .filter(
-                    models.Q(company=company) | models.Q(company__isnull=True)
-                )
-                .order_by('name')
-                .last()
-            )
-            rates[company.pk] = (
-                latest.rate if latest is not None else Decimal('1.0')
-            )
-        return rates
-
-    def _compute_rate(self):
-        """≙ ``_compute_rate`` (``odoo19c: res_currency.py:423-425``).
-
-        El default de la columna cuando nadie la fija: la tasa anterior, o 1.
-        """
-        if self.rate:
-            return self.rate
-        latest = self._get_latest_rate()
-        return latest.rate if latest is not None else Decimal('1.0')
-
-    def _compute_company_rate(self):
-        """≙ ``_compute_company_rate`` (``odoo19c: res_currency.py:427-431``).
-
-        La tasa relativa a la moneda de la empresa: ``rate`` dividido entre la
-        última tasa de esa moneda. Con la moneda de la empresa como la de tasa
-        1, el divisor es 1 y las dos coinciden — que es el caso de una
-        instalación mono-divisa.
-        """
-        company = self.company or self._current_company()
-        divisor = self._divisor_for(company)
-        return self._compute_rate() / divisor
-
-    def _inverse_company_rate(self, company_rate):
-        """≙ ``_inverse_company_rate`` (``odoo19c: res_currency.py:433-437``).
-
-        El lado de escritura: fijar ``company_rate`` reescribe ``rate``, que es
-        la única columna. Devuelve el valor en vez de asignarlo — quien lo
-        llama
-        decide si guarda.
-        """
-        company = self.company or self._current_company()
-        return Decimal(company_rate) * self._divisor_for(company)
-
-    def _compute_inverse_company_rate(self):
-        """≙ ``_compute_inverse_company_rate`` (``odoo19c: :439-443``).
-
-        El recíproco de ``company_rate``. La fuente cae a 1 cuando la tasa de
-        la
-        empresa es falsa, y con eso evita la división por cero; aquí igual.
-        """
-        company_rate = self._compute_company_rate() or Decimal('1.0')
-        return Decimal('1.0') / company_rate
-
-    def _inverse_inverse_company_rate(self, inverse_company_rate):
-        """≙ ``_inverse_inverse_company_rate`` (``odoo19c: :445-449``).
-
-        El lado de escritura del recíproco, con la misma caída a 1.
-        """
-        value = Decimal(inverse_company_rate) or Decimal('1.0')
-        return self._inverse_company_rate(Decimal('1.0') / value)
-
-    def _onchange_rate_warning(self):
-        """≙ ``_onchange_rate_warning`` (``odoo19c: res_currency.py:451-464``).
-
-        Avisa —no rechaza— cuando la tasa nueva se aleja más de un 20 % de la
-        anterior. Es la mitad de ``warning`` del ``onchange`` de la fuente, y
-        aquí sí se porta: devuelve el diccionario, y el motor de avisos que le
-        falta a ``ir.actions.server`` no hace falta porque el llamador es quien
-        decide qué hacer con él.
-
-        ``None`` = no hay nada que avisar.
-        """
-        latest = self._get_latest_rate()
-        if latest is None or not latest.rate:
-            return None
-        difference = (latest.rate - self.rate) / latest.rate
-        if abs(difference) <= Decimal('0.2'):
-            return None
-        return {
-            'warning': {
-                'title': f'Aviso para {self.currency.name}',
-                'message': (
-                    'La tasa nueva está bastante lejos de la anterior.\n'
-                    'Un tipo de cambio incorrecto causa problemas críticos; '
-                    'conviene verificarla.'
-                ),
-            },
-        }
-
-    def _check_company_id(self):
-        """≙ ``_check_company_id`` (``odoo19c: res_currency.py:466-469``).
-
-        Una tasa pertenece a una empresa **matriz**, nunca a una sucursal. La
-        razón está en el modelo: una sucursal hereda la moneda de su raíz
-        (``get_company_root_delegated_field_names``), así que una tasa colgada
-        de ella describiría una moneda que no es suya.
-        """
-        if self.company is not None and self.company.parent_id:
-            raise ValidationError(
-                'Los tipos de cambio sólo se crean para empresas matrices.'
-            )
-
-    @staticmethod
-    def _sanitize_vals(vals):
+    def _sanitize_vals(self, vals):
         """≙ ``_sanitize_vals`` (``odoo19c: res_currency.py:388-393``).
 
-        Cuál de las tres tasas gana cuando llegan varias. El orden de la fuente
-        es explícito y se porta verbatim: ``rate`` gana sobre ``company_rate``,
-        y ``company_rate`` sobre ``inverse_company_rate``.
-
-        Es lógica de dominio, no del ORM — por eso se porta aunque
-        ``create``/``write`` sean un ``save()`` aquí.
+        Cuál de las tres tasas gana cuando llegan varias: ``rate`` sobre
+        ``company_rate``, y ``company_rate`` sobre ``inverse_company_rate``.
         """
-        vals = dict(vals)
         if 'inverse_company_rate' in vals and (
-            'company_rate' in vals or 'rate' in vals
-        ):
+                'company_rate' in vals or 'rate' in vals):
             del vals['inverse_company_rate']
         if 'company_rate' in vals and 'rate' in vals:
             del vals['company_rate']
         return vals
 
-    def save(self, *args, **kwargs):
-        """El punto único de escritura del ORM: valida antes de tocar la fila.
-
-        ``create`` y ``write`` de abajo son los puntos de entrada de la
-        referencia y pasan por aquí; la guarda vive en este sitio para que una
-        escritura directa —``objects.create``, ``instance.save()``— tampoco la
-        esquive.
-        """
-        self._check_company_id()
-        return super().save(*args, **kwargs)
-
-    @classmethod
-    def _rate_from_vals(cls, vals, base=None):
-        """El valor de ``rate`` que resulta de las tres formas de escribirlo.
-
-        Sin contraparte de nombre en la fuente: allá esta resolución la hace su
-        ORM al disparar los ``inverse`` de los dos campos computados. Aquí no
-        hay quien los dispare, así que el paso es explícito — y es lo que da
-        llamador a ``_sanitize_vals`` y a los dos ``_inverse_*``, que sin él
-        eran código muerto.
-
-        ``base`` es la fila que se está escribiendo, o ``None`` al crear. **No
-        es opcional en la práctica**: el divisor sale de la empresa y la moneda
-        de la fila, y en un ``write`` esos dos valores viven en la fila, no en
-        ``vals``. Medido: sin ``base``, ``row.write({'company_rate': 4})`` con
-        un divisor de 2 guardaba **4** en vez de 8 — la resolución corría
-        contra
-        una instancia vacía cuyo divisor caía a 1.
-
-        Devuelve ``(vals_limpios, rate_o_None)``.
-        """
-        vals = cls._sanitize_vals(vals)
-        derived = ('company_rate', 'inverse_company_rate')
-        if not any(key in vals for key in derived):
-            return vals, vals.get('rate')
-
-        context = {
-            key: value
-            for key, value in vals.items()
-            if key not in derived and key != 'rate'
-        }
-        if base is not None:
-            probe = base
-            for key, value in context.items():
-                setattr(probe, key, value)
-        else:
-            probe = cls(**context)
-
-        if 'company_rate' in vals:
-            rate = probe._inverse_company_rate(vals.pop('company_rate'))
-        else:
-            rate = probe._inverse_inverse_company_rate(
-                vals.pop('inverse_company_rate')
-            )
-        vals['rate'] = rate
-        return vals, rate
+    def write(self, vals):
+        """≙ ``write`` (``:394-397``). La invalidación de
+        ``res.currency.inverse_rate`` no tiene receptor mientras
+        ``res.currency`` sea de Django: allá es un campo calculado en caché."""
+        return super().write(self._sanitize_vals(dict(vals)))
 
     @api.model_create_multi
     @classmethod
     def create(cls, vals_list):
-        """≙ ``create`` (``odoo19c: res_currency.py:399-402``).
-
-        Su cuerpo es ``super().create([self._sanitize_vals(v) for v in
-        vals_list])``, precedido de la invalidación que aquí no aplica (ver el
-        docstring del módulo). La resolución de las tres tasas —lo que este
-        método porta— se aplica a cada ``vals`` antes de delegar, como allá.
-
-        La referencia recibe ``vals_list`` y devuelve el recordset; desde
-        :ref:`h-api-1108` la firma es la misma aquí —
-        ``@api.model_create_multi``
-        convierte un dict suelto en ``[vals]`` — y ``super().create`` es
-        ``DefaultGetMixin.create`` (``orm/models.py``), el porte por contenido
-        de
-        ``BaseModel.create``.
-        """
+        """≙ ``create`` (``:399-402``)."""
         return super().create(
-            [cls._rate_from_vals(vals)[0] for vals in vals_list]
-        )
+            [env()[cls._name]._sanitize_vals(dict(vals))
+             for vals in vals_list])
 
-    def write(self, vals):
-        """≙ ``write`` (``odoo19c: res_currency.py:394-397``).
-
-        Escribe ``vals`` sobre esta fila resolviendo antes cuál de las tres
-        tasas gana. Es el punto donde ``_sanitize_vals`` importa: sin él, una
-        petición que trae ``rate`` **y** ``company_rate`` deja que gane el
-        último que el diccionario recorra.
+    def _get_latest_rate(self):
+        """≙ ``_get_latest_rate`` (``:404-412``). Comentario de la fuente,
+        verbatim: *"Make sure 'name' is defined when creating a new rate."*
         """
-        vals, _rate = self._rate_from_vals(vals, base=self)
-        for field, value in vals.items():
-            setattr(self, field, value)
-        self.save()
-        return True
+        if not self.name:
+            raise UserError(
+                'La fecha de la tasa está vacía. Hay que ponerla.')
+        company = self.company or self._current_company()
+        return (
+            type(self).objects.filter(
+                currency=self.currency_id, company=company,
+                name__lt=self.name or datetime.date.today(), rate__gt=0)
+            .order_by('name').last())
 
-    @classmethod
-    def _search_display_name(cls, operator, value):
+    def _get_last_rates_for_companies(self, companies):
+        """≙ ``_get_last_rates_for_companies`` (``:414-421``): la última tasa
+        de la moneda de cada empresa, contando la global, o 1."""
+        rates = {}
+        for company in companies:
+            if not company:
+                continue
+            latest = (
+                type(self).objects.filter(
+                    currency=company.currency_id, rate__gt=0)
+                .filter(models.Q(company=company)
+                        | models.Q(company__isnull=True))
+                .order_by('name').last())
+            rates[company] = (
+                latest.rate if latest is not None else Decimal('1.0'))
+        return rates
+
+    @api.depends('currency_id', 'company_id', 'name')
+    def _compute_rate(self):
+        """≙ ``_compute_rate`` (``:423-426``)."""
+        for currency_rate in self:
+            latest = currency_rate._get_latest_rate()
+            currency_rate.rate = (
+                currency_rate.rate
+                or (latest.rate if latest is not None else None)
+                or Decimal('1.0'))
+
+    def _rate_or_latest(self):
+        """``currency_rate.rate or currency_rate._get_latest_rate().rate or
+        1.0``, la expresión de ``_compute_company_rate``
+        (``odoo19c: odoo/addons/base/models/res_currency.py:434``)."""
+        if self.rate:
+            return Decimal(self.rate)
+        latest = self._get_latest_rate()
+        if latest is not None and latest.rate:
+            return Decimal(latest.rate)
+        return Decimal('1.0')
+
+    # ``currency_id.rate_ids.rate`` en la fuente; ``rate_ids`` es aquí el
+    # inverso ``rates`` (``res.currency`` sigue siendo de Django).
+    @api.depends('rate', 'name', 'currency_id', 'company_id',
+                 'currency_id.rates.rate')
+    @api.depends_context('company')
+    def _compute_company_rate(self):
+        """≙ ``_compute_company_rate`` (``:428-434``)."""
+        root = self._current_company()
+        last_rate = self._get_last_rates_for_companies(
+            [*{rate.company for rate in self if rate.company}, root])
+        for currency_rate in self:
+            company = currency_rate.company or root
+            divisor = last_rate.get(company, Decimal('1.0'))
+            # ``Float`` en la fuente: el cociente decimal se guarda en el
+            # caché como el flotante que el campo declara.
+            currency_rate.company_rate = float(
+                currency_rate._rate_or_latest() / Decimal(divisor))
+
+    @api.onchange('company_rate')
+    def _inverse_company_rate(self):
+        """≙ ``_inverse_company_rate`` (``:436-441``)."""
+        root = self._current_company()
+        last_rate = self._get_last_rates_for_companies(
+            [*{rate.company for rate in self if rate.company}, root])
+        for currency_rate in self:
+            company = currency_rate.company or root
+            divisor = last_rate.get(company, Decimal('1.0'))
+            # La asignación de la fuente es una escritura en su ORM; aquí se
+            # escribe con ``write``, como ``_inverse_params`` de
+            # ``ir.actions.client``.
+            currency_rate.write({'rate': (
+                Decimal(str(currency_rate.company_rate)) * Decimal(divisor))})
+
+    @api.depends('company_rate')
+    def _compute_inverse_company_rate(self):
+        """≙ ``_compute_inverse_company_rate`` (``:443-448``)."""
+        for currency_rate in self:
+            if not currency_rate.company_rate:
+                currency_rate.company_rate = 1.0
+            currency_rate.inverse_company_rate = (
+                1.0 / float(currency_rate.company_rate))
+
+    @api.onchange('inverse_company_rate')
+    def _inverse_inverse_company_rate(self):
+        """≙ ``_inverse_inverse_company_rate`` (``:450-455``)."""
+        for currency_rate in self:
+            inverse = currency_rate.inverse_company_rate or 1.0
+            # La asignación de la fuente dispara el ``inverse`` de
+            # ``company_rate``; aquí lo dispara ``write``.
+            currency_rate.write({'company_rate': 1.0 / float(inverse)})
+
+    @api.onchange('company_rate')
+    def _onchange_rate_warning(self):
+        """≙ ``_onchange_rate_warning`` (``:457-471``): avisa cuando la tasa
+        nueva se aleja más de un 20 % de la anterior."""
+        latest_rate = self._get_latest_rate()
+        if latest_rate is not None and latest_rate.rate:
+            diff = (Decimal(latest_rate.rate) - Decimal(self.rate or 0)) \
+                / Decimal(latest_rate.rate)
+            if abs(diff) > Decimal('0.2'):
+                return {
+                    'warning': {
+                        'title': f'Aviso para {self.currency.name}',
+                        'message': (
+                            'La tasa nueva está bastante lejos de la '
+                            'anterior.\nUn tipo de cambio incorrecto causa '
+                            'problemas críticos; conviene verificarla.'),
+                    },
+                }
+        return None
+
+    @api.constrains('company_id')
+    def _check_company_id(self):
+        """≙ ``_check_company_id`` (``:473-477``)."""
+        for rate in self:
+            if rate.company and rate.company.parent_id:
+                raise ValidationError(
+                    'Los tipos de cambio sólo se crean para empresas '
+                    'matrices.')
+
+    @api.model
+    def _search_display_name(self, operator, value):
         """≙ ``_search_display_name`` (``odoo19c: res_currency.py:479-485``).
 
         Lo que la fuente hace es **una** cosa: pasar el valor por
@@ -1275,8 +1170,7 @@ class ResCurrencyRate(
             return ~matched
         return matched
 
-    @classmethod
-    def _company_currency_name(cls, company=None):
+    def _company_currency_name(self, company=None):
         """
         El nombre de la moneda de la empresa — el insumo de las dos de abajo.
 
@@ -1288,15 +1182,16 @@ class ResCurrencyRate(
             company_id = get_current_company()
             if company_id is None:
                 return ''
-            company = cls.company.field.related_model.objects.filter(
+            company = type(self).company.field.related_model.objects.filter(
                 pk=company_id
             ).first()
         if company is None or company.currency_id is None:
             return ''
         return company.currency.name
 
-    @classmethod
-    def _get_view_cache_key(cls, view_type='list', company=None, **options):
+    @api.model
+    def _get_view_cache_key(self, view_type='list', company=None,
+                            **options):
         """≙ ``_get_view_cache_key`` (``odoo19c: res_currency.py:487-491``).
 
         La conducta —lo único que hay que portar— es que **la representación
@@ -1310,14 +1205,14 @@ class ResCurrencyRate(
         y no toca ningún caché — quien cachea decide dónde.
         """
         return (
-            cls._name,
+            self._name,
             view_type,
             tuple(sorted(options.items())),
-            cls._company_currency_name(company),
+            self._company_currency_name(company),
         )
 
-    @classmethod
-    def _get_view(cls, view_type='list', company=None, **options):
+    @api.model
+    def _get_view(self, view_type='list', company=None, **options):
         """≙ ``_get_view`` (``odoo19c: res_currency.py:493-506``).
 
         La conducta es calcular **dos etiquetas** a partir de la moneda de la
@@ -1336,7 +1231,7 @@ class ResCurrencyRate(
         """
         if view_type != 'list':
             return {}
-        currency_name = cls._company_currency_name(company)
+        currency_name = self._company_currency_name(company)
         if not currency_name:
             return {}
         return {
@@ -1367,18 +1262,3 @@ class ResCurrencyRate(
             .first()
         )
         return company.root_id if company is not None else None
-
-    def _divisor_for(self, company):
-        """
-        La última tasa de la moneda de ``company``, o 1 si no hay empresa.
-        """
-        if company is None:
-            return Decimal('1.0')
-        return (
-            type(self)
-            ._get_last_rates_for_companies([company])
-            .get(company.pk, Decimal('1.0'))
-        )
-
-    def __str__(self) -> str:
-        return f'{self.currency_id} @ {self.name}: {self.rate}'
