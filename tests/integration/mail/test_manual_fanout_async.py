@@ -15,6 +15,7 @@ from addons.mail.models import ManualNotification, Notification
 from addons.sale.models import SaleOrderLine
 
 import pytest
+from orm.environments import sudo
 from tests.factories.order_factory import make_order
 
 ADMIN_MANUAL_URL = '/api/v2/admin/notifications/'
@@ -37,7 +38,11 @@ def _create_buyers(n):
             login=f'syncbuyer{i}@kaupamex.mx',
             password='Pw123456!',
         )
-        order = make_order(user=u)
+        # ``next_by_id`` comprueba ``check_access('read')`` como la fuente
+        # (``odoo19c: odoo/addons/base/models/ir_sequence.py:275``); aquí no
+        # hay petición que fije el usuario, así que la preparación va elevada.
+        with sudo():
+            order = make_order(user=u)
         # E2c: la audiencia se resuelve por SaleOrderLine (canónico), no por
         # el espejo. make_order deja la SaleOrder confirmada (date_order set)
         # y **devuelve la SaleOrder misma** — la venta ES la orden desde E5, no
