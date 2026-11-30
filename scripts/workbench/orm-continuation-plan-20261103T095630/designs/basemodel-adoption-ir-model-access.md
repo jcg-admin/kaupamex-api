@@ -58,7 +58,9 @@ parámetros, y deja la consulta del permiso como está.
 4. `call_cache_clearing_methods` añade `self.env.invalidate_all()`.
 5. `_get_allowed_models` vuelca el modelo (`flush_model`) antes de consultar.
 6. Una señal `post_delete` vacía la caché en el borrado en masa, como
-   `ir.rule` (`_clear_caches_after_unlink`).
+   `ir.rule` (`_clear_caches_after_unlink`): el receptor
+   `_clear_access_caches_after_unlink` vacía la familia `stable` del registro
+   de la base de la fila.
 7. La migración es sólo de estado, como `0144_ir_embedded_actions_basemodel`.
 
 ## Fuera de esta unidad, con sucesor
