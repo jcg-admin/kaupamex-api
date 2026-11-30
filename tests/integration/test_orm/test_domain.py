@@ -100,7 +100,7 @@ def test_condition_optimize_any(env, model):
     """Con un ``QuerySet`` en el valor: aquí ``_search`` devuelve el
     ``QuerySet`` de Django, el equivalente del ``Query`` de la fuente."""
     Currency = env['res.currency']
-    domain = Domain('currency_id', 'any!', Currency.objects.all())
+    domain = Domain('currency_id', 'any!', Currency._search([]))
     assert domain.optimize(model) is domain, 'Idempotent with a query value'
     assert Domain('currency_id', 'any', Domain.FALSE).optimize(
         model) == Domain.FALSE

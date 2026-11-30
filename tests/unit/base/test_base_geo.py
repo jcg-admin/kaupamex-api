@@ -93,7 +93,7 @@ class TestResCountry:
         mx.save(update_fields=['currency'])
         xts.delete()
         mx.refresh_from_db()
-        assert mx.currency is None
+        assert not mx.currency
 
     def test_state_ids_reverse_relation(self):
         mx = ResCountry.objects.get_or_create(

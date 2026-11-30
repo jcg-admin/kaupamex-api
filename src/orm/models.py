@@ -11926,9 +11926,12 @@ def _invalidate_after_django_delete(sender, **kwargs):
     all changes made in the database, like cascading delete!»*. El borrado de
     un modelo que no es ``BaseModel`` no pasa por ``BaseModel.unlink``, y su
     colector aplica ``SET NULL`` y ``CASCADE`` sobre filas que sí son
-    ``BaseModel``. Un ``BaseModel`` se salta: su ``unlink`` ya invalida.
+    ``BaseModel``. Un ``BaseModel`` se salta sólo dentro de su ``unlink``
+    (``ONDELETE_CHECKED`` marcado), que ya invalida; borrado por la puerta de
+    Django (``instance.delete()``) no pasa por ``unlink`` e invalida aquí.
     """
-    if isinstance(sender, type) and issubclass(sender, BaseModel):
+    if (isinstance(sender, type) and issubclass(sender, BaseModel)
+            and ONDELETE_CHECKED.get() is not None):
         return
     env().invalidate_all(flush=False)
 

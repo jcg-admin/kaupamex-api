@@ -140,7 +140,7 @@ from django.db.models import F
 import fields
 import api
 import models
-from orm.environments import env, get_context, get_current_company
+from orm.environments import env, get_current_company
 from exceptions import UserError
 from orm.utils import COLLECTION_TYPES
 from orm.domains import Domain
@@ -167,12 +167,7 @@ except ImportError:
 _logger = logging.getLogger(__name__)
 
 
-class ResCurrency(
-    models.DefaultGetMixin,
-    models.RecordLoaderMixin,
-    models.CheckCompanyMixin,
-    models.Model,
-):
+class ResCurrency(models.BaseModel):
     """``res.currency`` — moneda ISO 4217 (Odoo base).
 
     Fiel a ``res_currency.py`` (18:23-47 / 19:21-49): ``name`` (código ISO
@@ -218,7 +213,7 @@ class ResCurrency(
         help_text='Factor de redondeo (Odoo rounding).',
     )
     decimal_places = fields.Integer(
-        default=2,
+        compute='_compute_decimal_places', store=True,
         help_text='Decimales, computado de rounding (Odoo decimal_places).',
     )
     position = fields.Selection(
@@ -289,35 +284,41 @@ class ResCurrency(
     # === Puntos de entrada del ORM ========================================
 
     def save(self, *args, **kwargs):
-        """El punto único de escritura: computa, valida y propaga.
+        """La puerta de Django de la escritura.
 
-        ``create`` y ``write`` de la referencia son los nombres públicos y
-        pasan por aquí; la conducta vive en este sitio para que una escritura
-        directa —``objects.create``, ``instance.save()``— tampoco la esquive.
+        ``create`` y ``write`` llevan el cuerpo de la fuente. Esta puerta
+        sirve a quien escribe sin recordset —``objects.get_or_create`` de
+        ``res_company``, la siembra—: calcula ``decimal_places``, valida y
+        propaga como lo harían ellos. Dentro de ``create`` no propaga, porque
+        ``create`` lo hace una vez por lote; dentro de ``write`` repite la
+        conmutación, que es idempotente porque se deriva del conteo.
         """
         self._compute_decimal_places()
         self._check_company_currency_stays_active()
         res = super().save(*args, **kwargs)
-        type(self)._toggle_group_multi_currency()
+        if models.ORM_CREATE_INSERTING.get():
+            return res
+        # La puerta de Django corre también sin usuario (la siembra): el
+        # conteo de monedas no depende de quién escribe.
+        self.sudo()._toggle_group_multi_currency()
         type(self)._invalidate_all_currencies_cache()
         return res
 
     def delete(self, *args, **kwargs):
-        """≙ ``unlink`` (``odoo19c: res_currency.py:65-70``)."""
+        """La puerta de Django del borrado: ≙ ``unlink``
+        (``odoo19c: res_currency.py:65-70``) para ``instance.delete()``."""
         res = super().delete(*args, **kwargs)
-        type(self)._toggle_group_multi_currency()
+        self.sudo()._toggle_group_multi_currency()
         type(self)._invalidate_all_currencies_cache()
         return res
 
     def unlink(self):
-        """≙ ``unlink`` (``odoo19c: res_currency.py:65-70``).
-
-        El nombre público del borrado en la referencia. Aquí delega en
-        ``delete()``, que es donde Django engancha — y donde vive la conducta,
-        para que un borrado directo tampoco se salte el toggle ni la
-        invalidación del caché.
-        """
-        return self.delete()
+        """≙ ``unlink`` (``odoo19c: res_currency.py:65-70``)."""
+        res = super().unlink()
+        self._toggle_group_multi_currency()
+        # invalidate cache for get_all_currencies
+        self.env.registry.clear_cache('stable')
+        return res
 
     @api.model_create_multi
     @classmethod
@@ -325,8 +326,8 @@ class ResCurrency(
         """≙ ``create`` (``odoo19c: res_currency.py:57-63``).
 
         Su cuerpo llama a ``super().create``, dispara el toggle del grupo
-        multi-divisa e invalida el caché de ``get_all_currencies``. Las dos
-        últimas ocurren por la vía de ``save()``, que la fila recorre.
+        multi-divisa y vacía la familia ``stable`` del registro, donde vive
+        el caché de ``get_all_currencies``.
 
         La referencia recibe ``vals_list`` y devuelve el recordset; desde
         :ref:`h-api-1108` la firma es la misma aquí —
@@ -336,24 +337,31 @@ class ResCurrency(
         de
         ``BaseModel.create``.
         """
-        return super().create(vals_list)
+        res = super().create(vals_list)
+        res._toggle_group_multi_currency()
+        # invalidate cache for get_all_currencies
+        res.env.registry.clear_cache('stable')
+        return res
 
     def write(self, vals):
         """≙ ``write`` (``odoo19c: res_currency.py:72-81``).
 
-        La fuente invalida el caché sólo cuando el cambio toca uno de los cinco
-        campos que ``get_all_currencies`` publica, y dispara el toggle sólo
-        cuando toca ``active``. Aquí ``save()`` hace las dos incondicionalmente
-        — es más caro y no puede quedarse corto, que en un caché es el error
-        que importa.
+        Vacía la familia ``stable`` sólo cuando el cambio toca uno de los
+        cinco campos que ``get_all_currencies`` publica, y conmuta el grupo
+        sólo cuando toca ``active``, como la fuente.
         """
-        for field, value in vals.items():
-            setattr(self, field, value)
-        self.save()
-        return True
+        res = super().write(vals)
+        if vals.keys() & {'active', 'digits', 'name', 'position', 'symbol'}:
+            # invalidate cache for get_all_currencies
+            self.env.registry.clear_cache('stable')
+        if 'active' not in vals:
+            return res
+        self._toggle_group_multi_currency()
+        return res
 
     # === Derivados =========================================================
 
+    @api.depends('rounding')
     def _compute_decimal_places(self):
         """
         ≙ ``_compute_decimal_places`` (``odoo19c: res_currency.py:162-168``).
@@ -363,12 +371,12 @@ class ResCurrency(
         de ``0.05`` también dos — el número de decimales no es el del factor,
         es el de su magnitud.
         """
-        r = float(self.rounding or 0)
-        if 0 < r <= 1:
-            self.decimal_places = int(math.ceil(math.log10(1 / r)))
-        else:
-            self.decimal_places = 0
-        return self.decimal_places
+        for currency in self:
+            r = float(currency.rounding or 0)
+            if 0 < r < 1:
+                currency.decimal_places = int(math.ceil(math.log10(1 / r)))
+            else:
+                currency.decimal_places = 0
 
     @property
     def rate_ids(self):
@@ -378,7 +386,7 @@ class ResCurrency(
         (``name desc, id``), así que ``rate_ids[:1]`` es la **más reciente**,
         que es lo que ``_compute_date`` asume.
         """
-        return self.rates.all()
+        return self.rates
 
     def _compute_date(self):
         """≙ ``_compute_date`` (``odoo19c: res_currency.py:170-173``).
@@ -386,8 +394,8 @@ class ResCurrency(
         La fecha de la última tasa, o ``None``. La consume la property
         ``date``.
         """
-        latest = self.rate_ids.first()
-        return latest.name if latest is not None else None
+        latest = self.rate_ids[:1]
+        return latest.name if latest else None
 
     @property
     def date(self):
@@ -585,8 +593,8 @@ class ResCurrency(
 
     # === Grupo multi-divisa ================================================
 
-    @classmethod
-    def _toggle_group_multi_currency(cls):
+    @api.model
+    def _toggle_group_multi_currency(self):
         """≙ ``_toggle_group_multi_currency`` (``odoo19c: :83-92``).
 
         La pertenencia al grupo multi-divisa **se deriva del conteo** de
@@ -597,45 +605,35 @@ class ResCurrency(
         (``res_users.py``), y por la misma razón: un permiso que describe un
         hecho del sistema no se administra, se calcula.
         """
-        if cls.objects.filter(active=True).count() > 1:
-            cls._activate_group_multi_currency()
-        else:
-            cls._deactivate_group_multi_currency()
+        active_currency_count = self.search_count([('active', '=', True)])
+        if active_currency_count > 1:
+            self._activate_group_multi_currency()
+        elif active_currency_count <= 1:
+            self._deactivate_group_multi_currency()
 
-    @classmethod
-    def _group_pair(cls):
-        """``(group_user, group_multi_currency)`` o ``(None, None)``.
+    @api.model
+    def _activate_group_multi_currency(self):
+        """≙ ``_activate_group_multi_currency`` (``odoo19c: :94-99``).
 
-        Sin contraparte de nombre: la fuente escribe los dos ``env.ref`` en
-        línea, idénticos, en los dos métodos de abajo.
+        ``res.groups`` es todavía de Django: ``env.ref`` devuelve su fila y
+        ``_apply_group`` corre sin el ``sudo()`` de recordset de la fuente.
         """
-        ir_model_data = models.apps.get_model('base', 'IrModelData')
-        res_groups = models.apps.get_model('base', 'ResGroups')
-        user_id = ir_model_data._xmlid_to_res_id('base.group_user')
-        multi_id = ir_model_data._xmlid_to_res_id('base.group_multi_currency')
-        if not user_id or not multi_id:
-            # ≙ el ``if group_user and group_mc:`` de la fuente — mientras la
-            # siembra no haya dejado los xmlid, la pregunta no tiene sentido.
-            return None, None
-        return (
-            res_groups.objects.filter(pk=user_id).first(),
-            res_groups.objects.filter(pk=multi_id).first(),
-        )
-
-    @classmethod
-    def _activate_group_multi_currency(cls):
-        """≙ ``_activate_group_multi_currency`` (``odoo19c: :93-98``)."""
-        group_user, group_mc = cls._group_pair()
-        if group_user is not None and group_mc is not None:
+        group_user = self.env.ref('base.group_user', raise_if_not_found=False)
+        group_mc = self.env.ref('base.group_multi_currency',
+                                raise_if_not_found=False)
+        if group_user and group_mc:
             group_user._apply_group(group_mc)
 
-    @classmethod
-    def _deactivate_group_multi_currency(cls):
-        """≙ ``_deactivate_group_multi_currency`` (``odoo19c: :99-104``)."""
-        group_user, group_mc = cls._group_pair()
-        if group_user is not None and group_mc is not None:
+    @api.model
+    def _deactivate_group_multi_currency(self):
+        """≙ ``_deactivate_group_multi_currency`` (``odoo19c: :101-106``)."""
+        group_user = self.env.ref('base.group_user', raise_if_not_found=False)
+        group_mc = self.env.ref('base.group_multi_currency',
+                                raise_if_not_found=False)
+        if group_user and group_mc:
             group_user._remove_group(group_mc)
 
+    @api.constrains('active')
     def _check_company_currency_stays_active(self):
         """≙ ``_check_company_currency_stays_active`` (``odoo19c: :105-115``).
 
@@ -648,16 +646,16 @@ class ResCurrency(
         la asignación— y ``force_deactivate``, que existe para que un test
         pueda ejercitar el camino mono-divisa.
         """
-        context = get_context()
+        context = self.env.context
         if context.get('install_mode') or context.get('force_deactivate'):
             return
-        if self.active or self.pk is None:
-            return
-        if self.companies.exists():
-            raise ValidationError(
-                'Esta moneda está asignada a una empresa, así que no se puede '
-                'desactivar.'
-            )
+        currencies = self.filtered(lambda c: not c.active and c.pk)
+        company = models.apps.get_model('base', 'ResCompany')
+        # ``res.company`` es todavía de Django: la consulta va por su manager.
+        if company.objects.filter(currency__in=currencies.ids).exists():
+            raise UserError(self.env._(
+                'This currency is set on a company and therefore cannot be '
+                'deactivated.'))
 
     # === Presentación ======================================================
 
@@ -834,6 +832,7 @@ class ResCurrency(
         :param amount: importe a redondear (``Decimal`` o convertible).
         :return: ``Decimal`` redondeado a la precisión de ``self.rounding``.
         """
+        self.ensure_one()
         amount = (
             amount if isinstance(amount, Decimal) else Decimal(str(amount))
         )
@@ -864,6 +863,7 @@ class ResCurrency(
         :return: ``-1``, ``0`` o ``1`` según ``amount1`` sea menor, igual o
             mayor que ``amount2``, a la precisión de ``self.rounding``.
         """
+        self.ensure_one()
         a1 = self.round(amount1)
         a2 = self.round(amount2)
         if a1 == a2:
@@ -886,6 +886,7 @@ class ResCurrency(
         :return: ``True`` si ``amount`` es lo bastante pequeño para
             tratarse como cero a la precisión de ``self.rounding``.
         """
+        self.ensure_one()
         return self.round(amount) == 0
 
 

@@ -15,7 +15,6 @@ from decimal import Decimal
 
 import pytest
 from django.core.cache import cache
-from django.core.exceptions import ValidationError
 from django.db import connection
 
 from addons.base.models import (
@@ -26,9 +25,19 @@ from addons.base.models import (
     res_currency,
 )
 from addons.base.models.res_currency import ResCurrencyRate
-from orm.environments import company_scope, context_scope
+from exceptions import UserError
+from orm.environments import company_scope, env
 
 pytestmark = pytest.mark.integration
+
+
+@pytest.fixture(autouse=True)
+def superuser():
+    """El entorno de las pruebas de la fuente (``TransactionCase``: el
+    superusuario). Estas miden el cálculo, no el permiso: desde que
+    ``res.currency`` es ``BaseModel`` sus lecturas lo comprueban."""
+    with env()(su=True):
+        yield
 
 
 @pytest.fixture
@@ -342,7 +351,7 @@ class TestMultiCurrencyGroup:
         if not multi_id or not user_id:
             pytest.skip('la siembra no dejó los dos xmlid')
         ResCurrency.objects.update(active=False)
-        ResCurrency._toggle_group_multi_currency()
+        env()['res.currency'].sudo()._toggle_group_multi_currency()
         group_user = ResGroups.objects.get(pk=user_id)
         assert not group_user.implied_ids.filter(pk=multi_id).exists()
 
@@ -359,7 +368,7 @@ class TestCompanyCurrencyStaysActive:
         se convierte contra una tasa que ya nadie mantiene.
         """
         mxn.active = False
-        with pytest.raises(ValidationError):
+        with pytest.raises(UserError):
             mxn.save()
 
     def test_an_unused_currency_can_be_archived(self, usd):
@@ -373,9 +382,7 @@ class TestCompanyCurrencyStaysActive:
     def test_force_deactivate_lifts_the_guard(self, mxn, company):
         """La exención que la fuente declara para los tests, portada con su
         nombre."""
-        mxn.active = False
-        with context_scope(force_deactivate=True):
-            mxn.save()
+        mxn.with_context(force_deactivate=True).write({'active': False})
         mxn.refresh_from_db()
         assert mxn.active is False
 
