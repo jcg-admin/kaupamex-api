@@ -165,7 +165,7 @@ modelo histórico y no cambian.
 |---|---|---|---|
 | `ResUsers._on_login_cooldown` | `src/addons/base/models/res_users.py` | `odoo19c: odoo/addons/base/models/res_users.py:1283-1307` | `tests/unit/base/test_res_users_login_cooldown.py` |
 | `ResUsers.authenticate` | `src/addons/base/models/res_users.py` | `odoo19c: odoo/addons/base/models/res_users.py:784-811` | `tests/integration/authz_totp/test_totp_login.py` |
-| `_ResUsersApikeysBase._generate_checked` | `src/addons/base/models/res_users.py` | `odoo19c: odoo/addons/base/models/res_users.py:1634-1684` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
+| `_ResUsersApikeysBase._generate_checked` | `src/addons/base/models/res_users.py` | `odoo19c: odoo/addons/base/models/res_users.py:1634-1683` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
 | `get_session_max_inactivity` | `src/addons/base/models/res_device.py` | `odoo19c: odoo/http.py:452-462` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
 | `AuthTotpDevice._get_trusted_device_age` | `addons/authz_totp/models/auth_totp.py` | sin espejo (clase E) | `tests/unit/authz_totp/test_auth_totp.py` |
 | `BaseUrlMixin.get_base_url` | `src/orm/models.py` | `odoo19c: odoo/orm/models.py:3985-3995` | `tests/unit/base/test_ir_actions_report_block_b.py` |
@@ -178,6 +178,43 @@ dejan de ser ciertas y se retiran.
 El gate `f2-e14d62ec` también destapó `BaseModel._read_group_select`
 llamando `self.env['res.currency.rate']()` (corregido en `662d0490`); se
 midió que ninguna expresión así queda para `ir.config_parameter`.
+
+### Lo que la primera ejecución de las pruebas obligó a ajustar
+
+Medido al ejecutar el subconjunto derivado sobre la base de QA:
+
+- **`_table`.** `_init_model_class_attributes` deriva `_table` del `_name`
+  (`ir_config_parameter`) y la tabla real sigue siendo `system_parameter`;
+  el SQL de `_get_param` fallaba con `UndefinedTable`. Se declara
+  `_table = 'system_parameter'`, como ya hacen los modelos cuya tabla no
+  sale del nombre (`ir_actions.py:601`), mientras dure el sucesor de
+  clase y tabla.
+- **`init` sigue siendo de clase.** `Registry.init_models` llama
+  `model.init(using=...)` sobre cada modelo y `BaseModel.init` de este
+  árbol es `classmethod(cls, using=None)`. Se conserva esa firma y el
+  cuerpo de la fuente corre sobre el recordset del entorno del registro.
+- **`search` y `create` son de clase y leen los canales.** El `sudo()`
+  de un recordset no les llega, así que `set_param` e `init` corren su
+  cuerpo dentro de `self.env` / `self.sudo().env`. El arreglo general es
+  el sucesor `create-returns-caller-env-0397`; este tramo depende de él
+  para retirar esos `with`.
+- **La extensión de `sale`** (`odoo19c: addons/sale/models/ir_config_parameter.py:12-45`)
+  recibía una lista de instancias y `using`; ahora recibe el recordset,
+  como la fuente: `_sale_sync_linked_crons` filtra con `filtered` y se
+  retiran `_as_iterable` y `using`. Prueba:
+  `tests/unit/base/test_ir_config_parameter_consumers.py`
+  (`test_the_sale_crons_follow_their_parameter`).
+- **Pruebas adaptadas a la API de la fuente.** Las que llamaban `save()`
+  o `delete()` de Django para medir las guardas ahora llaman `write` y
+  `unlink` sobre un recordset `sudo` (la fuente no tiene otra vía); las
+  que leían `__func__` de los antiguos `classmethod` leen el decorador
+  del método; `str(registro)` pasa a `display_name`, que es lo que
+  `_rec_name = 'key'` declara. La prueba de la siembra retira las claves
+  con `_raw_delete`, porque la guarda protege justo esas claves.
+
+| Símbolo | Archivo | Fuente | Prueba |
+|---|---|---|---|
+| `_sale_sync_linked_crons` | `addons/sale/models/ir_config_parameter.py` | `odoo19c: addons/sale/models/ir_config_parameter.py:27-37` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
 
 ### Lo que la admisión de estilo obligó a mover
 
