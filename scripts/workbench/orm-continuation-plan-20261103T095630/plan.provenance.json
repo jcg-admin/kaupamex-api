@@ -2417,6 +2417,13 @@
         "basemodel-adoption-ir-autovacuum-0397"
       ],
       "writtenAt": "2026-11-30T05:18:31Z"
+    },
+    {
+      "planner": "conversational-session",
+      "items": [
+        "basemodel-adoption-res-users-apikeys-0397"
+      ],
+      "writtenAt": "2026-11-30T06:46:09Z"
     }
   ]
 }
