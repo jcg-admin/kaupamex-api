@@ -91,11 +91,22 @@ Nuevo `tests/unit/base/test_ir_rule_basemodel.py`:
 - `_make_access_error` con un recordset de `BaseModel` da el `AccessError`
   con su descripción.
 
-Controles de anulación:
+Controles de anulación, corregidos al implementar: los dos que este diseño
+nombraba **no discriminan**. `BaseModel.write` termina en `save()`, que ya
+invalida la caché y llama a las dos comprobaciones, así que retirar
+`clear_cache()` de `write` o `@api.constrains` de `_check_domain` no hace caer
+nada: miden la puerta de Django, no lo nuevo. Los controles miden lo que la
+unidad añade:
 
-- retirar `clear_cache()` de `write` hace caer exactamente la aserción de
-  invalidación por escritura;
-- retirar `@api.constrains` de `_check_domain` hace caer exactamente la del
-  dominio inválido por `write`.
+- devolver `_compute_global` a un solo registro hace caer exactamente la
+  aserción de varios registros;
+- retirar la conversión del recordset en `_make_access_error` hace caer
+  exactamente la del recordset de `BaseModel`, que antes daba
+  `AttributeError: 'ResLang' object has no attribute 'model'` en vez del
+  `AccessError` (confirmado con la prueba en rojo).
+
+La siembra (`base_security._seed_rules`) escribía `record.groups.set(...)`;
+con `BaseModel` el campo lee un recordset, así que escribe por
+`orm.commands.related_manager`, el gestor de Django de su base.
 
 Subconjunto derivado: la sección «Tests exercising ir.rule» del censo.
