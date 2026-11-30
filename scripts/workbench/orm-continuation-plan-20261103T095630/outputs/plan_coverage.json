@@ -184,6 +184,21 @@
    "id": "many2many-reflect-relation-0397",
    "task": "TASK-API-0397",
    "reason": "conflicts with a unit in flight or ahead in the frontier"
+  },
+  {
+   "id": "order-by-delegated-comodel-field-0397",
+   "task": "TASK-API-0397",
+   "reason": "conflicts with a unit in flight or ahead in the frontier"
+  },
+  {
+   "id": "add-missing-defaults-nonstored-0397",
+   "task": "TASK-API-0397",
+   "reason": "conflicts with a unit in flight or ahead in the frontier"
+  },
+  {
+   "id": "ir-sequence-company-default-0397",
+   "task": "TASK-API-0397",
+   "reason": "conflicts with a unit in flight or ahead in the frontier"
   }
  ],
  "unrepresented": [
@@ -737,7 +752,9 @@
   "ir-module-check-and-uninstall-wizard-0397",
   "basemodel-adoption-ir-profile-0397",
   "basemodel-adoption-ir-model-relation-0397",
-  "basemodel-adoption-ir-model-constraint-0397"
+  "basemodel-adoption-ir-model-constraint-0397",
+  "environment-companies-from-context-0485",
+  "basemodel-adoption-ir-sequence-0397"
  ],
  "integration_ref": "origin/feature/codex-workspace-bootstrap"
 }
