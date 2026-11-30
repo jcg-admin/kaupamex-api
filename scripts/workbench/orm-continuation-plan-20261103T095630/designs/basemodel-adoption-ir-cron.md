@@ -68,11 +68,16 @@ antes de tocar código.
    fuente y `super().write`.
 5. `_unlink_unless_running` con `@api.ondelete(at_uninstall=False)` y
    `lock_for_update()`.
-6. `save()` y `delete()` se quedan como la puerta de Django (`objects.create`,
-   la siembra con `get_or_create`, `save` en las pruebas), que no pasa por
-   `create`/`write`/`unlink`. `BaseModel.write` termina en `save()`
+6. `save()` se queda como la puerta de Django (`objects.create`, la siembra
+   con `get_or_create`, `save` en las pruebas), que no pasa por
+   `create`/`write`. `BaseModel.write` termina en `save()`
    (`orm/models.py:2970`); volver a tomar el candado en la misma transacción no
-   cambia nada.
+   cambia nada. **`delete()` se retira**: el colector de Django ya corre las
+   `@api.ondelete` antes de reunir cualquier borrado, el de un `QuerySet`
+   incluido (`orm.models._run_ondelete_on_delete`), así que con el decorador
+   el guard llega también al `IrCron.objects.filter(...).delete()` de
+   `ir_model.py:707`. Medido al implementar, después de escribir este
+   diseño.
 7. **El aviso no se duplica.** La fuente usa `cr.postcommit.add`, que es un
    conjunto: la misma función una vez por transacción. Aquí `create`/`write` y
    `save()` lo piden por un único helper `_notify_after_commit(using)` que
@@ -108,8 +113,6 @@ antes de tocar código.
 - `_check_strictly_positive_interval` como `models.Constraint` de clase: hoy está
   en `Meta.constraints` con otro nombre. Lo resuelve el contrato de objetos de
   tabla (`table-objects-meta-0397`, tarea #58).
-- El borrado por `QuerySet` en `ir_model.py:707` salta el guard de borrado, como
-  todo borrado en masa de Django. Sucesor: `ir-cron-bulk-delete-guard-0397`.
 
 ## Pruebas
 
