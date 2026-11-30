@@ -113,7 +113,7 @@ def _get_totp_mail_key(user):
     """≙ ``_get_totp_mail_key`` (res_users.py:160-162): clave HMAC derivada
     del secreto del despliegue + identidad y último login del usuario (el
     ``login_date`` de la referencia invalida los códigos al re-loguear)."""
-    return tools_hmac(env(), 'auth_totp_mail-code',
+    return tools_hmac(env()(su=True), 'auth_totp_mail-code',
                       (user.id, user.login, user.last_login)).encode()
 
 

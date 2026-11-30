@@ -26,7 +26,7 @@ def _partner():
 
 def test_a_signed_token_updates_every_partner_with_that_vat():
     first, second = _partner(), _partner()
-    token = hash_sign(env(), 'vies_check', VAT, expiration_hours=1)
+    token = hash_sign(env()(su=True), 'vies_check', VAT, expiration_hours=1)
     params = {'webhook_token': token, 'status': 'valid'}
     response = APIClient().get(URL, params)
     assert response.status_code == 200
@@ -37,7 +37,7 @@ def test_a_signed_token_updates_every_partner_with_that_vat():
 
 def test_a_token_from_another_scope_changes_nothing():
     partner = _partner()
-    token = hash_sign(env(), 'otro', VAT, expiration_hours=1)
+    token = hash_sign(env()(su=True), 'otro', VAT, expiration_hours=1)
     params = {'webhook_token': token, 'status': 'valid'}
     response = APIClient().post(URL, params)
     assert response.status_code == 200
