@@ -149,6 +149,36 @@ modelo es `tests/unit/base/test_ir_config_parameter_basemodel.py`.
 | `IrActionsReport._render_template` | `src/addons/base/models/ir_actions_report.py` | `odoo19c: odoo/addons/base/models/ir_actions_report.py:769-789` | `tests/integration/base/test_report_engine.py` |
 | `BaseEnableProfilingWizard.submit` | `src/addons/base/models/ir_profile.py` | `odoo19c: odoo/addons/base/models/ir_profile.py:249-251` | `tests/unit/base/test_ir_profile_basemodel.py` |
 
+### Ligaduras indirectas que el primer censo no vio
+
+El censo de arriba buscaba el nombre `SystemParameter`; diez consumidores
+ligaban la clase por otra vía y llamaban `get_param`/`set_param` sobre ella:
+`apps.get_model('base', 'SystemParameter')` (siete) y
+`model_by_name('ir.config_parameter')` (tres en `html_editor`). Con los
+métodos de instancia esa llamada se rompe, así que cada ligadura pasa a
+`env()['ir.config_parameter'].sudo()`. Medido después: ninguna otra
+ligadura llama `get_param`/`set_param`; las dos de
+`account_payment/data` y `analytic/data` usan sólo `.objects` sobre el
+modelo histórico y no cambian.
+
+| Símbolo | Archivo | Fuente | Prueba |
+|---|---|---|---|
+| `ResUsers._on_login_cooldown` | `src/addons/base/models/res_users.py` | `odoo19c: odoo/addons/base/models/res_users.py:1283-1307` | `tests/unit/base/test_res_users_login_cooldown.py` |
+| `ResUsers.authenticate` | `src/addons/base/models/res_users.py` | `odoo19c: odoo/addons/base/models/res_users.py:784-811` | `tests/integration/authz_totp/test_totp_login.py` |
+| `_ResUsersApikeysBase._generate_checked` | `src/addons/base/models/res_users.py` | `odoo19c: odoo/addons/base/models/res_users.py:1634-1684` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
+| `get_session_max_inactivity` | `src/addons/base/models/res_device.py` | `odoo19c: odoo/http.py:452-462` | `tests/unit/base/test_ir_config_parameter_consumers.py` |
+| `AuthTotpDevice._get_trusted_device_age` | `addons/authz_totp/models/auth_totp.py` | sin espejo (clase E) | `tests/unit/authz_totp/test_auth_totp.py` |
+| `BaseUrlMixin.get_base_url` | `src/orm/models.py` | `odoo19c: odoo/orm/models.py:3985-3995` | `tests/unit/base/test_ir_actions_report_block_b.py` |
+
+`get_base_url` toma además el cuerpo de la fuente: su docstring decía que
+el `sudo()` sobraba porque `get_param` era un `classmethod`, y que el
+puerto alcanzaba el modelo con `registry.model_by_name`; las dos notas
+dejan de ser ciertas y se retiran.
+
+El gate `f2-e14d62ec` también destapó `BaseModel._read_group_select`
+llamando `self.env['res.currency.rate']()` (corregido en `662d0490`); se
+midió que ninguna expresión así queda para `ir.config_parameter`.
+
 ### Lo que la admisión de estilo obligó a mover
 
 `check_python_style_increment.py` incluye en la huella de cada diagnóstico el
