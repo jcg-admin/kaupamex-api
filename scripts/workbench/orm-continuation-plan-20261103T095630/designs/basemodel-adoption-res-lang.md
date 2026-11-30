@@ -95,6 +95,7 @@ prueba que lo ejerce. Las de clase E no tienen espejo en la referencia.
 | `get_nearest_lang` | `addons/http_routing/models/ir_http.py` | `odoo19c: addons/http_routing/models/ir_http.py:302-321` | `tests/unit/http_routing/test_lang_routing.py` |
 | `_get_frontend` | `addons/http_routing/models/res_lang.py` | `odoo19c: addons/http_routing/models/res_lang.py:10-14` | `tests/unit/http_routing/test_url_tools.py` |
 | `apply_res_lang_extensions` | `addons/http_routing/models/res_lang.py` | sin espejo (clase E) | `tests/unit/http_routing/test_url_tools.py` |
+| `AccountEdiCommon._import_prepaid_amount` | `addons/account_edi_ubl_cii/models/account_edi_common.py` | `odoo19c: addons/account_edi_ubl_cii/models/account_edi_common.py:764-771` | `tests/unit/account_edi_ubl_cii/test_common_number_format.py` |
 | `0167_res_lang_basemodel` | `src/addons/base/migrations/0167_res_lang_basemodel.py` | sin espejo (clase E) | `tests/unit/base/test_res_lang_basemodel.py` |
 | `ResLang.CACHED_FIELDS` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:274-283` | `tests/unit/base/test_res_lang_data.py` |
 | `ResLang._activate_and_install_lang` | `src/addons/base/models/res_lang.py` | `odoo19c: odoo/addons/base/models/res_lang.py:171-179` | `tests/unit/base/test_res_lang_basemodel.py` |
@@ -141,6 +142,10 @@ pasan a `env['res.lang']` y a la forma de la fuente.
   de `_check_format` usa `date_format`, cuya selección es una función.
 - `res.users` y `res.partner` son todavía modelos de Django: `write` cuenta
   con sus gestores, y el idioma de un usuario es el de su contacto.
+- `_import_prepaid_amount` pasaba a `formatLang` el sustituto `env` de
+  `account_edi_common`, que entrega clases; con `res.lang` sobre `BaseModel`
+  `get_lang` necesita el entorno del ORM, que es lo que la fuente pasa
+  (`self.env`).
 
 ## Sucesores
 
