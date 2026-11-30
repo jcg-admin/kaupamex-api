@@ -65,3 +65,39 @@ de empresa), `src/addons/base/models/res_config.py` (`_get`/`set`),
 `field_id` es la FK de la fuente; la migración traduce `(model, field)`;
 `set`/`_get` por el entorno; `_get_model_defaults` con la precedencia del
 `ORDER BY`; `create`/`write`/`unlink` invalidan el caché.
+
+## Medido
+
+| Símbolo | Archivo | Fuente |
+|---|---|---|
+| `IrDefault` sobre `models.BaseModel` con `field_id`, `user_id`, `company_id`, `condition`, `json_value` | `src/addons/base/models/ir_default.py` | `odoo19c: odoo/addons/base/models/ir_default.py:13-27` |
+| `_check_json_format`, `_check_accessible_field_id`, `create`, `write`, `unlink` | ídem | `:29-78` |
+| `set`, `_get`, `_get_model_defaults` (con el `ORDER BY` de la fuente), `discard_records`, `discard_values`, `_get_field_column_fallbacks`, `_evaluate_condition_with_fallback` | ídem | `:80-252` |
+| migración `0165_ir_default_field_id` (`(model, field)` → `field_id`, condición vacía → `NULL`) | `src/addons/base/migrations/0165_ir_default_field_id.py` | `:20-28`, `:197` |
+| `default_get` y los respaldos de los campos dependientes de empresa por el entorno | `src/orm/models.py`, `src/orm/fields.py`, `src/orm/fields_company_dependent.py` | `odoo19c: odoo/orm/models.py:1287`, `odoo/orm/fields.py:796-799,1003,1374` |
+| la fusión de contactos une por `f.id = ir_default.field_id` | `src/addons/base/wizard/base_partner_merge.py` | `odoo19c: odoo/addons/base/wizard/base_partner_merge.py:267-279` |
+| `ChartTemplate.load` elevado (`self = self.sudo()`) y `set` por el entorno | `addons/account/models/chart_template.py` | `odoo19c: addons/account/models/chart_template.py:185,769-783` |
+| `create_missing_*_location` y `_create_*_location` con `set` y la búsqueda por `field_id` | `addons/stock/models/res_company.py` | `odoo19c: addons/stock/models/res_company.py:73-148` |
+| `res_config` y `http_routing` por el entorno | `src/addons/base/models/res_config.py`, `addons/http_routing/models/ir_http.py` | — |
+
+Prueba: `tests/unit/base/test_ir_default.py` (reescrita contra la API de
+la fuente); consumidores `tests/unit/orm/test_default_get.py`,
+`test_field_conversion.py`, `tests/unit/sale/test_sale_chart_template.py`.
+
+## La prosa heredada que esta unidad corrigió en otros archivos
+
+- `addons/stock/models/res_company.py` llamaba a `ir_default.set_default`,
+  un nombre que ya no existía: el camino estaba roto sin que nadie lo
+  ejerciera.
+- `base_partner_merge.py` declaraba una «divergencia de unión» por el par
+  de nombres; con `field_id` la unión es la de la fuente.
+
+## Fuera de esta unidad, con su sucesor
+
+- `filtered-domain-on-new-records-0397`: `filtered_domain` sobre un
+  registro de `new()` termina en `browse` de un `NewId` (medido en el alta
+  de una cuenta contable). Mientras tanto `_evaluate_condition_with_fallback`
+  filtra una instancia sin guardar.
+- `basemodel-unlink-discard-records-0397`: `BaseModel.unlink` de la fuente
+  llama a `ir.default.discard_records` (`odoo19c: odoo/orm/models.py:4319`);
+  el puerto no lo hace.
