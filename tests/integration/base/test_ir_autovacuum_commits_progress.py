@@ -16,7 +16,8 @@ import pytest
 
 from addons.base.models.ir_autovacuum import IrAutovacuum
 from addons.base.models.ir_cron import IrCron
-from orm.environments import context_scope
+from exceptions import AccessDenied
+from orm.environments import context_scope, env, sudo
 
 pytestmark = pytest.mark.integration
 
@@ -54,8 +55,8 @@ class TestTheSweepYieldsAfterEachMethod:
         es exactamente lo que ceder el turno existe para evitar.
         """
         _plant(monkeypatch, lambda: None, lambda: None, lambda: None)
-        with context_scope(cron_id=1):
-            IrAutovacuum._run_vacuum_cleaner()
+        with sudo(), context_scope(cron_id=1):
+            env()['ir.autovacuum']._run_vacuum_cleaner()
         assert len(counted_commits) == 3
 
     def test_a_method_that_raises_does_not_commit_its_own_work(
@@ -75,8 +76,8 @@ class TestTheSweepYieldsAfterEachMethod:
             raise RuntimeError('barrido roto')
 
         _plant(monkeypatch, boom, lambda: None)
-        with context_scope(cron_id=1):
-            IrAutovacuum._run_vacuum_cleaner()
+        with sudo(), context_scope(cron_id=1):
+            env()['ir.autovacuum']._run_vacuum_cleaner()
         assert len(counted_commits) == 1
 
     def test_a_method_that_asks_for_another_turn_commits_each_time(
@@ -92,8 +93,8 @@ class TestTheSweepYieldsAfterEachMethod:
         turnos = iter([(10, 5), (5, 0)])
 
         _plant(monkeypatch, lambda: next(turnos))
-        with context_scope(cron_id=1):
-            IrAutovacuum._run_vacuum_cleaner()
+        with sudo(), context_scope(cron_id=1):
+            env()['ir.autovacuum']._run_vacuum_cleaner()
         assert len(counted_commits) == 2
 
     def test_without_a_cron_in_context_nothing_runs(
@@ -105,6 +106,6 @@ class TestTheSweepYieldsAfterEachMethod:
         (``:32-33``) porque el barrido borra filas.
         """
         _plant(monkeypatch, lambda: None)
-        with pytest.raises(PermissionError):
-            IrAutovacuum._run_vacuum_cleaner()
+        with sudo(), pytest.raises(AccessDenied):
+            env()['ir.autovacuum']._run_vacuum_cleaner()
         assert counted_commits == []

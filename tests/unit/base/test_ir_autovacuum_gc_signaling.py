@@ -28,6 +28,7 @@ from django.db import connection
 
 from addons.base.models.ir_autovacuum import IrAutovacuum, is_autovacuum
 from orm.decorators import autovacuum
+from orm.environments import env
 from orm.registry import signaling_table_names
 
 #: La tabla sobre la que se miden los conteos. Cualquiera de las siete sirve;
@@ -65,7 +66,7 @@ class TestThePruningKeepsBothClauses:
     def test_old_rows_past_the_tenth_are_deleted(self, db):
         """Quince filas viejas: sobreviven las diez últimas."""
         seed(TABLE, fresh=0, old=15)
-        IrAutovacuum._gc_orm_signaling()
+        env()['ir.autovacuum']._gc_orm_signaling()
         assert count(TABLE) == 10
 
     def test_a_fresh_row_survives_past_the_tenth(self, db):
@@ -76,7 +77,7 @@ class TestThePruningKeepsBothClauses:
         ``AND date < NOW() - interval '1 hours'`` dejaría diez y este caso cae.
         """
         seed(TABLE, fresh=15, old=0)
-        IrAutovacuum._gc_orm_signaling()
+        env()['ir.autovacuum']._gc_orm_signaling()
         assert count(TABLE) == 15
 
     def test_the_two_clauses_conjugate(self, db):
@@ -88,7 +89,7 @@ class TestThePruningKeepsBothClauses:
         sólo la de fecha, cinco.
         """
         seed(TABLE, fresh=5, old=15)
-        IrAutovacuum._gc_orm_signaling()
+        env()['ir.autovacuum']._gc_orm_signaling()
         assert count(TABLE) == 15
 
     def test_ten_old_rows_are_untouched(self, db):
@@ -96,7 +97,7 @@ class TestThePruningKeepsBothClauses:
         El borde: con diez o menos, ``max(id)-9`` no deja nada por debajo.
         """
         seed(TABLE, fresh=0, old=10)
-        IrAutovacuum._gc_orm_signaling()
+        env()['ir.autovacuum']._gc_orm_signaling()
         assert count(TABLE) == 10
 
 
@@ -109,7 +110,7 @@ class TestTheSweepCoversEveryTable:
         """
         for table in signaling_table_names():
             seed(table, fresh=0, old=15)
-        IrAutovacuum._gc_orm_signaling()
+        env()['ir.autovacuum']._gc_orm_signaling()
         assert {table: count(table) for table in signaling_table_names()} == {
             table: 10 for table in signaling_table_names()
         }

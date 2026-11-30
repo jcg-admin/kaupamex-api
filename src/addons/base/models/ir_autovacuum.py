@@ -21,22 +21,21 @@ resuelve un problema real y no son intercambiables:
 
 **Divergencias, medidas.**
 
-- ``self.env.is_admin()`` de la referencia → verificación de capacidad en el
-  llamador (DEC-11). La otra mitad de su doble check —
-  ``context.get('cron_id')``— **sí** se porta con su forma: se lee de
-  ``orm.environments.get_context()``, el espejo de ``env.context``, que el
-  runner del cron puebla con ``context_scope``. La adaptación anterior lo
+- El doble check de la referencia se porta entero desde la adopción de
+  ``BaseModel`` (``designs/basemodel-adoption-ir-autovacuum.md``):
+  ``self.env.is_admin()`` y ``self.env.context.get('cron_id')``, con
+  ``AccessDenied``. El runner del cron puebla el contexto con
+  ``context_scope``. La adaptación anterior lo
   declaraba como parámetro explícito y era **inalcanzable**: ``_callback``
   invoca ``method()`` sin argumentos, así que el barrido levantaba
   ``PermissionError`` en toda corrida programada. Ver :ref:`h-api-752`.
 - ``self.env.values()`` (el registro de modelos de Odoo) →
   ``apps.get_models()``
   de Django, que es el registro equivalente.
-- ``func(model)`` → ``func()``. La referencia obtiene la función **sin ligar**
-  de ``model.__class__`` y por eso le pasa el modelo como primer argumento.
-  Aquí los métodos de barrido son ``classmethod`` — operan sobre la tabla
-  entera, no sobre una fila—, así que ``inspect.getmembers`` los devuelve ya
-  ligados a su clase y llamarlos con un argumento extra reventaría.
+- ``func(model)`` lo reparte :func:`_call_vacuum_method`: un método de
+  instancia de un ``BaseModel`` recibe el recordset vacío, como allá; los
+  ``classmethod`` que quedan en el árbol llegan ya ligados y se llaman sin
+  argumento.
 - ``self.env['ir.cron']._commit_progress()`` **SÍ se porta**, desde este pase.
   Este bullet decía que *"pertenece al runner del cron, que ``ir_cron.py``
   declara explícitamente como diferido"*; medido, ``ir_cron.py:62`` dice **"El
@@ -69,14 +68,13 @@ import random
 import time
 
 from django.apps import apps
-from django.db import connection
-from django.db import models as django_models
 from django.db import transaction
 
 from addons.base.models.ir_cron import IrCron
+from exceptions import AccessDenied
 from orm.decorators import autovacuum
-from orm.environments import env, get_context
-from orm.models import BaseModel, RecordLoaderMixin
+from orm.environments import env
+from orm.models import BaseModel
 from orm.registry import signaling_table_names
 from tools.sql import SQL
 
@@ -118,22 +116,20 @@ def is_autovacuum(func):
     return callable(func) and getattr(func, '_autovacuum', False)
 
 
-class IrAutovacuum(RecordLoaderMixin, django_models.Model):
+class IrAutovacuum(BaseModel):
     """Colector del decorador ``@api.autovacuum`` (``ir.autovacuum``).
 
-    En la referencia es un ``AbstractModel`` — un modelo **sin tabla** que sólo
-    aporta comportamiento, pero que **sí está registrado por nombre**: por eso
-    su cron lo apunta con ``model_id ref="model_ir_autovacuum"``
+    ≙ ``class IrAutovacuum(models.AbstractModel)`` (``odoo19c: odoo/addons/
+    base/models/ir_autovacuum.py:22-25``): un modelo **sin tabla** que sólo
+    aporta comportamiento, pero que **sí está registrado por nombre**: su
+    cron lo apunta con ``model_id ref="model_ir_autovacuum"``
     (``odoo19c: odoo/addons/base/data/ir_cron_data.xml:5``).
 
-    Aquí eso se traduce a un modelo concreto con ``Meta.managed = False``, que
-    es el mapeo declarado de su ``_auto``
-    (``atributos-de-clase-de-modelo.md``):
-    Django lo registra —``apps.get_model('base', 'IrAutovacuum')`` resuelve— y
-    no le crea tabla. **Era una clase plana**, y esa forma lo hacía
-    inalcanzable
-    para el runner del cron, que resuelve su objetivo con ``apps.get_model``.
-    Ver :ref:`h-api-752`.
+    ``Meta.managed = False`` es el mapeo declarado de ``_auto = False``
+    (``atributos-de-clase-de-modelo.md``): Django lo registra y no le crea
+    tabla. El cron ejecuta ``model._run_vacuum_cleaner()`` con
+    ``model = env['ir.autovacuum']``, el recordset vacío. Ver
+    :ref:`h-api-752`.
     """
 
     _name = 'ir.autovacuum'
@@ -156,31 +152,18 @@ class IrAutovacuum(RecordLoaderMixin, django_models.Model):
             for attr, func in inspect.getmembers(model, is_autovacuum)
         ]
 
-    @classmethod
-    def _run_vacuum_cleaner(cls):
-        """Limpieza completa: llama con seguridad a cada método decorado.
+    def _run_vacuum_cleaner(self):
+        """≙ ``_run_vacuum_cleaner`` (``odoo19c: ir_autovacuum.py:27-61``):
+        *"Perform a complete database cleanup by safely calling every
+        ``@api.autovacuum`` decorated method."*
 
-        **``classmethod`` y con guion bajo**, las dos por contrato ajeno:
-
-        - el runner del cron invoca ``getattr(apps.get_model(m), método)()``
-          sin argumentos (``ir_cron.py:_callback``), así que un método de
-          instancia no se puede despachar;
-        - la fuente lo declara ``_run_vacuum_cleaner`` y el guion bajo **es**
-          el contrato (``porte-completo-no-parcial.md``). Se llamaba
-          ``run_vacuum_cleaner``, que promovía a API pública lo que la fuente
-          reservó.
-
-        El ``cron_id`` sale del contexto —``get_context()``, el espejo de
-        ``env.context``— que ``_callback`` puebla con ``context_scope``. Sin él
-        el barrido se niega a correr, igual que la referencia.
+        Sólo corre como administrador y desde el cron: sin las dos cosas,
+        ``AccessDenied`` (``:31-32``).
         """
-        if not get_context().get('cron_id'):
-            raise PermissionError(
-                '_run_vacuum_cleaner sólo corre desde el cron (falta cron_id '
-                'en el contexto)'
-            )
+        if not self.env.is_admin() or not self.env.context.get('cron_id'):
+            raise AccessDenied()
 
-        all_methods = cls._collect_methods()
+        all_methods = self._collect_methods()
         # Barajar en cada corrida: evita que un método bloqueante deje
         # siempre sin correr a los que van detrás (comentario de la fuente).
         random.shuffle(all_methods)
@@ -219,41 +202,25 @@ class IrAutovacuum(RecordLoaderMixin, django_models.Model):
                 _logger.exception('Falló %s.%s()', model, attr)
                 transaction.rollback()
 
-    @classmethod
     @autovacuum
-    def _gc_orm_signaling(cls):
-        """Poda las tablas de señalización — ≙ ``:64-75``.
+    def _gc_orm_signaling(self):
+        """Poda las tablas de señalización — ≙ ``:63-75``.
 
         Comentario de la fuente, verbatim: *"keep the last 10 entries for each
         signal, and all entries from the last hour. This keeps the signaling
         tables small enough for performance, but also gives a useful glimpse
         into the recent signaling history, including the timestamps of the
-        increments"*. Las dos condiciones se conjugan con ``AND``: una fila
-        sobrevive si está entre las diez últimas **o** si es de la última hora.
+        increments"*.
 
-        Las tablas son de sólo-inserción y cada invalidación añade una fila,
-        así
-        que sin este barrido crecen sin techo — y son las que
-        ``Registry.get_sequences`` lee en **cada** petición con un ``max(id)``
-        por tabla.
-
-        **Divergencias de puerta, no de contenido:**
-
-        - La lista de tablas sale de ``signaling_table_names()``, que ya la
-          declara una vez para el eje y la migración; la fuente reconstruye
-          ``['registry', *_CACHES_BY_KEY]`` aquí por tercera vez.
-        - El cursor sale de ``connection`` y no de ``self.env.cr``: aquí el
-          método es ``classmethod`` por el contrato del runner del cron (ver el
-          docstring de :meth:`_run_vacuum_cleaner`), así que no hay ``self``
-          del
-          que colgar un entorno.
+        La lista de tablas sale de ``signaling_table_names()``, que ya la
+        declara una vez para el eje y la migración; la fuente reconstruye
+        ``['registry', *_CACHES_BY_KEY]`` aquí. El ``self.env.cr.execute`` de
+        la fuente es ``self.env.execute_query`` para una sentencia sin filas.
         """
-        with connection.cursor() as cr:
-            for table in signaling_table_names():
-                query = SQL(
-                    "DELETE FROM %s WHERE id < (SELECT max(id)-9 FROM %s) "
-                    "AND date < NOW() - interval '1 hours'",
-                    SQL.identifier(table),
-                    SQL.identifier(table),
-                )
-                cr.execute(query.code, query.params)
+        for table in signaling_table_names():
+            self.env.execute_query(SQL(
+                "DELETE FROM %s WHERE id < (SELECT max(id)-9 FROM %s) "
+                "AND date < NOW() - interval '1 hours'",
+                SQL.identifier(table),
+                SQL.identifier(table),
+            ))

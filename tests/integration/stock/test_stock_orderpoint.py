@@ -27,7 +27,7 @@ from addons.stock.models import (
     StockWarehouseOrderpoint,
 )
 from exceptions import UserError
-from orm.environments import context_scope, set_current_company
+from orm.environments import context_scope, env, set_current_company, sudo
 from tests.factories.product_factory import make_product
 
 pytestmark = pytest.mark.integration
@@ -484,7 +484,7 @@ def test_ir_autovacuum_collects_the_orderpoint_sweep():
     ]
 
 
-def test_the_real_sweep_deletes_only_the_manual_rule_with_nothing_left_to_order(
+def test_the_real_sweep_deletes_only_the_depleted_manual_rule(
         monkeypatch, company, warehouse):
     """El barrido real, no la llamada directa al método.
 
@@ -536,8 +536,8 @@ def test_the_real_sweep_deletes_only_the_manual_rule_with_nothing_left_to_order(
         ),
     )
 
-    with context_scope(cron_id=1):
-        IrAutovacuum._run_vacuum_cleaner()
+    with sudo(), context_scope(cron_id=1):
+        env()['ir.autovacuum']._run_vacuum_cleaner()
 
     survivors = set(
         StockWarehouseOrderpoint.objects.filter(

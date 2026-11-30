@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from addons.base.models.ir_actions import IrActionsServerHistory
-from addons.base.models.ir_autovacuum import IrAutovacuum, _call_vacuum_method
+from addons.base.models.ir_autovacuum import _call_vacuum_method
 from orm.environments import context_scope
 
 pytestmark = [pytest.mark.integration, pytest.mark.django_db]
@@ -25,7 +25,8 @@ def test_api_autovacuum(env):
     assert instance.exists()
 
     with context_scope(cron_id=1):
-        IrAutovacuum._run_vacuum_cleaner()
+        env['ir.autovacuum'].sudo().with_context(
+            cron_id=1)._run_vacuum_cleaner()
 
     assert not instance.exists()
 
