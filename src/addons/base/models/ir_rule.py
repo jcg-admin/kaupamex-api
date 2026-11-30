@@ -169,7 +169,7 @@ def _company_of(record):
     return None
 
 
-class IrRule(TimeStampedModel):
+class IrRule(models.BaseModel, TimeStampedModel):
     """Regla de registro: acota qué filas ve un usuario (``ir.rule``)."""
 
     _name = 'ir.rule'
@@ -266,6 +266,7 @@ class IrRule(TimeStampedModel):
 
     # === validación: los dos ``@api.constrains`` de la fuente ==============
 
+    @api.constrains('model_id')
     def _check_model_name(self):
         """``@api.constrains('model_id')`` — ``:58-62``.
 
@@ -273,11 +274,12 @@ class IrRule(TimeStampedModel):
         leer la regla haría falta leer la regla. La fuente lo prohíbe en vez de
         detectarlo, y aquí igual.
         """
-        if self.model_name == self._name:
+        if any(rule.model_name == self._name for rule in self):
             raise ValidationError(
                 'No se pueden aplicar reglas sobre el modelo de reglas.'
             )
 
+    @api.constrains('active', 'domain_force', 'model_id')
     def _check_domain(self):
         """
         ``@api.constrains('active', 'domain_force', 'model_id')`` — ``:64-73``.
@@ -299,17 +301,18 @@ class IrRule(TimeStampedModel):
         roto en una regla **activa** rompe toda consulta sobre su modelo, y el
         error aparecería lejos de donde se escribió.
         """
-        if not (self.active and self.domain_force):
-            return
-        try:
-            domain = safe_eval(self.domain_force, self._eval_context())
-            model = registry.model_by_key(self.model_name)
-            if model is None:
-                raise LookupError(self.model_name)
-            Domain(domain).validate(model)
-            model.objects.none().filter(domains.to_q(domain, model))
-        except Exception as exc:
-            raise ValidationError('Dominio inválido: %s' % exc)
+        for rule in self:
+            if not (rule.active and rule.domain_force):
+                continue
+            try:
+                domain = safe_eval(rule.domain_force, rule._eval_context())
+                model = registry.model_by_key(rule.model_name)
+                if model is None:
+                    raise LookupError(rule.model_name)
+                Domain(domain).validate(model)
+                model.objects.none().filter(domains.to_q(domain, model))
+            except Exception as exc:
+                raise ValidationError('Dominio inválido: %s' % exc)
 
     def clean(self):
         """El hogar de los dos ``@api.constrains`` en este stack."""
@@ -343,6 +346,28 @@ class IrRule(TimeStampedModel):
         result = super().delete(*args, **kwargs)
         # vacía la caché: _clear_caches_after_unlink
         return result
+
+    def unlink(self):
+        """≙ ``unlink`` (``odoo19c: ir_rule.py:185-188``)."""
+        res = super().unlink()
+        self.env.registry.clear_cache()
+        return res
+
+    @api.model_create_multi
+    @classmethod
+    def create(cls, vals_list):
+        """≙ ``create`` (``odoo19c: ir_rule.py:190-196``)."""
+        res = super().create(vals_list)
+        res.env.flush_all()
+        res.env.registry.clear_cache()
+        return res
+
+    def write(self, vals):
+        """≙ ``write`` (``odoo19c: ir_rule.py:198-206``)."""
+        res = super().write(vals)
+        self.env.flush_all()
+        self.env.registry.clear_cache()
+        return res
 
     # === el contexto de evaluación y la clave de caché =====================
 
@@ -634,6 +659,11 @@ class IrRule(TimeStampedModel):
         de dejar la sugerencia en ``exception.context`` para que la interfaz
         pueda ofrecer el cambio.
         """
+        if isinstance(records, models.BaseModel):
+            # ``BaseModel._fetch_field`` pasa el recordset que no pudo leer,
+            # como la fuente; las filas se describen con el mismo
+            # ``QuerySet`` que ``_check_access`` entrega.
+            records = type(records).objects.filter(pk__in=list(records.ids))
         actor = get_current_user() if user is None else user
         model = registry.identity_of(records.model)
         _logger.info(
@@ -825,8 +855,8 @@ class IrRule(TimeStampedModel):
     @api.depends('groups')
     def _compute_global(self):
         """≙ ``_compute_global`` (``odoo19c: ir_rule.py:53-56``)."""
-        setattr(self, 'global',
-                not self.groups.exists() if self.pk else True)
+        for rule in self:
+            rule['global'] = not rule.groups.exists() if rule.pk else True
 
 
 #: ≙ ``global`` (``odoo19c: ir_rule.py:270-279``): ``global`` es palabra

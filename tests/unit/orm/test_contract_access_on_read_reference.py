@@ -88,7 +88,7 @@ def _seed():
             name=f'hide {name}',
             model_name=registry.identity_of(MODELS_BY_NAME[name]),
             domain_force=domain)
-        rule.groups.add(group)
+        rule.sudo().write({'groups': [(4, group.pk)]})
     writing = G.objects.create(name='access-on-write')
     writer = get_user_model().objects.create_user(
         login='access-writer', password=None, name='access-writer')

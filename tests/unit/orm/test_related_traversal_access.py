@@ -63,7 +63,7 @@ def _seed():
         model_name=registry.identity_of(
             MODELS_BY_NAME['test_orm.related_foo']),
         domain_force="[('name', '!=', 'secret-foo')]")
-    rule.groups.add(group)
+    rule.sudo().write({'groups': [(4, group.pk)]})
     bar = MODELS_BY_NAME['test_orm.related_bar'].objects.create(name='bar')
     foo = MODELS_BY_NAME['test_orm.related_foo'].objects.create(
         name='secret-foo', bar_id=bar)

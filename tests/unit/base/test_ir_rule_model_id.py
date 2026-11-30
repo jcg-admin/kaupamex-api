@@ -52,7 +52,8 @@ def test_naming_the_model_by_label_fills_model_id():
 def test_global_is_stored_and_follows_the_groups():
     rule = IrRule.objects.create(name='Global', model_id=_model())
     assert IrRule.objects.filter(pk=rule.pk, **{'global': True}).exists()
-    rule.groups.add(IrModelData.ref('base.group_user'))
+    rule.sudo().write(
+        {'groups': [(4, IrModelData.ref('base.group_user').pk)]})
     # Un ``QuerySet`` de Django no vuelca los campos pendientes; la búsqueda
     # de la fuente sí (``flush_model`` de los campos del dominio).
     env().flush_all()

@@ -24,7 +24,7 @@ cero activadas la regla da ``IN []`` → cero filas (fail-closed como dato).
 from django.db import DEFAULT_DB_ALIAS
 
 from addons.base.models.ir_rule import IrRule as _IrRule
-from orm import registry
+from orm import commands, registry
 from orm.environments import user_scope
 from orm.utils import SUPERUSER_ID
 
@@ -196,7 +196,9 @@ def _seed_rules(IrRule, rules, using):
                     name=xmlid.split('.', 1)[1]).res_id
                 for xmlid in rule['groups']
             ]
-            record.groups.set(group_ids)
+            # ``groups`` lee un recordset: la siembra escribe la relación
+            # con el gestor de Django de su base.
+            commands.related_manager(record, 'groups').set(group_ids)
 
 
 def seed(using=DEFAULT_DB_ALIAS):

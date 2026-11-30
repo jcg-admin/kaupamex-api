@@ -149,7 +149,8 @@ def _rule(label, domain, groups=()):
     rule = IrRule.objects.create(name=f'rule {domain}', model_name=label,
                                  domain_force=domain)
     if groups:
-        rule.groups.set(groups)
+        rule.sudo().write({'groups': [
+            (6, 0, [getattr(g, 'pk', g) for g in groups])]})
     return rule
 
 

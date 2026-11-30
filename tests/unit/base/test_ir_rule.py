@@ -38,7 +38,8 @@ def _rule(name, domain='', groups=()):
         name=name, model_name=MODEL, domain_force=domain
     )
     if groups:
-        rule.groups.set(groups)
+        rule.sudo().write({'groups': [
+            (6, 0, [getattr(g, 'pk', g) for g in groups])]})
     return rule
 
 
