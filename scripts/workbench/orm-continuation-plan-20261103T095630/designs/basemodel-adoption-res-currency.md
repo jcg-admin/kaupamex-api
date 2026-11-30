@@ -130,17 +130,27 @@ Nuevo `tests/unit/base/test_res_currency_basemodel.py`:
 
 - `decimal_places` se calcula al crear por el recordset y por
   `objects.create`, y sigue a `rounding` al escribirlo.
+- en un registro de `new()`, cambiar `rounding` recalcula `decimal_places`:
+  es el único camino sin `save()`, que recalcula en cada escritura y por eso
+  no deja ver si `@api.depends` dispara.
 - `create` con dos monedas activas activa el grupo multi-moneda; `write` que
   desactiva una lo retira.
 - desactivar la moneda de una empresa da `UserError`, y no la da con
   `force_deactivate` en el contexto.
-- `round` sobre dos monedas da `ValueError` (`ensure_one`).
+- `round` sobre un recordset vacío da `ValueError` (`ensure_one`); sobre dos
+  monedas lo daría la lectura de `rounding` aun sin `ensure_one`.
 
-Controles de anulación:
+Controles de anulación (medidos 2026-11-30, cada uno sobre las tres
+pruebas de moneda):
 
-- quitar `@api.depends('rounding')` hace caer la aserción de `write`;
-- quitar `force_deactivate` del constraint hace caer la de la clave de contexto;
-- quitar `ensure_one` de `round` hace caer la de dos monedas.
+- quitar `@api.depends('rounding')` hace caer la de `new()` y ninguna más;
+- quitar `force_deactivate` del constraint hace caer la nueva y la del motor;
+- quitar `ensure_one` de `round` hace caer la del recordset vacío;
+- devolver el receptor `post_delete` a saltar todo `BaseModel` hace caer
+  `test_currency_fk_set_null_on_delete`.
+
+Las dos primeras versiones de las pruebas de `depends` y de `ensure_one` no
+discriminaban: seguían en verde con la guarda retirada.
 
 Pruebas adaptadas: `tests/integration/base/test_res_currency_engine.py`
 (`UserError` del constraint y la conmutación desde el recordset) y
