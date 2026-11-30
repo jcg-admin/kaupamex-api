@@ -1,0 +1,93 @@
+# Adopción de BaseModel en `res.lang`, con el porte completo
+
+Unidad `basemodel-adoption-res-lang-0397` (TASK-API-0397). Fuente:
+`odoo19c: odoo/addons/base/models/res_lang.py` (`odoo-tools@abe4040ec1`).
+Puerto: `src/addons/base/models/res_lang.py`.
+
+## Contrato de la fuente (por símbolo)
+
+| Símbolo | Fuente | Contrato |
+|---|---|---|
+| `LangData`, `LangDataDict` | `:18-46` | ya portados |
+| atributos de clase | `:50-53` | `_name`, `_description`, `_order`, `_allow_sudo_commands` |
+| `_disallowed_datetime_patterns` | `:55-56` | claves de `DATETIME_FORMATS_MAP` **menos `%y`** (`.remove('%y')`) |
+| `_get_date_format_selection` | `:58-70` | nueve formatos con el año en curso |
+| campos | `:72-97` | `date_format`, `time_format`, `week_start`, `grouping`, `direction` son `Selection` con `default`; `decimal_point`/`thousands_sep` con `trim=False` |
+| `_compute_field_flag_image_url` | `:99-106` | `/web/image/res.lang/<id>/flag_image` o la bandera del país |
+| `flag_image`, `flag_image_url` | `:107-108` | `Image` y `Char` calculado |
+| `_name_uniq`, `_code_uniq`, `_url_code_uniq` | `:110-121` | ya en `Meta.constraints` |
+| `_check_active` | `:123-127` | con el registro listo, al menos un idioma activo |
+| `_check_format` | `:129-137` | rechaza las directivas de `_disallowed_datetime_patterns` |
+| `_onchange_format` | `:139-154` | `%H` con `%p` pasa a `%I` y avisa |
+| `_register_hook` | `:156-159` | registra un error si no hay idioma activo |
+| `_activate_lang` | `:161-169` | busca con `active_test=False` y activa |
+| `_activate_and_install_lang` | `:171-179` | ídem con `action_unarchive` |
+| `_create_lang` | `:181-245` | crea con la información del locale (`get_locales`, `resetlocale`) |
+| `install_lang` | `:247-266` | activa o crea `load_language`, y fija `ir.default` de `res.partner.lang` |
+| `CACHED_FIELDS` | `:274-283` | `OrderedSet` con `flag_image_url` |
+| `_get_data`, `_lang_get`, `_get_code`, `get_installed`, `_get_active_by` | `:285-330` | `@api.model`; `_get_active_by` con `@tools.ormcache('field', cache='stable')` |
+| `action_unarchive` | `:334-342` | activa y carga las traducciones (`_update_translations`) |
+| `create` | `:344-350` | `clear_cache('stable')`; `url_code` por defecto `iso_code` o `code` |
+| `write` | `:352-389` | el código no cambia; desactivar se rechaza si lo usan usuarios o contactos; `url_code` corto al activar; `flush_all` y `clear_cache('stable')` |
+| `_unlink_except_default_lang` | `:391-400` | `@api.ondelete(at_uninstall=True)`: ni `en_US`, ni el del contexto, ni uno activo |
+| `unlink` | `:402-404` | `clear_cache('stable')` |
+| `copy_data` | `:406-416` | `name`, `code` y `url_code` con `(copy)` |
+| `format` | `:418-446` | `ensure_one`; `ValueError` sin `%`; lee el `LangData` del id y da `UserError` si no está instalado |
+| `action_activate_langs` | `:449-463` | `action_unarchive` y la notificación |
+| `split`, `intersperse_pat`, `intersperse` | `:465-513` | ya portados |
+
+## Medido en el puerto
+
+- `ResLang(models.RecordLoaderMixin, models.Model)`, sin `BaseModel`.
+  `_get_data`, `_lang_get`, `_get_code`, `get_installed` y `_get_active_by`
+  son `classmethod`; `format` lee `decimal_point` y `grouping` del registro
+  sin pasar por `_get_data`.
+- Faltan: `_get_date_format_selection`, `flag_image`, `flag_image_url` y
+  su cálculo, `_check_active`, `_check_format`, `_onchange_format`,
+  `_register_hook`, `_activate_lang`, `_activate_and_install_lang`,
+  `_create_lang`, `install_lang`, `action_unarchive`, `create`, `write`,
+  `_unlink_except_default_lang`, `unlink`, `copy_data` y
+  `action_activate_langs`. `_disallowed_datetime_patterns` conserva `%y`, que
+  la fuente retira.
+- Los campos de selección se declararon `Char`.
+- `tools.translate` no tiene `get_locales` ni `resetlocale`;
+  `ir.module.module` no tiene `_update_translations` ni
+  `_load_module_terms`, y no existe `TranslationImporter`.
+- ACL igual a la fuente (`ir_model_access.py:379-382`).
+- Consumidores: `orm/fields_textual.py`, `orm/environments.py`,
+  `orm/models.py`, `tools/misc.py`, `tools/date_utils.py` y `res_users.py`
+  ya leen `env['res.lang']`. `ResLang.get_installed()` y
+  `ResLang._get_frontend()` (extensión de `http_routing`) se llaman sobre la
+  clase en `base_setup`, `http_routing/models/ir_http.py` (6). Las lecturas
+  `ResLang.objects.filter(...)` siguen siendo válidas.
+
+## Diseño
+
+1. `class ResLang(models.BaseModel, models.RecordLoaderMixin)`.
+2. Los métodos de caché pasan a `@api.model` de instancia;
+   `_get_active_by` conserva `@ormcache('field', cache='stable')`.
+   `CACHED_FIELDS` pasa a la propiedad de la fuente, con `flag_image_url`.
+3. Se portan los métodos que faltan con el cuerpo de la fuente, incluidos
+   `flag_image` (`fields.Image`, ya portado en `orm/fields_binary.py`) y
+   `flag_image_url` calculado. `_disallowed_datetime_patterns` retira `%y`.
+4. Los campos de selección pasan a `fields.Selection` con la lista de la
+   fuente; `date_format` con `_get_date_format_selection`. Si el tipo de
+   columna cambia, va con su migración.
+5. `get_locales` y `resetlocale` se portan en `tools/translate.py`.
+6. `action_unarchive` se porta entero salvo la carga de traducciones:
+   `_update_translations` depende de `TranslationImporter` y de los `.po`,
+   que este árbol no tiene. **Bloqueado**, con sucesor
+   `ir-module-update-translations-0397`.
+7. Consumidores sobre la clase pasan a `env()['res.lang']`; la extensión de
+   `http_routing` pasa `_get_frontend` a método de recordset.
+
+## Sucesores
+
+- `ir-module-update-translations-0397`: `_update_translations` y
+  `_load_module_terms` con `TranslationImporter`.
+
+## Verificación
+
+- Pruebas nuevas en `tests/unit/base/test_res_lang_basemodel.py`, una por
+  método portado.
+- Lista derivada: `grep -rlE "ResLang|res\.lang|res_lang|_get_frontend|get_installed\(" tests`.
