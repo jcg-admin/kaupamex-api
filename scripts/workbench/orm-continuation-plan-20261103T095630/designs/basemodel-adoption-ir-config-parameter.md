@@ -218,12 +218,16 @@ Medido al ejecutar el subconjunto derivado sobre la base de QA:
 | `_generate_webhook_token` | `addons/account_peppol/models/account_edi_proxy_user.py` | `odoo19c: addons/account_peppol/models/account_edi_proxy_user.py:586-590` | `tests/unit/account_peppol/test_webhook_token.py` |
 | `_get_user_from_token` | `addons/account_peppol/models/account_edi_proxy_user.py` | `odoo19c: addons/account_peppol/models/account_edi_proxy_user.py:592-606` | `tests/unit/account_peppol/test_webhook_token.py` |
 | `_coerce` | `addons/base_setup/models/res_config_settings.py` | `odoo19c: odoo/addons/base/models/res_config.py:238-296` | `tests/unit/base_setup/test_res_config_settings.py` |
+| `_get_totp_mail_key` | `addons/authz_totp_mail/models/res_users.py` | `odoo19c: addons/auth_totp_mail/models/res_users.py:158-160` | `tests/integration/authz_totp/test_rate_limit.py` |
 
 Las dos de `account_peppol` firman y verifican con `self.sudo().env`
 (`:589`, `:595`): `hmac` lee `database.secret` sin `sudo()`
 (`odoo19c: odoo/tools/misc.py:1793`), y desde la adopción esa lectura pasa
 por `check_access('read')`. El puerto pasa `env()(su=True)`; las pruebas
-verifican el token con el mismo entorno. `_coerce` trata `False` como
+verifican el token con el mismo entorno. `_get_totp_mail_key` deriva la
+clave del código por correo con `hmac(self.env(su=True), ...)` (`:160`), y el
+puerto pasa también `env()(su=True)`; F2 lo encontró después de la primera
+confirmación. `_coerce` trata `False` como
 ausente porque `get_param` devuelve ahora el `default` de la fuente
 (`False`) en vez de `None` (`res_config.py:267`).
 
