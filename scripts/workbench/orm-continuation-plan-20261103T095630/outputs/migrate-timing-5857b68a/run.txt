@@ -1,0 +1,5 @@
+db=orm_x2hokp_migtime_20261130234728 tree=/home/user/kaupamex-api rev=5857b68a boot=599aa1e6-390c-409b-b361-53751f1b0526
+created
+migrate_rc=0 seconds=3502
+dropped
+EXIT=0
