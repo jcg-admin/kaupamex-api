@@ -62,16 +62,23 @@ Se miden con el subconjunto derivado; las que aparezcan se corrigen en la unidad
 
 ## Diseño
 
-1. `class IrUiView(models.BaseModel, TimeStampedModel)`; migración
-   `0170_ir_ui_view_basemodel` sólo de estado (precedente `0144`).
+1. `class IrUiView(models.BaseModel, TimeStampedModel)`. **Sin migración:**
+   `makemigrations --check` no detecta cambio de estado (medido 2026-12-01
+   en el árbol de la unidad). La primera redacción citaba `0144` como
+   precedente de una migración sólo de estado, y `0144` renombra campos,
+   tablas y columnas: no lo era.
 2. `_check_000_inheritance` con `@api.constrains('inherit_id')` y
-   `_has_cycle('inherit_id')`, en lugar de `clean()`.
+   `_has_cycle('inherit_id')`; `clean()` la llama para la validación de
+   formulario de Django, en lugar de recorrer `inherit_id` a mano.
 3. `_check_groups` con `@api.constrains('groups', 'inherit_id', 'mode')` sobre
    el recordset; sigue invocable por fila para `res_groups.py:424`.
 4. `create` y `write` con el cuerpo de la fuente salvo `_check_xml` y el
    `arch` calculado; `_compute_defaults` y `_validate_xml_encoding`.
-   `save()` queda como la puerta de Django y no repite lo que hace `create`
-   (`ORM_CREATE_INSERTING`).
+   `save()` queda como la puerta de Django (`save(from_file=..., save_prev=...)`)
+   y no actúa dentro de `create` (`ORM_CREATE_INSERTING`) ni de `write`, que
+   llama a `super().write` con la clave de contexto `_ir_ui_view_writing`: si
+   actuara, guardaría `arch_prev` aun con `no_save_prev` y marcaría
+   `arch_updated` en cada escritura de `arch_db`.
 5. `unlink` con la cascada de `_force_unlink` y el vaciado de `templates`.
 6. `copy_data` con el sufijo de `key`.
 7. `default_view` con `@api.model` y `_get_default_view_domain`.
@@ -94,9 +101,13 @@ Se miden con el subconjunto derivado; las que aparezcan se corrigen en la unidad
 | `ir-ui-view-key-null-group-ids-schema-0397` | `key` nulo con índice parcial, `type` nulo, `groups` → `group_ids` con columnas `view_id`/`group_id` |
 | `ir-ui-view-update-field-translations-0397` | `_update_field_translations` con `no_save_prev` |
 
-Evidencia multibase: la unidad añade una migración, así que exige ci-multidb en
-`provision`, que hoy no cabe en su presupuesto (`multidb-provision-budget.md`).
-Queda sin veredicto multibase hasta esa decisión.
+Evidencia multibase: la unidad no añade migración, así que ci-multidb en modo
+`clone` es admisible para ella (`multidb-gate-cost.md`, «Cuándo no sirve»).
+
+Archivos de consumidores que la unidad adapta: `addons/website/models/ir_ui_view.py`
+(`_compute_first_page_id`, `get_view_hierarchy`, `_build_hierarchy_datastructure`),
+`addons/html_editor/models/ir_ui_view.py` (`_view_get_inherited_children`) y
+`addons/website/models/website_page.py` (el borrado de la vista sin páginas).
 
 ## Pruebas
 
@@ -113,6 +124,7 @@ Controles de anulación:
 
 - quitar `@api.constrains('inherit_id')` hace caer el caso recursivo;
 - quitar la inferencia de `type` hace caer ese caso;
+- quitar `_force_unlink` de `unlink` hace caer la cascada;
 - quitar `no_save_prev` hace caer su aserción.
 
 Subconjunto derivado: `grep -rlwE "IrUiView" tests` más
