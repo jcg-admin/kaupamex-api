@@ -16,6 +16,7 @@ from addons.digest.models import DigestDigest, DigestPeriodicity, DigestState
 from exceptions import ValidationError
 from orm.environments import user_scope
 from tests.factories.user_factory import UserFactory
+from orm.commands import related_manager
 
 pytestmark = pytest.mark.django_db
 
@@ -35,7 +36,7 @@ def internal_group():
 @pytest.fixture
 def internal_user(internal_group):
     user = UserFactory(login='ana@kaupamex.mx')
-    internal_group.user_ids.add(user)
+    related_manager(internal_group, 'user_ids').add(user)
     return user
 
 
@@ -110,7 +111,7 @@ class TestDigestSubscription:
         assert digest.user_ids.filter(pk=internal_user.pk).exists()
 
     def test_is_subscribed_true_after_subscribe(self, digest, internal_user):
-        digest.user_ids.add(internal_user)
+        related_manager(digest, 'user_ids').add(internal_user)
         with user_scope(internal_user.pk):
             assert digest.is_subscribed is True
 
@@ -122,7 +123,7 @@ class TestDigestSubscription:
         assert not digest.user_ids.filter(pk=share_user.pk).exists()
 
     def test_action_unsubscribe_removes_user(self, digest, internal_user):
-        digest.user_ids.add(internal_user)
+        related_manager(digest, 'user_ids').add(internal_user)
         with user_scope(internal_user.pk):
             digest.action_unsubscribe()
         assert not digest.user_ids.filter(pk=internal_user.pk).exists()

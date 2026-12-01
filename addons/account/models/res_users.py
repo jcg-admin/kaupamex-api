@@ -58,14 +58,12 @@ método que se sobreescribe.
 ``_activate_group_account_secured`` — adaptado con ``implied_ids``
 ========================================================================
 
-La referencia llama a ``group._apply_group(group_account_secured)`` por cada
-grupo con acceso. ``_apply_group`` (``odoo/addons/base/models/
-res_groups.py:308``) hace exactamente esto: añade el grupo implicado a
-``self.implied_ids`` si aún no está — «Add the given group to the groups
-implied by the current group». ``implied_ids`` **sí existe** en
-``ResGroups`` de este árbol (``res_groups.py``, M2M reflexivo
-``symmetrical=False``), así que el efecto se reexpresa directamente con esa
-API pública, sin necesitar ``_apply_group`` en sí.
+La referencia llama a ``group.sudo()._apply_group(group_account_secured)``
+por cada grupo con acceso. ``_apply_group`` (``odoo/addons/base/models/
+res_groups.py:308``) añade el grupo implicado a ``self.implied_ids`` si aún
+no está — «Add the given group to the groups implied by the current group».
+Desde que ``res.groups`` es ``BaseModel`` el método existe en este árbol, y
+se llama igual que en la fuente, en ``sudo``.
 
 Divergencia declarada — ``env.ref`` por ``IrModelData``
 ============================================================
@@ -113,9 +111,8 @@ def _activate_group_account_secured(self):
     (``odoo19c: account/models/res_users.py:30-38``).
 
     Añade ``group_account_secured`` a los ``implied_ids`` de los grupos con
-    acceso (readonly + invoice), en vez de ``_apply_group`` (ausente aquí —
-    ver el docstring del módulo). Sin efecto si alguno de los grupos no está
-    sembrado (medido: ninguno lo está hoy).
+    acceso (readonly + invoice) con ``group.sudo()._apply_group``, como la
+    fuente. Sin efecto si alguno de los grupos no está sembrado.
     """
     secured = _group_by_xmlid(_GROUP_ACCOUNT_SECURED)
     if secured is None:
@@ -123,7 +120,7 @@ def _activate_group_account_secured(self):
     for name in _GROUPS_WITH_ACCESS:
         group = _group_by_xmlid(name)
         if group is not None:
-            group.implied_ids.add(secured)
+            group.sudo()._apply_group(secured)
 
 
 def apply_account_extensions():

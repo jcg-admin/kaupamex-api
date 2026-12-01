@@ -2113,9 +2113,10 @@ class StockWarehouse(models.BaseModel, TimeStampedModel):
         grupo = data_model.ref('base.group_user', raise_if_not_found=False)
         if grupo is None:
             return set()
-        return {
-            data_model.xmlid_of(g) for g in grupo.implied_ids.all()
-        } - {None}
+        # ``get_external_id`` (``odoo19c: odoo/orm/models.py:5716-5735``) da
+        # la cadena vacía al grupo sin identificador; se descarta.
+        return {xid for xid in grupo.implied_ids.get_external_id().values()
+                if xid}
 
     @classmethod
     def _set_implied_group(cls, xml_id, activo):
@@ -2131,10 +2132,11 @@ class StockWarehouse(models.BaseModel, TimeStampedModel):
         grupo = data_model.ref(xml_id, raise_if_not_found=False)
         if base_user is None or grupo is None:
             return
+        implied = models.related_manager(base_user, 'implied_ids')
         if activo:
-            base_user.implied_ids.add(grupo)
+            implied.add(grupo)
         else:
-            base_user.implied_ids.remove(grupo)
+            implied.remove(grupo)
 
     @classmethod
     def _user_has_group(cls, user, xml_id):

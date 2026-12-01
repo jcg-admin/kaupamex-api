@@ -833,8 +833,6 @@ class WebsitePage(
                 'id': page.pk,
                 'url': page.url,
                 'view_id': page.view_id,
-                'group_ids': list(
-                    page.view.groups.values_list('pk', flat=True)
-                ),
+                'group_ids': list(page.view.groups.ids),
             }
         return None

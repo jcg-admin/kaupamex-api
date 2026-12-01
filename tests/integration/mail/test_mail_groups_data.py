@@ -85,7 +85,7 @@ def test_the_other_mail_groups_exist(installed_mail):
 
 def test_the_system_group_implies_both_mail_groups(installed_mail):
     system = _record('res.groups', 'base', 'group_system')
-    implied = set(system.implied_ids.all())
+    implied = set(system.implied_ids)
     assert _record('res.groups', 'mail', 'group_mail_template_editor') in (
         implied)
     assert _record('res.groups', 'mail',
@@ -97,4 +97,4 @@ def test_the_sales_manager_implies_the_canned_response_admin(installed_mail):
     manager = _record('res.groups', 'sales_team', 'group_sale_manager')
     assert _record('res.groups', 'mail',
                    'group_mail_canned_response_admin') in (
-        manager.implied_ids.all())
+        manager.implied_ids)

@@ -18,6 +18,17 @@ import pytest
 
 from addons.authz_timeout.models import res_groups as candado
 from addons.base.models.res_groups import ResGroups
+from orm.commands import related_manager
+from orm.environments import env
+
+
+@pytest.fixture
+def superuser():
+    """El entorno de las pruebas de la fuente (``TransactionCase``: el
+    superusuario). Desde que ``res.groups`` es ``BaseModel`` sus lecturas
+    comprueban el permiso, y estas pruebas miden otra cosa."""
+    with env()(su=True):
+        yield
 
 
 @pytest.fixture(autouse=True)
@@ -132,7 +143,7 @@ def test_an_implied_group_contributes_its_threshold(db):
     """
     base = _grupo('Base con candado', lock_timeout=60, lock_timeout_mfa=False)
     derivado = _grupo('Derivado')
-    derivado.implied_ids.add(base)
+    related_manager(derivado, 'implied_ids').add(base)
     assert _timeouts(derivado)['lock_timeout'] == [(3600, False)]
 
 
@@ -215,6 +226,7 @@ def test_update_fields_narrows_the_invalidation_like_the_source(db):
     ), 'un campo ajeno no debe vaciar la caché'
 
 
+@pytest.mark.usefixtures('superuser')
 def test_deleting_a_group_with_a_threshold_invalidates(db):
     grupo = _grupo('Efímero', lock_timeout=1440)
     otro = _grupo('Permanente', lock_timeout=60)

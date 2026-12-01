@@ -68,7 +68,7 @@ def _group(xml_id):
 def _implied(group):
     """Los ids que ``group`` implica: ``res.groups`` aún no es
     ``BaseModel`` y su ``implied_ids`` es un gestor de Django."""
-    return set(group.implied_ids.values_list('pk', flat=True))
+    return set(group.implied_ids.ids)
 
 
 def test_the_designer_group_implies_the_restricted_editor():

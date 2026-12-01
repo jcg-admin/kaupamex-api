@@ -70,7 +70,17 @@ from tests.conftest import matching_by_search_method
 from addons.base.models.res_groups_privilege import ResGroupsPrivilege
 from exceptions import UserError
 from orm.commands import related_manager
-from orm.environments import sudo
+from orm.environments import env, sudo
+
+
+@pytest.fixture
+def superuser():
+    """El entorno de las pruebas de la fuente (``TransactionCase``: el
+    superusuario). Desde que ``res.groups`` es ``BaseModel`` sus lecturas
+    comprueban el permiso, y estas pruebas miden otra cosa."""
+    with env()(su=True):
+        yield
+
 
 pytestmark = pytest.mark.integration
 
@@ -127,27 +137,38 @@ class TestSearchFullName:
 class TestOrderByFullName:
     """≙ ``_search`` (``odoo19c: res_groups.py:167-175``)."""
 
+    @staticmethod
+    def _ordered(order):
+        groups = env()['res.groups'].sudo()
+        return groups.browse(groups._search([], order=order))
+
     def test_the_order_is_computed_in_python(self, db):
         privilege = ResGroupsPrivilege.objects.create(name='ZZZ 204')
         ResGroups.objects.create(name='AAA 204')
         ResGroups.objects.create(name='BBB 204', privilege=privilege)
         pks = {'AAA 204', 'ZZZ 204 / BBB 204'}
-        nombres = [g.full_name for g in ResGroups._search(order='full_name')]
+        nombres = [g.full_name for g in self._ordered('full_name')]
         assert nombres == sorted(nombres)
         assert pks <= set(nombres)
 
     def test_desc_reverses_it(self, db):
         ResGroups.objects.create(name='AAA 204')
-        found = ResGroups._search(order='full_name DESC')
-        nombres = [g.full_name for g in found]
+        nombres = [g.full_name for g in self._ordered('full_name DESC')]
         assert nombres == sorted(nombres, reverse=True)
 
-    def test_any_other_order_stays_a_queryset(self, db):
-        result = ResGroups._search(order='name')
-        assert hasattr(result, 'filter'), (
-            'sin orden por full_name el orden lo resuelve PostgreSQL')
+    def test_any_other_order_stays_in_postgresql(self, db):
+        """Sin ``full_name`` en el orden, la fuente delega en ``super()``:
+        por ``name`` el grupo con privilegio va primero aunque su
+        ``full_name`` lo mandaría al final."""
+        privilege = ResGroupsPrivilege.objects.create(name='ZZZ 204')
+        ResGroups.objects.create(name='AAA 204', privilege=privilege)
+        ResGroups.objects.create(name='BBB 204')
+        nombres = [g.name for g in self._ordered('name')
+                   if g.name in ('AAA 204', 'BBB 204')]
+        assert nombres == ['AAA 204', 'BBB 204']
 
 
+@pytest.mark.usefixtures('superuser')
 class TestCopyData:
     """≙ ``copy_data`` (``odoo19c: res_groups.py:177-182``)."""
 
@@ -155,8 +176,10 @@ class TestCopyData:
         privilege = ResGroupsPrivilege.objects.create(name='Compras 204')
         group = ResGroups.objects.create(
             name='Aprobador 204', privilege=privilege)
-        values = group.copy_data()
-        assert values['name'] == 'Aprobador 204 (copia)'
+        values = group.copy_data()[0]
+        # La cadena de la fuente es ``_('%s (copy)')`` (``:181``); sin catálogo
+        # cargado la traducción devuelve el msgid.
+        assert values['name'] == 'Aprobador 204 (copy)'
         # Guardarla es el control: sin sufijo choca con
         # UNIQUE(privilege, name).
         copia = ResGroups.objects.create(
@@ -165,7 +188,7 @@ class TestCopyData:
 
     def test_an_explicit_name_wins(self, db):
         group = ResGroups.objects.create(name='Con nombre propio 204')
-        assert group.copy_data({'name': 'Otro'})['name'] == 'Otro'
+        assert group.copy_data({'name': 'Otro'})[0]['name'] == 'Otro'
 
 
 class TestTheClosureSearches:
@@ -175,7 +198,7 @@ class TestTheClosureSearches:
     def cadena(self, db):
         padre = ResGroups.objects.create(name='Padre 204')
         hijo = ResGroups.objects.create(name='Hijo 204')
-        hijo.implied_ids.add(padre)
+        related_manager(hijo, 'implied_ids').add(padre)
         return padre, hijo
 
     def test_all_implied_ids_descends_to_the_child(self, cadena):
@@ -215,7 +238,7 @@ class TestTheClosureSearches:
     def test_search_all_user_ids_finds_the_implied_membership(self, db):
         padre = ResGroups.objects.create(name='Padre con usuario 204')
         hijo = ResGroups.objects.create(name='Hijo con usuario 204')
-        hijo.implied_ids.add(padre)
+        related_manager(hijo, 'implied_ids').add(padre)
         who = _user('grupos.busqueda@kaupamex.mx')
         who.group_ids.add(hijo)
         found = ResGroups._search_all_user_ids([who])
@@ -268,7 +291,7 @@ class TestInverseAllUserIds:
     def test_it_refuses_to_remove_an_implied_member(self, db):
         padre = ResGroups.objects.create(name='Padre implicante 204')
         hijo = ResGroups.objects.create(name='Hijo implicante 204')
-        hijo.implied_ids.add(padre)
+        related_manager(hijo, 'implied_ids').add(padre)
         who = _user('grupos.inverso.implicado@kaupamex.mx')
         who.group_ids.add(hijo)
         assert who in padre.all_user_ids
@@ -276,6 +299,7 @@ class TestInverseAllUserIds:
             padre._inverse_all_user_ids([])
 
 
+@pytest.mark.usefixtures('superuser')
 class TestTheSettingsGuard:
     """≙ ``_unlink_except_settings_group`` (``res_groups.py:114-119``).
 
@@ -376,6 +400,7 @@ class TestTheAction:
         assert action['context']['create'] is False
 
 
+@pytest.mark.usefixtures('superuser')
 class TestInheritedViewGroups:
     """≙ ``_check_inherited_view_groups`` y ``IrUiView._check_groups``."""
 

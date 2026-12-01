@@ -618,10 +618,11 @@ def get_related_views(self, key, bundles=False):
     """
     views = self._views_get(key, bundles=bundles)
     actor = get_current_user()
-    user_groups = set(actor.groups.all()) if actor is not None else set()
+    user_groups = ({group.pk for group in actor.groups.all()}
+                   if actor is not None else set())
     return [v for v in views
-            if not v.groups.exists()
-            or user_groups.intersection(v.groups.all())]
+            if not v.groups
+            or user_groups.intersection(v.groups.ids)]
 
 
 # --------------------------------------------------------------------------

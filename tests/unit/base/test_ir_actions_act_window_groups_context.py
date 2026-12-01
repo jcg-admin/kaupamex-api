@@ -44,7 +44,7 @@ def test_group_ids_uses_the_source_relation_and_columns():
         cr.execute('SELECT act_id, gid FROM ir_act_window_group_rel '
                    'WHERE act_id = %s', [action.id])
         assert cr.fetchall() == [(action.id, group.pk)]
-    assert list(action.group_ids.values_list('pk', flat=True)) == [group.pk]
+    assert list(action.group_ids.ids) == [group.pk]
 
 
 def test_context_is_text_with_the_source_default():

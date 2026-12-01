@@ -77,7 +77,7 @@ from addons.base.models.res_groups import ResGroups as _ResGroups
 from addons.base.models.res_groups_privilege import (
     ResGroupsPrivilege as _ResGroupsPrivilege,
 )
-from orm import registry
+from orm import commands, registry
 
 #: ``(nombre sin módulo, nombre visible, secuencia)`` — la única categoría que
 #: ``base_groups.xml`` crea, y de la que cuelgan los dos privilegios.
@@ -245,7 +245,8 @@ def _seed(IrModelData, IrModuleCategory, ResGroupsPrivilege, ResGroups, alias):
     for spec in GROUPS:
         implied = [groups[target] for target in spec.get('implies', ())]
         if implied:
-            groups[spec['name']].implied_ids.add(*implied)
+            commands.related_manager(
+                groups[spec['name']], 'implied_ids').add(*implied)
 
 
 def seed(using=DEFAULT_DB_ALIAS):

@@ -48,6 +48,7 @@ from addons.authz_totp.models.auth_totp import (
     TRUSTED_DEVICE_AGE_DAYS, AuthTotpDevice)
 from addons.base.models.res_groups import ResGroups
 from orm.environments import user_scope
+from orm.commands import related_manager
 
 User = get_user_model()
 
@@ -127,7 +128,8 @@ def test_a_longer_mfa_lock_does_not_stretch_the_trusted_age(user):
     acortar.
     """
     one_year_in_minutes = AGE_IN_MINUTES * 4
-    user.group_ids.set([_group('Muy largo MFA', lock_timeout=one_year_in_minutes,
+    user.group_ids.set([_group('Muy largo MFA',
+                               lock_timeout=one_year_in_minutes,
                                lock_timeout_mfa=True)])
 
     assert _age_for(user) == UNNARROWED_AGE
@@ -181,10 +183,11 @@ def test_without_an_actor_the_age_is_not_narrowed(user):
 # === 6. El umbral implicado también estrecha ============================
 
 def test_an_implied_group_narrows_too(user):
-    """≙ ``all_implied_ids`` — el candado de un grupo base alcanza al derivado."""
+    """≙ ``all_implied_ids`` — el candado de un grupo base alcanza al
+    derivado."""
     base = _group('Base 1h MFA', lock_timeout=60, lock_timeout_mfa=True)
     derivado = _group('Derivado')
-    derivado.implied_ids.add(base)
+    related_manager(derivado, 'implied_ids').add(base)
     user.group_ids.set([derivado])
 
     assert _age_for(user) == 3600

@@ -34,7 +34,7 @@ def _groups():
 def _multi_currency_on():
     multi_id, user_id = _groups()
     group_user = ResGroups.objects.get(pk=user_id)
-    return group_user.implied_ids.filter(pk=multi_id).exists()
+    return multi_id in group_user.implied_ids.ids
 
 
 def test_decimal_places_is_computed_on_create_and_follows_rounding(

@@ -45,9 +45,9 @@ def test_the_groups_imply_one_another_as_in_the_source():
     salesman = _group('sales_team', 'group_sale_salesman')
     all_leads = _group('sales_team', 'group_sale_salesman_all_leads')
     manager = _group('sales_team', 'group_sale_manager')
-    assert _group('base', 'group_user') in salesman.implied_ids.all()
-    assert salesman in all_leads.implied_ids.all()
-    assert all_leads in manager.implied_ids.all()
+    assert _group('base', 'group_user') in salesman.implied_ids
+    assert salesman in all_leads.implied_ids
+    assert all_leads in manager.implied_ids
 
 
 def test_the_acl_and_rules_carry_their_external_ids():

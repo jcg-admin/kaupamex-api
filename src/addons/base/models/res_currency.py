@@ -615,14 +615,14 @@ class ResCurrency(models.BaseModel):
     def _activate_group_multi_currency(self):
         """≙ ``_activate_group_multi_currency`` (``odoo19c: :94-99``).
 
-        ``res.groups`` es todavía de Django: ``env.ref`` devuelve su fila y
-        ``_apply_group`` corre sin el ``sudo()`` de recordset de la fuente.
+        ``env.ref`` devuelve un recordset de ``res.groups`` y
+        ``_apply_group`` corre en el ``sudo()`` de la fuente.
         """
         group_user = self.env.ref('base.group_user', raise_if_not_found=False)
         group_mc = self.env.ref('base.group_multi_currency',
                                 raise_if_not_found=False)
         if group_user and group_mc:
-            group_user._apply_group(group_mc)
+            group_user.sudo()._apply_group(group_mc)
 
     @api.model
     def _deactivate_group_multi_currency(self):
@@ -631,7 +631,7 @@ class ResCurrency(models.BaseModel):
         group_mc = self.env.ref('base.group_multi_currency',
                                 raise_if_not_found=False)
         if group_user and group_mc:
-            group_user._remove_group(group_mc)
+            group_user.sudo()._remove_group(group_mc.sudo())
 
     @api.constrains('active')
     def _check_company_currency_stays_active(self):

@@ -105,7 +105,7 @@ def test_the_manager_group_follows_the_source():
     assert manager.privilege == privilege
     assert privilege.category_id == _record(
         'base', 'module_category_master_data').pk
-    assert _record('base', 'group_system') in manager.implied_by_ids.all()
+    assert _record('base', 'group_system') in manager.implied_by_ids
     assert _record('base', 'user_root') in manager.user_ids.all()
     assert _record('product', 'group_product_pricelist')
     assert _record('product', 'group_product_variant')

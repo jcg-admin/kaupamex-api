@@ -25,6 +25,7 @@ from addons.base.models.ir_model import IrModel, IrModelAccess
 from addons.base.models.res_groups import ResGroups
 from addons.base.models.res_partner import ResPartner
 from orm.environments import sudo
+from orm.commands import related_manager
 
 pytestmark = pytest.mark.integration
 
@@ -73,6 +74,6 @@ def test_the_contacts_of_a_company_stay_behind(db):
 def test_the_implied_groups_are_kept_by_the_copy(db):
     implied = ResGroups.objects.create(name='Implicado 1161')
     group = ResGroups.objects.create(name='Implicante 1161')
-    group.implied_ids.add(implied)
+    related_manager(group, 'implied_ids').add(implied)
     copy = group.copy()
-    assert list(copy.implied_ids.all()) == [implied]
+    assert list(copy.implied_ids) == [implied]

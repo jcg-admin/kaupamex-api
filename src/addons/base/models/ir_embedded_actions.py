@@ -213,7 +213,9 @@ class IrEmbeddedActions(models.BaseModel, TimeStampedModel):
                     self.env[parent_res_model], record.python_method)
                 if is_valid_method and (
                         not action_groups
-                        or (action_groups & self.env.user.all_group_ids)):
+                        or set(action_groups.ids).intersection(
+                            group.pk
+                            for group in self.env.user.all_group_ids)):
                     domain_model = literal_eval(record.domain or '[]')
                     record.is_visible = bool(
                         record.parent_res_id in (

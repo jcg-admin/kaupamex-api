@@ -19,6 +19,7 @@ from addons.base.models.res_groups import ResGroups
 from exceptions import AccessError
 from orm.domains import Domain
 from orm.environments import env as current_env, sudo, user_scope
+from orm.commands import related_manager
 
 pytestmark = pytest.mark.django_db
 
@@ -42,8 +43,8 @@ def employee():
     """Un interno: ``base.group_user`` le da la ACL de ``ir.attachment``."""
     user = get_user_model().objects.create_user(
         login='att.employee@kaupamex.mx', group_ids=[])
-    ResGroups.objects.get(pk=IrModelData._xmlid_to_res_id(
-        'base.group_user', raise_if_not_found=True)).user_ids.add(user)
+    related_manager(ResGroups.objects.get(pk=IrModelData._xmlid_to_res_id(
+        'base.group_user', raise_if_not_found=True)), 'user_ids').add(user)
     return user
 
 

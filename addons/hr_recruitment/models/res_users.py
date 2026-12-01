@@ -26,6 +26,7 @@ Divergencias declaradas
 
 from django.apps import apps
 
+from orm.commands import related_manager
 from orm.model_classes import extend_model
 
 
@@ -59,7 +60,7 @@ def create_recruitment_interviewers(cls, users):
     )
     for user in users:
         if user.pk not in already_recruiters:
-            interviewer_group.user_ids.add(user)
+            related_manager(interviewer_group, 'user_ids').add(user)
 
 
 def remove_recruitment_interviewers(cls, users):
@@ -93,7 +94,7 @@ def remove_recruitment_interviewers(cls, users):
     to_remove_pks = user_pks - (still_interviewing | still_recruiters)
     for user in users:
         if user.pk in to_remove_pks:
-            interviewer_group.user_ids.remove(user)
+            related_manager(interviewer_group, 'user_ids').remove(user)
 
 
 def apply_hr_recruitment_res_users_extensions():

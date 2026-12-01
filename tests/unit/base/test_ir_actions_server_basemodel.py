@@ -100,7 +100,7 @@ def test_creating_a_child_copies_the_model_and_groups_of_the_parent():
                             'state': 'code', 'parent_id': parent.id})
     row = IrActionsServer.objects.get(pk=child.id)
     assert row.model_name == 'res.partner'
-    assert list(row.group_ids.values_list('pk', flat=True)) == [group.pk]
+    assert list(row.group_ids.ids) == [group.pk]
 
 
 def test_creating_with_code_records_the_first_revision():

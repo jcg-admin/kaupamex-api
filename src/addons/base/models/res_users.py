@@ -1321,9 +1321,11 @@ class ResUsers(models.DefaultGetMixin, TimeStampedModel):
             return
         # sobre la clausura, como ``user.all_group_ids & user_type_groups``:
         # la implicación es el caso que la fuente nombra
-        classes = set(
-            self.all_group_ids.exclude(user_type__isnull=True)
-            .values_list('user_type', flat=True))
+        # ``_get_user_type_groups`` devuelve el recordset en ``sudo``
+        # (``res_groups.py:287``) y la intersección conserva su entorno: leer
+        # ``user_type`` no exige el permiso de lectura de quien escribe.
+        type_groups = env()['res.groups']._get_user_type_groups()
+        classes = {g.user_type for g in type_groups & self.all_group_ids}
         if len(classes) > 1:
             raise ValidationError(
                 'El usuario %(user)s no puede estar a la vez en clases '
@@ -1516,7 +1518,7 @@ class ResUsers(models.DefaultGetMixin, TimeStampedModel):
         key = _group_ids_cache_key(self.pk)
         ids = cache.get(key)
         if ids is None:
-            ids = list(self.all_group_ids.values_list('pk', flat=True))
+            ids = list(self.all_group_ids.ids)
             cache.set(key, ids, _GROUP_IDS_CACHE_TTL)
         return ids
 
@@ -1579,7 +1581,7 @@ class ResUsers(models.DefaultGetMixin, TimeStampedModel):
         groups = apps.get_model('base', 'ResGroups')
         seeds = list(self.group_ids.all())
         self.all_group_ids = groups.objects.filter(
-            pk__in=groups._closure(seeds, lambda g: g.implied_ids.all()))
+            pk__in=groups._closure(seeds, lambda g: g.implied_ids))
 
     def has_groups(self, group_spec: str) -> bool:
         """¿Satisface ``self`` las restricciones de grupo de ``group_spec``?
@@ -1856,7 +1858,7 @@ class ResUsers(models.DefaultGetMixin, TimeStampedModel):
         quien tiene ``base.group_user`` en ``all_group_ids``, la clausura."""
         data = apps.get_model('base', 'IrModelData')
         gid = data._xmlid_to_res_id('base.group_user')
-        self.share = gid not in self.all_group_ids.values_list('pk', flat=True)
+        self.share = gid not in self.all_group_ids.ids
 
     # ------------------------------------------------------------------
     # Segundo factor — el eslabón BASE de una cadena de tres
@@ -2416,7 +2418,7 @@ class ResUsers(models.DefaultGetMixin, TimeStampedModel):
         default_group = data_model.ref('base.default_user_group',
                                        raise_if_not_found=False)
         if default_group:
-            groups += list(default_group.implied_ids.all())
+            groups += list(default_group.implied_ids)
         return groups
 
     @classmethod
@@ -2911,7 +2913,10 @@ class _ResUsersApikeysBase(TimeStampedModel):
             raise ValidationError('La clave de API debe tener fecha de caducidad.')
         durations = [
             group.api_key_duration
-            for group in actor.all_group_ids
+            # ``self.env.user`` es el usuario EN sudo (``environments.py:208-
+            # 213``), así que la fuente lee la duración sin permiso de lectura
+            # sobre ``res.groups``; el actor de Django no lleva entorno.
+            for group in actor.all_group_ids.sudo()
             if group.api_key_duration
         ] if actor is not None else []
         max_duration = max(durations) if durations else 1.0

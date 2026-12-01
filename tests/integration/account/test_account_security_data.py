@@ -85,15 +85,15 @@ def test_the_groups_imply_what_the_source_implies():
     basic = _ref('account.group_account_basic')
     user = _ref('account.group_account_user')
     manager = _ref('account.group_account_manager')
-    assert _ref('base.group_user') in invoice.implied_ids.all()
-    assert invoice in basic.implied_ids.all()
-    assert {basic, readonly} <= set(user.implied_ids.all())
-    assert invoice in manager.implied_ids.all()
+    assert _ref('base.group_user') in invoice.implied_ids
+    assert invoice in basic.implied_ids
+    assert {basic, readonly} <= set(user.implied_ids)
+    assert invoice in manager.implied_ids
     privilege = _ref('account.res_groups_privilege_accounting')
     assert invoice.privilege == privilege == manager.privilege
     assert privilege.category == _ref('base.module_category_accounting')
     assert _ref('base.group_system') in _ref(
-        'account.group_validate_bank_account').implied_by_ids.all()
+        'account.group_validate_bank_account').implied_by_ids
 
 
 @needs_source

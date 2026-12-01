@@ -447,11 +447,11 @@ class TestVisibilityInvariant:
         info = WebsiteViewInfo.objects.create(
             view=view, visibility='restricted_group'
         )
-        assert view.groups.count() == 1
+        assert len(view.groups) == 1
 
         info.visibility = ''
         info.save()
-        assert view.groups.count() == 0
+        assert len(view.groups) == 0
 
     def test_restricted_group_keeps_the_view_groups(self):
         view = _make_view()
@@ -460,7 +460,7 @@ class TestVisibilityInvariant:
         info = WebsiteViewInfo.objects.create(view=view)
         info.visibility = 'restricted_group'
         info.save()
-        assert view.groups.count() == 1
+        assert len(view.groups) == 1
 
 
 @pytest.mark.django_db

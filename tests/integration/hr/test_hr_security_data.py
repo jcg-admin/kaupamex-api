@@ -31,8 +31,8 @@ def test_the_hr_groups_hang_from_their_privilege():
     officer = _ref('hr.group_hr_user')
     manager = _ref('hr.group_hr_manager')
     assert officer.privilege == _ref('hr.res_groups_privilege_employees')
-    assert _ref('base.group_user') in officer.implied_ids.all()
-    assert officer in manager.implied_ids.all()
+    assert _ref('base.group_user') in officer.implied_ids
+    assert officer in manager.implied_ids
     assert _ref('hr.res_groups_privilege_employees').category == _ref(
         'base.module_category_human_resources')
 
@@ -59,6 +59,6 @@ def test_the_rules_of_the_source_are_loaded():
     assert "('user_id', '=', user.id)" in employee_rule.domain_force
     assert bank_rule.domain_force == (
         "[('partner_id.employee_ids', '=', False)]")
-    assert list(bank_rule.groups.all()) == [_ref('base.group_user')]
+    assert list(bank_rule.groups) == [_ref('base.group_user')]
     assert _ref('hr_skills.hr_skill_rule_employee_update').domain_force == (
         "[('employee_id.user_id','=',user.id)]")

@@ -323,7 +323,7 @@ def _get_lock_timeouts(cls, group_ids):
     # existe porque su ``ormcache`` no puede depender del contexto; aquí no
     # hay contexto de recordset que neutralizar.
     implied = cls.objects.filter(
-        pk__in=cls._closure(seeds, lambda group: group.implied_ids.all())
+        pk__in=cls._closure(seeds, lambda group: group.implied_ids)
     )
 
     result = {}

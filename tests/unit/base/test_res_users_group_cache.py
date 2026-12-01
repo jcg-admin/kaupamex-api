@@ -45,8 +45,21 @@ from django.test.utils import CaptureQueriesContext
 from addons.base.models.ir_model import IrModelData
 from addons.base.models.res_groups import ResGroups
 from addons.base.models.res_partner import ResPartner
-from addons.base.models.res_users import ResUsers, _invalidate_group_ids
+from addons.base.models.res_users import (ResUsers, _group_ids_cache_key,
+                                          _invalidate_group_ids)
 from orm import registry
+from orm.commands import related_manager
+from orm.environments import env
+
+
+@pytest.fixture
+def superuser():
+    """El entorno de las pruebas de la fuente (``TransactionCase``: el
+    superusuario). Desde que ``res.groups`` es ``BaseModel`` sus lecturas
+    comprueban el permiso, y estas pruebas miden otra cosa."""
+    with env()(su=True):
+        yield
+
 
 pytestmark = [pytest.mark.unit, pytest.mark.django_db]
 
@@ -72,7 +85,7 @@ def _make_chain(length, prefix):
         group = ResGroups.objects.create(name=f'{prefix}{index}')
         first = first or group
         if previous is not None:
-            group.implied_ids.add(previous)
+            related_manager(group, 'implied_ids').add(previous)
         previous = group
     return first, previous
 
@@ -129,7 +142,7 @@ def test_it_returns_the_same_set_as_all_group_ids(db):
     user = _make_user('identidad@ejemplo.mx')
     _, tip = _make_chain(4, 'I')
     user.group_ids.add(tip)
-    esperado = set(user.all_group_ids.values_list('pk', flat=True))
+    esperado = set(user.all_group_ids.ids)
     assert set(user._get_group_ids()) == esperado
 
 
@@ -163,10 +176,11 @@ def test_rewriting_the_implication_graph_invalidates(db):
     user.group_ids.add(puente)
     assert base_group.pk not in user._get_group_ids()
 
-    puente.implied_ids.add(base_group)
+    related_manager(puente, 'implied_ids').add(base_group)
     assert base_group.pk in user._get_group_ids()
 
 
+@pytest.mark.usefixtures('superuser')
 def test_deleting_a_group_invalidates(db):
     user = _make_user('borra@ejemplo.mx')
     grupo = ResGroups.objects.create(name='Efimero')
@@ -185,9 +199,11 @@ def test_saving_the_user_invalidates(db):
     ResGroups.objects.filter(pk=grupo.pk).update(name='Ventas MX')
     user.active = False
     user.save(update_fields=['active', 'write_date'])
-    with CaptureQueriesContext(connection) as queries:
-        user._get_group_ids()
-    assert len(queries) > 0
+    # La lectura siguiente puede servirse de la caché del ORM
+    # (``all_group_ids`` es un ``Many2many`` hacia un ``BaseModel``), así
+    # que se mide la clave
+    # de ``_get_group_ids`` misma: guardar el usuario la retira.
+    assert cache.get(_group_ids_cache_key(user.pk)) is None
 
 
 # --- la ruta de _has_group --------------------------------------------------
@@ -252,7 +268,7 @@ def test_a_raw_write_to_the_join_table_is_invisible_to_the_invalidator(db):
     # ``all_group_ids`` es un campo calculado—; el memo de ``_get_group_ids``
     # no, y ésa es la afirmación del caso.
     ResUsers._invalidate_cache(ResUsers, ['all_group_ids'], (user.pk,))
-    assert list(user.all_group_ids.values_list('pk', flat=True)) == [group.pk]
+    assert list(user.all_group_ids.ids) == [group.pk]
     assert user._get_group_ids() == []
 
     # Y la purga explícita lo recupera: el hueco es de aviso, no de mecanismo.

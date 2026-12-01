@@ -46,9 +46,9 @@ def test_the_groups_imply_one_another_as_in_the_source():
     interviewer = _group('hr_recruitment', 'group_hr_recruitment_interviewer')
     officer = _group('hr_recruitment', 'group_hr_recruitment_user')
     manager = _group('hr_recruitment', 'group_hr_recruitment_manager')
-    assert _group('base', 'group_user') in interviewer.implied_ids.all()
-    assert interviewer in officer.implied_ids.all()
-    assert officer in manager.implied_ids.all()
+    assert _group('base', 'group_user') in interviewer.implied_ids
+    assert interviewer in officer.implied_ids
+    assert officer in manager.implied_ids
 
 
 def test_the_acl_and_rules_carry_their_external_ids():

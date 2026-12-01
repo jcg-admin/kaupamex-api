@@ -512,7 +512,7 @@ class IrRule(models.BaseModel, TimeStampedModel):
 
         group_domains = []
         for rule in rules:
-            rule_groups = set(rule.groups.values_list('pk', flat=True))
+            rule_groups = set(rule.groups.ids)
             if rule_groups and not (rule_groups & user_groups):
                 # Regla de un grupo que el usuario no tiene: ni aporta ni
                 # restringe, se descarta antes de evaluarla.
@@ -609,7 +609,7 @@ class IrRule(models.BaseModel, TimeStampedModel):
         group_rules = [
             r
             for r in rules
-            if set(r.groups.values_list('pk', flat=True)) & user_groups
+            if set(r.groups.ids) & user_groups
         ]
         if group_rules:
             combined = Domain.OR(

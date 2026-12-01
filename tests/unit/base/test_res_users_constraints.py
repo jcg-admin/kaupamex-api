@@ -65,6 +65,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from exceptions import UserError
 from orm.utils import SUPERUSER_ID
+from orm.commands import related_manager
 
 pytestmark = [pytest.mark.unit, pytest.mark.django_db]
 
@@ -152,14 +153,14 @@ def test_without_a_system_group_the_rule_does_not_apply(db):
 
 def test_a_system_group_with_nobody_in_it_is_rejected(system_group):
     """≙ ``:554`` — *"You must have at least an administrator user."*"""
-    system_group.user_ids.clear()
+    related_manager(system_group, 'user_ids').clear()
     with pytest.raises(ValidationError, match='administrador'):
         ResUsers._check_at_least_one_administrator()
 
 
 def test_a_system_group_with_a_member_passes(system_group):
     """La rama negativa: con administrador, la restriccion calla."""
-    system_group.user_ids.clear()
+    related_manager(system_group, 'user_ids').clear()
     _make_user('el-admin').group_ids.add(system_group)
     ResUsers._check_at_least_one_administrator()
 

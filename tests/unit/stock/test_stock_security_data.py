@@ -19,6 +19,7 @@ from addons.base.models import IrModelAccess, IrModelData, IrRule
 from modules.loading import load_data
 from modules.module import get_manifest
 from orm.environments import env, sudo
+from orm.commands import related_manager
 
 pytestmark = pytest.mark.django_db
 
@@ -48,12 +49,12 @@ def test_the_stock_groups_exist_and_the_manager_implies_the_user():
         # Las aristas se vacían antes de cargar: lo que se mide es la carga,
         # no las filas que la sesión ya hubiera sembrado.
         for xml_id in ('stock.group_stock_user', 'stock.group_stock_manager'):
-            env().ref(xml_id).implied_ids.clear()
+            related_manager(env().ref(xml_id), 'implied_ids').clear()
         _install_stock()
         user = env().ref('stock.group_stock_user')
         manager = env().ref('stock.group_stock_manager')
-        assert user in manager.implied_ids.all()
-        assert env().ref('base.group_user') in user.implied_ids.all()
+        assert user in manager.implied_ids
+        assert env().ref('base.group_user') in user.implied_ids
 
 
 def test_stock_picking_gets_the_source_acl():

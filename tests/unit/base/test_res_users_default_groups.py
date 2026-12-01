@@ -24,7 +24,7 @@ def test_a_user_created_without_groups_is_an_employee():
     default_group = IrModelData.ref('base.default_user_group',
                                     raise_if_not_found=False)
     if default_group:
-        expected |= set(default_group.implied_ids.values_list('pk', flat=True))
+        expected |= set(default_group.implied_ids.ids)
     assert set(user.group_ids.values_list('pk', flat=True)) == expected
 
 

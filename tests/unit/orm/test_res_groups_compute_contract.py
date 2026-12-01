@@ -58,7 +58,10 @@ def test_short_display_name_omits_privilege(group):
 
 
 def test_cache_invalidation_allows_recomputation(group):
-    group.pk = 37
+    # La identidad del registro de ``BaseModel`` se fija al construirlo
+    # (``_ids``); asignar ``pk`` después no la mueve, así que se construye
+    # ya con ella.
+    group = type(group)(pk=37, name='Operations')
     field = group._meta.get_field('full_name')
     assert group.full_name == 'Operations'
     assert field._get_cache(env())[37] == 'Operations'
@@ -97,7 +100,7 @@ def test_compute_exception_is_not_swallowed(group):
 
 
 def test_context_buckets_do_not_reuse_the_instance_label(group):
-    group.pk = 37
+    group = type(group)(pk=37, name='Operations')
     group.privilege = apps.get_model('base', 'ResGroupsPrivilege')(
         pk=43, name='Admin'
     )

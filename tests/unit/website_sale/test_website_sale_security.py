@@ -64,7 +64,7 @@ def test_installing_the_groups_file_links_internal_users_to_delivery_address():
     with sudo(), open(GROUPS_FILE, 'rb') as xmlfile:
         convert_xml_import('website_sale', xmlfile, mode='init')
     assert _record('account', 'group_delivery_invoice_address') in (
-        _record('base', 'group_user').implied_ids.all())
+        _record('base', 'group_user').implied_ids)
 
 
 @pytest.mark.parametrize('group', ['group_public', 'group_portal'])

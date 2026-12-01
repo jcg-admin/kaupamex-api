@@ -24,6 +24,7 @@ from addons.base.models.res_groups import ResGroups
 from addons.base.models.res_partner import ResPartner
 from addons.portal.models import res_partner as pp
 from addons.portal.controllers.portal import document_check_access
+from orm.commands import related_manager
 
 User = get_user_model()
 
@@ -127,7 +128,7 @@ class TestPartnerFrontendRules:
 
     def test_current_partner_of_public_is_none(self, publicos):
         u = User.objects.create_user(login='anon@kaupamex.mx')
-        publicos.user_ids.add(u)
+        related_manager(publicos, 'user_ids').add(u)
         assert pp.current_partner(u) is None
 
     def test_current_partner_de_no_publico(self, db):
@@ -162,6 +163,6 @@ class TestPartnerFrontendRules:
 
     def test_publico_no_edita_nada(self, publicos):
         u = User.objects.create_user(login='anon2@kaupamex.mx')
-        publicos.user_ids.add(u)
+        related_manager(publicos, 'user_ids').add(u)
         alguien = ResPartner.objects.create(name='X')
         assert pp.can_be_edited_by(alguien, u) is False

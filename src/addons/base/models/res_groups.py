@@ -107,8 +107,9 @@ from collections import deque
 import api
 import fields
 import models
+from fields import Command
 from orm.domains import NEGATIVE_CONDITION_OPERATORS, Domain, to_q
-from orm.environments import get_context, sudo
+from orm.environments import env, get_context, sudo
 from django.apps import apps
 from django.core.exceptions import ValidationError
 
@@ -141,7 +142,7 @@ _OPERATOR_LOOKUPS = {
 }
 
 
-class ResGroups(models.CopyMixin, TimeStampedModel):
+class ResGroups(models.BaseModel, TimeStampedModel):
     """Un grupo de acceso (``res.groups``).
 
     ``full_name`` es ``privilegio / nombre`` cuando hay privilegio, y el
@@ -198,15 +199,15 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
     sequence = fields.Integer(null=True, blank=True, verbose_name='Secuencia')
     share = fields.Boolean(
         default=False, verbose_name='Grupo compartido',
-        help_text='Odoo share. Grupo creado para dar acceso al compartir datos '
-                  'con algunos usuarios.',
+        help_text='Odoo share. Grupo creado para dar acceso al compartir '
+                  'datos con algunos usuarios.',
     )
     api_key_duration = fields.Float(
         null=True, blank=True,
         verbose_name='Duración máxima de las API keys (días)',
-        help_text='Odoo api_key_duration. Se porta como dato del grupo; este '
-                  'árbol autentica por sesión de servidor (ADR-018) y no tiene '
-                  'API keys que lo consuman.',
+        help_text='Odoo api_key_duration. Se porta como dato del grupo; '
+                  'este árbol autentica por sesión de servidor (ADR-018) y '
+                  'no tiene API keys que lo consuman.',
     )
     privilege = fields.Many2one(
         ResGroupsPrivilege, on_delete=models.SET_NULL, null=True, blank=True,
@@ -282,24 +283,27 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
 
     @classmethod
     def _search_full_name(cls, operator, operand):
-        """Las filas cuyo nombre completo cumple ``operator`` sobre ``operand``.
+        """Las filas cuyo nombre completo cumple ``operator`` sobre
+        ``operand``.
 
-        ≙ ``_search_full_name`` (``odoo19c: res_groups.py:131-165``). ``full_name``
-        es ``privilegio / nombre`` y no tiene columna, así que buscarlo exige
+        ≙ ``_search_full_name`` (``odoo19c: res_groups.py:131-165``).
+        ``full_name`` es ``privilegio / nombre`` y no tiene columna, así que
+        buscarlo exige
         descomponer el operando: la fuente prueba el **nombre a secas**, y
         además —si el operando trae ``/``— el privilegio por un lado y el
         nombre por el otro.
 
         Los tres desenlaces de la fuente, verbatim:
 
-        - operador **negativo** → ``NotImplemented``. La fuente se rehúsa en vez
-          de adivinar: la negación de una disyunción de dos columnas no es la
-          disyunción de las negaciones, y componerla mal daría filas de más.
+        - operador **negativo** → ``NotImplemented``. La fuente se rehúsa en
+          vez de adivinar: la negación de una disyunción de dos columnas no
+          es la disyunción de las negaciones, y componerla mal daría filas
+          de más.
         - operando **texto** → cada término recibe el valor tal cual;
         - operando **lista** → cada término recibe ``[valor]``, porque el
           operador que llega (``in``) espera una colección. Es lo que la fuente
-          resuelve con su ``make_operand``, y omitirlo produce ``name in 'Alfa'``
-          — un ``in`` sobre un escalar.
+          resuelve con su ``make_operand``, y omitirlo produce
+          ``name in 'Alfa'`` — un ``in`` sobre un escalar.
 
         El **primer término repite el operando entero**, y eso es de la fuente:
         con un operando de texto queda duplicado con el del bucle, y el punto
@@ -308,8 +312,8 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
 
         El privilegio se compara por ``any!`` sobre la relación, no atravesando
         con punto: es lo que hace el consumidor real de
-        ``_optimize_m2o_bypass_comodel_id_lookup``, que reescribe esa subconsulta
-        a una comparación directa contra la columna.
+        ``_optimize_m2o_bypass_comodel_id_lookup``, que reescribe esa
+        subconsulta a una comparación directa contra la columna.
 
         Devuelve un ``Domain``, como la fuente. Hasta ``api@707b3e28`` devolvía
         un ``QuerySet``, con el mismo argumento que ``_search_display_name``
@@ -355,63 +359,52 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
         return Domain.OR(where_domains)
 
     @classmethod
-    def _search(cls, queryset=None, order=None):
-        """Aplica el orden por ``full_name``, que ninguna columna respalda.
-
-        ≙ ``_search`` (``odoo19c: res_groups.py:167-175``), que intercepta el
-        caso *"el orden empieza por full_name"* y ordena **en Python** —
-        ``groups.sorted('full_name', ...)``— porque ``full_name`` es un campo
-        calculado sin almacenar y ningún ``ORDER BY`` lo alcanza.
-
-        Aquí ocurre lo mismo por la misma razón, así que el método existe con el
-        mismo papel: recibe el ``QuerySet`` que se iba a ordenar y devuelve una
-        **lista** ordenada cuando el orden es ``full_name``; en cualquier otro
-        caso devuelve el ``QuerySet`` intacto, para que el orden lo resuelva
-        PostgreSQL.
-
-        La fuente pagina después de ordenar (``groups[offset:offset+limit]``);
-        aquí el recorte lo hace el llamador sobre la lista, que es la misma
-        operación sobre la misma secuencia ya ordenada.
-        """
-        if queryset is None:
-            queryset = cls.objects.all()
-        if not order or not order.startswith('full_name'):
-            return queryset
-        return sorted(queryset, key=lambda group: group.full_name,
-                      reverse=order.endswith('DESC'))
+    def _search(cls, domain, offset=0, limit=None, order=None, *,
+                active_test=True, bypass_access=False):
+        """≙ ``_search`` (``odoo19c: res_groups.py:167-175``): el orden por
+        ``full_name``, que ninguna columna respalda, se aplica en Python y se
+        pagina después; cualquier otro orden lo resuelve ``BaseModel``."""
+        if order and order.startswith('full_name'):
+            groups = cls.search(domain)
+            groups = groups.sorted('full_name',
+                                   reverse=order.endswith('DESC'))
+            groups = (groups[offset:offset + limit] if limit
+                      else groups[offset:])
+            return groups._as_query(ordered=True)
+        return super()._search(domain, offset, limit, order,
+                               active_test=active_test,
+                               bypass_access=bypass_access)
 
     # === Copia, invariantes y ciclo de vida ===============================
 
-    def copy_data(self, default=None, seen=None):
-        """≙ ``copy_data`` (``odoo19c: res_groups.py:177-182``).
-
-        El duplicado lleva ``"<nombre> (copia)"`` salvo que el llamador imponga
-        otro nombre. Sin esto un ``UNIQUE (privilege_id, name)`` —la restricción
-        que este modelo declara— rechazaría la copia.
-        """
+    def copy_data(self, default=None):
+        """≙ ``copy_data`` (``odoo19c: res_groups.py:177-182``): el duplicado
+        lleva ``(copy)`` salvo que el llamador imponga otro nombre; sin esto
+        el ``UNIQUE (privilege_id, name)`` rechazaría la copia."""
         default = dict(default or {})
-        values = super().copy_data(default=default, seen=seen)
-        if not default.get('name'):
-            values['name'] = '%s (copia)' % self.name
-        return values
+        vals_list = super().copy_data(default=default)
+        for group, vals in zip(self, vals_list):
+            vals['name'] = (default.get('name')
+                            or self.env._('%s (copy)', group.name))
+        return vals_list
 
+    @api.constrains('implied_ids', 'implied_by_ids')
     def _check_disjoint_groups(self):
-        """Ningún usuario queda en dos grupos excluyentes tras cambiar el grafo.
+        """Ningún usuario queda en dos grupos excluyentes tras cambiar el
+        grafo.
 
         ≙ ``_check_disjoint_groups`` (``odoo19c: res_groups.py:82-86``), su
         ``@api.constrains('implied_ids', 'implied_by_ids')``. Purga el grafo
         —una arista nueva cambia la clausura— y verifica **desde arriba**: los
         grupos que implican a éste son los que pueden haber ganado usuarios.
 
-        DIVERGENCIA DE ENLACE, declarada: allá es un ``@api.constrains`` que el
-        ORM dispara al escribir el M2M. Aquí el M2M no pasa por ``save``, así
-        que lo llama el receptor de ``m2m_changed`` de ``res_users.py`` — el
-        mismo que purga la caché — y también se puede invocar a mano.
+        Lo dispara el ORM al escribir ``implied_ids``/``implied_by_ids``.
         """
-        registry.clear_cache('groups')
-        for group in self.all_implied_by_ids:
-            group._check_user_disjoint_groups()
+        self.env.registry.clear_cache('groups')
+        for group in self:
+            group.all_implied_by_ids._check_user_disjoint_groups()
 
+    @api.constrains('view_access')
     def _check_inherited_view_groups(self):
         """Una vista heredada no declara grupos en el registro.
 
@@ -419,11 +412,11 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
         su ``@api.constrains('view_access')``: delega en
         ``IrUiView._check_groups``, que es quien conoce la regla.
 
-        Misma divergencia de enlace que :meth:`_check_disjoint_groups`.
+        Lo dispara el ORM al escribir ``view_access``.
         """
-        for view in self.view_access.all():
-            view._check_groups()
+        self.view_access._check_groups()
 
+    @api.ondelete(at_uninstall=False)
     def _unlink_except_settings_group(self):
         """No se borra un grupo enlazado a un campo del formulario de ajustes.
 
@@ -432,7 +425,8 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
         ``group_...`` de ``res.config.settings`` **es** el interruptor de ese
         grupo: borrarlo dejaría el ajuste apuntando al vacío.
 
-        DIVERGENCIA DE ENLACE: allá es un ``@api.ondelete(at_uninstall=False)``;
+        DIVERGENCIA DE ENLACE: allá es un
+        ``@api.ondelete(at_uninstall=False)``;
         aquí lo llama :meth:`delete`, que es el enganche equivalente de Django.
         El matiz ``at_uninstall=False`` —no correr durante la desinstalación de
         un módulo— no tiene contraparte: aquí el esquema lo gobiernan las
@@ -470,11 +464,12 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
         una incoherencia anterior a este porte y su sucesor es la tarea
         **#206**; este guard usa el resolvedor vigente, no uno propio.
         """
+        names = {group.name for group in self}
         for model in apps.get_models():
             if not hasattr(model, 'classify_fields'):
                 continue
             for _name, _groups, implied in model.classify_fields()['group']:
-                if implied == self.name:
+                if implied in names:
                     raise ValidationError(
                         'No se puede borrar un grupo enlazado a un campo de '
                         'ajustes.')
@@ -516,7 +511,10 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
         conjunto es extensible sin tocar código y no depende de tres filas
         sembradas. Es la misma decisión que sostiene :attr:`disjoint_ids`.
         """
-        return cls.objects.filter(user_type__isnull=False)
+        # ``return self.sudo().browse(group_ids)`` (``:287``): el conjunto
+        # sale en ``sudo``, y quien lo intersecta lee ``user_type`` sin el
+        # permiso de lectura del actor.
+        return env()['res.groups'].sudo().search([('user_type', '!=', False)])
 
     def _inverse_all_user_ids(self, users):
         """Escribe la pertenencia total, respetando la implicada.
@@ -544,10 +542,12 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
                 'No se puede retirar el grupo implicado %r de los usuarios %s'
                 % (self.name, ', '.join(str(user) for user in names)))
 
+        users_manager = models.related_manager(self, 'user_ids')
         if to_remove:
-            self.user_ids.remove(*ResUsers.objects.filter(pk__in=sorted(to_remove)))
+            users_manager.remove(
+                *ResUsers.objects.filter(pk__in=sorted(to_remove)))
         if to_add:
-            self.user_ids.add(*ResUsers.objects.filter(pk__in=sorted(to_add)))
+            users_manager.add(*ResUsers.objects.filter(pk__in=sorted(to_add)))
 
     # === Búsquedas sobre las clausuras ====================================
 
@@ -559,7 +559,8 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
         redirige la búsqueda al camino ``all_implied_by_ids.user_ids``.
         """
         pks = [user.pk if hasattr(user, 'pk') else user for user in users]
-        directos = cls.objects.filter(user_ids__pk__in=pks).values_list('pk', flat=True)
+        directos = cls.objects.filter(
+            user_ids__pk__in=pks).values_list('pk', flat=True)
         definitions = cls._get_group_definitions()
         alcanzados = list(directos)
         return cls.objects.filter(
@@ -646,7 +647,7 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
 
         privileges = {}
         for privilege in privilege_model.objects.all():
-            siblings = list(privilege.group_ids.all())
+            siblings = list(privilege.group_ids)
             pks = {group.pk for group in siblings}
             privileges[privilege.pk] = {
                 'id': privilege.pk,
@@ -656,7 +657,8 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
                 'placeholder': privilege.placeholder,
                 'group_ids': [
                     group.pk for group in
-                    sorted(siblings, key=lambda g: rank_within_privilege(g, pks))
+                    sorted(siblings,
+                           key=lambda g: rank_within_privilege(g, pks))
                 ],
             }
 
@@ -669,8 +671,7 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
                     'privilege_id': group.privilege_id,
                     'disjoint_ids': list(
                         group.disjoint_ids.values_list('pk', flat=True)),
-                    'implied_ids': list(
-                        group.implied_ids.values_list('pk', flat=True)),
+                    'implied_ids': list(group.implied_ids.ids),
                     'all_implied_ids': [g.pk for g in group.all_implied_ids],
                     'all_implied_by_ids': [
                         g.pk for g in group.all_implied_by_ids],
@@ -712,39 +713,57 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
 
     # === Invalidación del grafo memoizado =================================
 
+    @api.model_create_multi
+    @classmethod
+    def create(cls, vals_list):
+        """≙ ``create`` (``odoo19c: res_groups.py:297-301``): un grupo nuevo
+        no está en el grafo memorizado; se vacía la familia ``groups``."""
+        groups = super().create(vals_list)
+        groups.env.registry.clear_cache('groups')
+        return groups
+
+    def write(self, vals):
+        """≙ ``write`` (``odoo19c: res_groups.py:184-201``).
+
+        Un nombre que empieza por ``-`` se rechaza; los permisos memorizados
+        se vacían antes de escribir (``share`` depende de ``has_group``), y el
+        grafo después si cambian ``implied_ids``/``implied_by_ids``.
+        """
+        if 'name' in vals and vals['name'].startswith('-'):
+            raise UserError(self.env._(
+                'The name of the group can not start with "-"'))
+        if self.ids:
+            self.env['ir.model.access'].call_cache_clearing_methods()
+        res = super(ResGroups, self.with_context(
+            _res_groups_writing=True)).write(vals)
+        if 'implied_ids' in vals or 'implied_by_ids' in vals:
+            self.env.registry.clear_cache('groups')
+        return res
+
+    def unlink(self):
+        """≙ ``unlink`` (``odoo19c: res_groups.py:303-306``)."""
+        self.env.registry.clear_cache('groups')
+        return super().unlink()
+
     def save(self, *args, **kwargs):
-        """Enganche de Django — ≙ ``create`` (``odoo19c: res_groups.py:297-301``).
+        """La puerta de Django: ``objects.create``, la siembra y las
+        migraciones escriben sin recordset.
 
-        La fuente vacía la familia ``groups`` al **crear** un grupo, porque el
-        grafo memoizado tiene una hoja por grupo y uno nuevo no está en él:
-        ``IrModelAccess._get_access_groups`` sobre una ACL de ese grupo revienta
-        con ``KeyError`` — medido, es lo que destapó esta invalidación.
-
-        **Aquí también invalida al escribir, y es más ancho que la fuente por
-        una razón medida.** Allá el ``write`` sólo purga si cambian
-        ``implied_ids``/``implied_by_ids`` (``:197-199``); esos son M2M y en
-        Django **no pasan por** ``save`` —van por su descriptor, que emite
-        ``m2m_changed``, y ahí los purga su receptor de ``res_users.py``—. Lo
-        que sí pasa por ``save`` es ``user_type``, y ése decide
-        ``disjoint_ids``: cambiarlo reescribe las aristas de disjunción del
-        grafo. La fuente cubre ese mismo caso desde su
-        ``@api.constrains('implied_ids', 'implied_by_ids')`` (``:82-86``), que
-        también purga. Purgar en todo ``save`` es un superconjunto de los dos,
-        y el coste es vaciar un memo de 64 entradas.
+        Vacía ``groups`` en cada escritura, más ancho que la fuente: por esta
+        puerta pasa ``user_type``, que decide ``disjoint_ids``. Dentro de
+        ``create`` y ``write`` no hace falta, porque ellos ya vacían.
         """
         result = super().save(*args, **kwargs)
-        registry.registry_of_row(self).clear_cache('groups')
+        if not (models.ORM_CREATE_INSERTING.get()
+                or self.env.context.get('_res_groups_writing')):
+            registry.registry_of_row(self).clear_cache('groups')
         return result
 
     def delete(self, *args, **kwargs):
-        """Enganche de Django — ≙ ``unlink`` (``odoo19c: res_groups.py:303-306``).
-
-        El receptor ``post_delete`` de ``res_users.py`` cubre además el borrado
-        por ``QuerySet.delete()``, que no instancia las filas y por tanto no
-        pasa por aquí. Los dos, como en la fuente: un grupo borrado que siga en
-        el grafo concede por una hoja que ya no existe.
-        """
-        self._unlink_except_settings_group()
+        """La puerta de Django del borrado, para ``instance.delete()``: vacía
+        ``groups``. La guarda de ``@api.ondelete`` la corre el colector de
+        Django en todo borrado (``_run_ondelete_on_delete``), y el receptor
+        ``post_delete`` de ``res_users.py`` cubre ``QuerySet.delete()``."""
         result = super().delete(*args, **kwargs)
         registry.registry_of_row(self).clear_cache('groups')
         return result
@@ -775,8 +794,10 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
     def _is_feature_enabled(cls, group_reference):
         """¿Está activa la funcionalidad que ese grupo representa?
 
-        ≙ ``_is_feature_enabled`` (``odoo19c: base/models/res_groups.py:378-380``),
-        que es ``self.env['res.users'].sudo().browse(api.SUPERUSER_ID)._has_group(...)``.
+        ≙ ``_is_feature_enabled``
+        (``odoo19c: base/models/res_groups.py:378-380``), que es
+        ``self.env['res.users'].sudo().browse(api.SUPERUSER_ID)``
+        ``._has_group(...)``.
 
         La pregunta NO es "¿puede el usuario actual?" sino "¿está encendida la
         funcionalidad en esta instalación?". Por eso interroga al superusuario
@@ -811,7 +832,8 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
     @api.model
     @ormcache(cache='groups')
     def _get_group_definitions(cls):
-        """Todos los grupos como un :class:`tools.set_expression.SetDefinitions`.
+        """Todos los grupos como un
+        :class:`tools.set_expression.SetDefinitions`.
 
         ≙ ``_get_group_definitions``
         (``odoo19c: base/models/res_groups.py:362-376``), verbatim en las tres
@@ -819,9 +841,10 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
         en texto si no tiene), ``supersets`` (``implied_ids``) y ``disjoints``
         (``disjoint_ids``).
 
-        Es el **constructor** del objeto que ``IrModelAccess._get_access_groups``
-        consume: sin él, esa expresión no se puede construir y el permiso por
-        grupo no se puede expresar como "pertenece a A **y** no a B".
+        Es el **constructor** del objeto que
+        ``IrModelAccess._get_access_groups`` consume: sin él, esa expresión
+        no se puede construir y el permiso por grupo no se puede expresar
+        como "pertenece a A **y** no a B".
 
         ``ref`` cae a ``str(pk)`` cuando el grupo no tiene identificador
         externo — es el ``or str(group.id)`` de la fuente, no un respaldo
@@ -875,8 +898,9 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
         return SetDefinitions({
             group.pk: {
                 'ref': id_to_ref.get(group.pk) or str(group.pk),
-                'supersets': list(group.implied_ids.values_list('pk', flat=True)),
-                'disjoints': list(group.disjoint_ids.values_list('pk', flat=True)),
+                'supersets': list(group.implied_ids.ids),
+                'disjoints': list(
+                    group.disjoint_ids.values_list('pk', flat=True)),
             }
             for group in groups
         })
@@ -891,8 +915,9 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
         recorre ``implied_ids`` en vivo, que da la misma clausura sin depender
         de que la memoria se haya invalidado tras cambiar una arista.
         """
-        self.all_implied_ids = type(self).objects.filter(
-            pk__in=self._closure([self], lambda g: g.implied_ids.all()))
+        for group in self:
+            group.all_implied_ids = self.browse(sorted(
+                self._closure([group], lambda g: g.implied_ids)))
 
     @api.depends('implied_by_ids.all_implied_by_ids')
     def _compute_all_implied_by_ids(self):
@@ -901,8 +926,9 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
         ≙ ``_compute_all_implied_by_ids`` (``odoo19c: res_groups.py:261-265``),
         con la misma divergencia de mecanismo que el anterior.
         """
-        self.all_implied_by_ids = type(self).objects.filter(
-            pk__in=self._closure([self], lambda g: g.implied_by_ids.all()))
+        for group in self:
+            group.all_implied_by_ids = self.browse(sorted(
+                self._closure([group], lambda g: g.implied_by_ids)))
 
     @property
     def disjoint_ids(self):
@@ -941,12 +967,13 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
         implying = {}
         for group in self._get_user_type_groups():
             implying.setdefault(group.user_type, set()).update(
-                group.all_implied_by_ids.values_list('pk', flat=True))
+                group.all_implied_by_ids.ids)
         types = sorted(implying)
         # desde el modelo y no desde ``self.user_ids``: el gestor de la
         # relación deja su consulta pegajosa y el ``filter`` siguiente
         # reutilizaría su unión, preguntando por el grupo y no por el tipo
-        members = ResUsers.objects.filter(active=True, group_ids=self)
+        members = ResUsers.objects.filter(active=True,
+                                          group_ids__in=self.ids)
         for index, first in enumerate(types):
             for second in types[index + 1:]:
                 user = (members.filter(group_ids__in=implying[first])
@@ -966,14 +993,15 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
 
         ≙ ``_compute_all_user_ids`` (``odoo19c: base/models/res_groups.py``).
         """
-        implying = self.all_implied_by_ids.values_list('pk', flat=True)
+        implying = self.all_implied_by_ids.ids
         return ResUsers.objects.filter(group_ids__in=list(implying)).distinct()
 
     @property
     def all_users_count(self):
         """Cuántos usuarios lo tienen, implícita o explícitamente.
 
-        ≙ ``_compute_all_users_count`` (``odoo19c: base/models/res_groups.py``).
+        ≙ ``_compute_all_users_count``
+        (``odoo19c: base/models/res_groups.py``).
         """
         return self.all_user_ids.count()
 
@@ -986,9 +1014,9 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
         ``implied_group not in g.all_implied_ids``, es decir, no vuelve a
         declarar una arista que la transitividad ya da.
         """
-        if implied_group.pk in {g.pk for g in self.all_implied_ids}:
-            return
-        self.implied_ids.add(implied_group)
+        groups = self.filtered(
+            lambda group: implied_group.pk not in group.all_implied_ids.ids)
+        groups.write({'implied_ids': [Command.link(implied_group.pk)]})
 
     def _remove_group(self, implied_group):
         """Quita ``implied_group`` de los implicados — ``_remove_group``.
@@ -997,9 +1025,9 @@ class ResGroups(models.CopyMixin, TimeStampedModel):
         declaren directamente, no sólo de éste: si un implicado intermedio
         mantiene la arista, el grupo seguiría implicándolo por transitividad.
         """
-        for group in self.all_implied_ids:
-            if group.implied_ids.filter(pk=implied_group.pk).exists():
-                group.implied_ids.remove(implied_group)
+        groups = self.all_implied_ids.filtered(
+            lambda group: implied_group.pk in group.implied_ids.ids)
+        groups.write({'implied_ids': [Command.unlink(implied_group.pk)]})
 
     #: ≙ ``model_access`` (``odoo19c: res_groups.py:24``), con su
     #: ``copy=True``: duplicar un grupo duplica sus permisos. Se declara aquí,

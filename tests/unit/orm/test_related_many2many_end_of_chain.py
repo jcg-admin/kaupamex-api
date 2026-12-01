@@ -9,7 +9,7 @@ acceso da el gestor relacionado, que no se itera; el equivalente es su
 import pytest
 from django.db.models import Manager, QuerySet
 
-from addons.base.models import IrModelData, ResGroups
+from addons.base.models import IrModelData, ResUsers
 from orm.fields import _end_of_chain
 from tests.factories.product_factory import make_product
 
@@ -17,15 +17,17 @@ pytestmark = pytest.mark.django_db
 
 
 def test_the_end_of_the_chain_reads_the_queryset_of_a_many2many():
-    """``res.groups`` sigue siendo modelo de Django: su ``implied_ids`` es el
-    gestor relacionado y el último eslabón lo lee como ``QuerySet``."""
-    group = IrModelData.objects.get(module='base', name='group_user')
-    record = ResGroups.objects.get(pk=group.res_id)
-    field = ResGroups._meta.get_field('implied_ids')
+    """``res.users`` y ``res.company`` siguen siendo modelos de Django: su
+    ``company_ids`` es el gestor relacionado y el último eslabón lo lee como
+    ``QuerySet``. (Antes el ejemplo era ``res.groups.implied_ids``; desde que
+    ``res.groups`` adopta ``BaseModel`` ese campo ya es un recordset.)"""
+    root = IrModelData.objects.get(module='base', name='user_root')
+    record = ResUsers.objects.get(pk=root.res_id)
+    field = ResUsers._meta.get_field('company_ids')
     value = _end_of_chain(record, field)
     assert isinstance(value, QuerySet)
     assert not isinstance(value, Manager)
-    assert list(value) == list(record.implied_ids.all())
+    assert list(value) == list(record.company_ids.all())
 
 
 def test_the_end_of_the_chain_reads_the_recordset_of_a_base_model():

@@ -36,6 +36,7 @@ from addons.base.models.res_groups import ResGroups
 from addons.base.models.res_users import ResUsers
 from exceptions import AccessError
 from orm.environments import sudo, user_scope
+from orm.commands import related_manager
 
 pytestmark = [pytest.mark.unit]
 
@@ -65,8 +66,8 @@ def chain(db):
     worker = _group('prueba.group_worker', 'Operario')
     lead = _group('prueba.group_lead', 'Mando')
     boss = _group('prueba.group_boss', 'Jefe')
-    lead.implied_ids.add(worker)
-    boss.implied_ids.add(lead)
+    related_manager(lead, 'implied_ids').add(worker)
+    related_manager(boss, 'implied_ids').add(lead)
     return boss, lead, worker
 
 

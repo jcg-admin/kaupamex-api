@@ -88,8 +88,8 @@ def test_the_groups_hang_as_in_the_source():
     user = _ref('purchase.group_purchase_user')
     manager = _ref('purchase.group_purchase_manager')
     privilege = _ref('purchase.res_groups_privilege_purchase')
-    assert _ref('base.group_user') in user.implied_ids.all()
-    assert user in manager.implied_ids.all()
+    assert _ref('base.group_user') in user.implied_ids
+    assert user in manager.implied_ids
     assert user.privilege == privilege == manager.privilege
     assert privilege.category == _ref('base.module_category_supply_chain')
 
@@ -104,7 +104,7 @@ def test_installing_links_the_reminder_group_to_internal_users():
         convert_file('purchase', 'security/purchase_security.xml', {},
                      mode='init')
     assert _ref('purchase.group_send_reminder') in _ref(
-        'base.group_user').implied_ids.all()
+        'base.group_user').implied_ids
 
 
 @needs_source

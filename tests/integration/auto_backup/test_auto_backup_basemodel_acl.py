@@ -75,7 +75,7 @@ def test_the_system_group_implies_the_backup_manager(installed_data):
     manager = groups.get(pk=_ref('auto_backup', 'group_manager'))
     system = groups.get(pk=_ref('base', 'group_system'))
     assert manager.name == 'Manager'
-    assert manager in system.implied_ids.all()
+    assert manager in system.implied_ids
 
 
 def test_the_acl_is_the_reference_csv_with_its_external_ids(installed_data):

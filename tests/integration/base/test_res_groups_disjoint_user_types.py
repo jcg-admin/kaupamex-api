@@ -17,6 +17,8 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
 from addons.base.models.res_groups import ResGroups
+from orm.commands import related_manager
+from orm.environments import env
 
 User = get_user_model()
 
@@ -41,10 +43,10 @@ def _user(login, active=True):
 def test_an_implied_user_type_is_seen_by_the_user_check(user_types):
     internal, portal = user_types
     implies_portal = ResGroups.objects.create(name='Implies portal')
-    implies_portal.implied_ids.add(portal)
+    related_manager(implies_portal, 'implied_ids').add(portal)
     user = _user('implied@kaupamex.mx')
-    internal.user_ids.add(user)
-    implies_portal.user_ids.add(user)
+    related_manager(internal, 'user_ids').add(user)
+    related_manager(implies_portal, 'user_ids').add(user)
     with pytest.raises(ValidationError):
         user._check_disjoint_groups()
 
@@ -52,20 +54,20 @@ def test_an_implied_user_type_is_seen_by_the_user_check(user_types):
 def test_one_user_type_through_implication_passes(user_types):
     internal, _portal = user_types
     implies_internal = ResGroups.objects.create(name='Implies internal')
-    implies_internal.implied_ids.add(internal)
+    related_manager(implies_internal, 'implied_ids').add(internal)
     user = _user('single@kaupamex.mx')
-    internal.user_ids.add(user)
-    implies_internal.user_ids.add(user)
+    related_manager(internal, 'user_ids').add(user)
+    related_manager(implies_internal, 'user_ids').add(user)
     user._check_disjoint_groups()
 
 
 def test_the_group_check_finds_the_user_of_an_untyped_group(user_types):
     internal, portal = user_types
     implies_portal = ResGroups.objects.create(name='Implies portal')
-    implies_portal.implied_ids.add(portal)
+    related_manager(implies_portal, 'implied_ids').add(portal)
     user = _user('member@kaupamex.mx')
-    internal.user_ids.add(user)
-    implies_portal.user_ids.add(user)
+    related_manager(internal, 'user_ids').add(user)
+    related_manager(implies_portal, 'user_ids').add(user)
     with pytest.raises(ValidationError):
         implies_portal._check_user_disjoint_groups()
 
@@ -73,30 +75,37 @@ def test_the_group_check_finds_the_user_of_an_untyped_group(user_types):
 def test_the_group_check_ignores_an_inactive_user(user_types):
     internal, portal = user_types
     implies_portal = ResGroups.objects.create(name='Implies portal')
-    implies_portal.implied_ids.add(portal)
+    related_manager(implies_portal, 'implied_ids').add(portal)
     user = _user('archived@kaupamex.mx', active=False)
-    internal.user_ids.add(user)
-    implies_portal.user_ids.add(user)
+    related_manager(internal, 'user_ids').add(user)
+    related_manager(implies_portal, 'user_ids').add(user)
     implies_portal._check_user_disjoint_groups()
 
 
 def test_the_group_check_passes_without_offender(user_types):
     internal, _portal = user_types
     user = _user('clean@kaupamex.mx')
-    internal.user_ids.add(user)
+    related_manager(internal, 'user_ids').add(user)
     internal._check_user_disjoint_groups()
 
 
 def test_the_graph_mutators_keep_their_private_names(db):
+    # La fuente los prueba como superusuario (``TransactionCase``): escribir
+    # ``res.groups`` exige el permiso de modificación.
+    with env()(su=True):
+        _graph_mutators()
+
+
+def _graph_mutators():
     a = ResGroups.objects.create(name='A')
     b = ResGroups.objects.create(name='B')
     c = ResGroups.objects.create(name='C')
-    c.implied_ids.add(a)
+    related_manager(c, 'implied_ids').add(a)
     b._apply_group(a)
     c._apply_group(a)
-    assert a in b.implied_ids.all() and a in c.implied_ids.all()
+    assert a in b.implied_ids and a in c.implied_ids
     b._remove_group(a)
-    assert a not in b.implied_ids.all()
+    assert a not in b.implied_ids
     publics = ('apply_group', 'remove_group', 'check_user_disjoint_groups')
     for public in publics:
         assert not hasattr(ResGroups, public), public

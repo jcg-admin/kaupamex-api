@@ -32,7 +32,7 @@ def test_set_replaces_the_implied_groups():
         'name': 'Carga con SET',
         'implied_ids': [(6, 0, [_group_user().pk])],
     }])
-    assert list(group.implied_ids.all()) == [_group_user()]
+    assert list(group.implied_ids) == [_group_user()]
 
 
 def test_link_adds_an_implied_group():
@@ -40,7 +40,7 @@ def test_link_adds_an_implied_group():
         'name': 'Carga con LINK',
         'implied_ids': [(4, _group_user().pk)],
     }])
-    assert list(group.implied_ids.all()) == [_group_user()]
+    assert list(group.implied_ids) == [_group_user()]
 
 
 def test_a_plain_id_list_is_a_set():
@@ -48,7 +48,7 @@ def test_a_plain_id_list_is_a_set():
         'name': 'Carga con lista',
         'implied_ids': [_group_user().pk],
     }])
-    assert list(group.implied_ids.all()) == [_group_user()]
+    assert list(group.implied_ids) == [_group_user()]
 
 
 def _group_system():
@@ -64,8 +64,8 @@ def test_link_on_the_reverse_side_adds_the_implying_group():
         'name': 'Carga con LINK inverso',
         'implied_by_ids': [(4, _group_system().pk, 0)],
     }])
-    assert list(group.implied_by_ids.all()) == [_group_system()]
-    assert group in _group_system().implied_ids.all()
+    assert list(group.implied_by_ids) == [_group_system()]
+    assert group in _group_system().implied_ids
 
 
 def test_the_reverse_side_is_written_on_an_existing_record():
@@ -73,4 +73,4 @@ def test_the_reverse_side_is_written_on_an_existing_record():
     group._load_records_write({
         'implied_by_ids': [(4, _group_system().pk, 0)],
     })
-    assert list(group.implied_by_ids.all()) == [_group_system()]
+    assert list(group.implied_by_ids) == [_group_system()]

@@ -39,6 +39,7 @@ from addons.authz_totp_mail.models.res_users import (
 from addons.base.models.res_groups import ResGroups
 from addons.base.models.res_users import ResUsers
 from orm.environments import env
+from orm.commands import related_manager
 
 pytestmark = pytest.mark.django_db
 
@@ -121,7 +122,7 @@ def test_employee_required_policy_only_reaches_internal_users(user):
     internal = ResGroups.objects.create(
         name='Empleados', user_type=ResGroups.USER_TYPE_INTERNAL
     )
-    internal.user_ids.add(user)
+    related_manager(internal, 'user_ids').add(user)
     assert user._mfa_type() == 'totp_mail'
 
 

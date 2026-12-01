@@ -955,7 +955,7 @@ class IrActionsReport(IrActionsBase, models.BaseModel, TimeStampedModel):
         applicable = []
         for report in cls.objects.filter(
                 model=registry.identity_for_key(model_name)):
-            declared = set(report.group_ids.values_list('pk', flat=True))
+            declared = set(report.group_ids.ids)
             if not declared or (declared & group_ids):
                 applicable.append(report)
         return applicable

@@ -11,6 +11,7 @@ from django.contrib.auth import get_user_model
 
 from addons.base.models.ir_model import IrModelData
 from addons.base.models.res_groups import ResGroups
+from orm.commands import related_manager
 
 User = get_user_model()
 
@@ -40,20 +41,20 @@ class TestUserTypeAxis:
     def test_interno(self, grupos):
         interno, _p, _pu = grupos
         u = _user('empleado@kaupamex.mx')
-        interno.user_ids.add(u)
+        related_manager(interno, 'user_ids').add(u)
         assert u._is_internal() is True
         assert u._is_portal() is False
         # ``share`` sigue la regla literal de la fuente, ``base.group_user``
         # en la clausura, no el tipo del grupo (``res_users.py:459-464``).
         assert u.share is True
-        ResGroups.objects.get(pk=IrModelData._xmlid_to_res_id(
-            'base.group_user', raise_if_not_found=True)).user_ids.add(u)
+        related_manager(ResGroups.objects.get(pk=IrModelData._xmlid_to_res_id(
+            'base.group_user', raise_if_not_found=True)), 'user_ids').add(u)
         assert u.share is False
 
     def test_portal(self, grupos):
         _i, portal, _pu = grupos
         u = _user('cliente@kaupamex.mx')
-        portal.user_ids.add(u)
+        related_manager(portal, 'user_ids').add(u)
         assert u._is_portal() is True
         assert u._is_internal() is False
         assert u.share is True
@@ -61,7 +62,7 @@ class TestUserTypeAxis:
     def test_public(self, grupos):
         _i, _p, public = grupos
         u = _user('anon@kaupamex.mx')
-        public.user_ids.add(u)
+        related_manager(public, 'user_ids').add(u)
         assert u._is_public() is True
         assert u.share is True
 

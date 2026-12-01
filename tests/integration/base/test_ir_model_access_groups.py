@@ -73,6 +73,7 @@ from django.contrib.auth import get_user_model
 from addons.base.models.ir_model import IrModel, IrModelAccess
 from addons.base.models.res_groups import ResGroups
 from orm import registry
+from orm.commands import related_manager
 
 pytestmark = pytest.mark.integration
 
@@ -167,7 +168,7 @@ class TestTheExpressionAnswersMembership:
     def test_an_implied_group_also_matches(self, db):
         parent = ResGroups.objects.create(name='padre con acceso')
         child = ResGroups.objects.create(name='hijo que lo implica')
-        child.implied_ids.add(parent)
+        related_manager(child, 'implied_ids').add(parent)
         _acl('read', group=parent)
         who = _user('grupos.implicado@kaupamex.mx')
         who.group_ids.add(child)
@@ -187,7 +188,7 @@ class TestTheGroupDefinitions:
     def test_the_graph_carries_the_implication_as_a_superset(self, db):
         parent = ResGroups.objects.create(name='conjunto mayor')
         child = ResGroups.objects.create(name='conjunto menor')
-        child.implied_ids.add(parent)
+        related_manager(child, 'implied_ids').add(parent)
 
         definitions = ResGroups._get_group_definitions()
         assert parent.pk in definitions.get_superset_ids([child.pk])

@@ -2266,7 +2266,7 @@ class IrActionsServer(IrActionsBase, models.BaseModel, TimeStampedModel):
         su_self = self.sudo()
         user = get_current_user()
         login = getattr(user, 'login', None)
-        action_groups = set(su_self.group_ids.values_list('pk', flat=True))
+        action_groups = set(su_self.group_ids.ids)
         if action_groups:
             user_groups = (
                 {getattr(group, 'pk', group) for group in user.all_group_ids}
@@ -2999,8 +2999,7 @@ class IrActionsServer(IrActionsBase, models.BaseModel, TimeStampedModel):
             if parent_id := vals.get('parent_id'):
                 parent = env()[cls._name].browse(parent_id)
                 vals['model_id'] = parent.model_id.id
-                vals['group_ids'] = list(
-                    parent.group_ids.values_list('pk', flat=True))
+                vals['group_ids'] = list(parent.group_ids.ids)
         actions = super().create(vals_list)
 
         history_vals = []

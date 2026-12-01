@@ -338,7 +338,7 @@ class TestMultiCurrencyGroup:
         if not multi_id or not user_id:
             pytest.skip('la siembra no dejó los dos xmlid')
         group_user = ResGroups.objects.get(pk=user_id)
-        assert group_user.implied_ids.filter(pk=multi_id).exists()
+        assert multi_id in group_user.implied_ids.ids
 
     def test_deactivating_down_to_one_removes_it(self, db):
         """El otro lado, y el que hace que el toggle no sea un ``activate``.
@@ -353,7 +353,7 @@ class TestMultiCurrencyGroup:
         ResCurrency.objects.update(active=False)
         env()['res.currency'].sudo()._toggle_group_multi_currency()
         group_user = ResGroups.objects.get(pk=user_id)
-        assert not group_user.implied_ids.filter(pk=multi_id).exists()
+        assert multi_id not in group_user.implied_ids.ids
 
 
 class TestCompanyCurrencyStaysActive:

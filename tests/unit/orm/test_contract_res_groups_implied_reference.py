@@ -7,7 +7,7 @@ A. La referencia corre el mismo escenario en
 265``), buscables (``:245-251``), y ``all_group_ids`` del usuario es la
 clausura de sus grupos (``res_users.py:258,449``).
 
-``res.groups`` y ``res.users`` no derivan aquí de ``BaseModel``: la
+``res.users`` no deriva aquí de ``BaseModel`` (``res.groups`` sí): la
 búsqueda por dominio se hace con ``orm.domains.to_q``, que traduce el mismo
 dominio que ``search`` de la fuente.
 
@@ -19,6 +19,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.db import transaction
 
+from orm.commands import related_manager
 from orm.domains import to_q
 from orm.environments import sudo, user_scope
 from orm.registry import MODELS_BY_NAME
@@ -37,9 +38,9 @@ def _seed():
     Groups = MODELS_BY_NAME['res.groups']
     c = Groups.objects.create(name='impl-C')
     b = Groups.objects.create(name='impl-B')
-    b.implied_ids.set([c])
+    related_manager(b, 'implied_ids').set([c])
     a = Groups.objects.create(name='impl-A')
-    a.implied_ids.set([b])
+    related_manager(a, 'implied_ids').set([b])
     d = Groups.objects.create(name='impl-D')
     user = get_user_model().objects.create_user(
         login='impl-user', password=None, name='impl-user')
@@ -62,7 +63,7 @@ def _scenarios(ids):
         return Users.objects.get(pk=ids['user'])
 
     def cut():
-        group('B').implied_ids.clear()
+        related_manager(group('B'), 'implied_ids').clear()
         return {'A': _names(group('A').all_implied_ids),
                 'user': _names(user().all_group_ids)}
 
