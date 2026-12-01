@@ -82,7 +82,10 @@ Se miden con el subconjunto derivado; las que aparezcan se corrigen en la unidad
 5. `unlink` con la cascada de `_force_unlink` y el vaciado de `templates`.
 6. `copy_data` con el sufijo de `key`.
 7. `default_view` con `@api.model` y `_get_default_view_domain`.
-8. `inheriting_views` pasa a `_get_inheriting_views`.
+8. `inheriting_views` pasa a `_get_inheriting_views` (≙
+   `IrUiView._get_inheriting_views` (`:724`)), y `_get_hierarchy`, su único
+   llamador, lo invoca con ese nombre; la combinación que lo usa la mide
+   `tests/integration/base/test_ir_ui_view_combine.py`.
 9. Los recorridos de `inherit_id` y los inversos de la sección anterior pasan a
    la forma de recordset.
 
