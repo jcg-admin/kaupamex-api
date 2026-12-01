@@ -15,8 +15,18 @@ from addons.base.models.ir_ui_view import (
     MODE_PRIMARY,
     IrUiView,
 )
+from orm.environments import env
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def superuser():
+    """Como la fuente (``TransactionCase``): el superusuario. Desde que
+    ``ir.ui.view`` es ``BaseModel``, recorrer ``inherit_id`` comprueba el
+    permiso de lectura, y estas pruebas miden la combinación."""
+    with env()(su=True):
+        yield
 
 
 def make_view(

@@ -323,7 +323,7 @@ class WebsiteViewInfo(TimeStampedModel):
             and self.visibility != 'restricted_group'
             and self.view_id
         ):
-            self.view.groups.clear()
+            models.related_manager(self.view, 'groups').clear()
         self._visibility_loaded = self.visibility
         return result
 
@@ -409,7 +409,8 @@ def _compute_first_page_id(self):
     La primera ``website.page`` que usa esta vista, o ``None``. Divergencia
     **D-2**: devuelve el valor en vez de asignarlo sobre el recordset.
     """
-    self.first_page_id = value = self.page_ids.order_by('pk').first()
+    pages = self.page_ids.sorted('id')
+    self.first_page_id = value = pages[0] if pages else None
     return value
 
 
@@ -426,7 +427,7 @@ def get_view_hierarchy(self):
     el contexto no hace falta.
     """
     top_level_view = self
-    while top_level_view.inherit_id is not None:
+    while top_level_view.inherit_id:
         top_level_view = top_level_view.inherit_id
     sibling_views = list(
         type(self)
@@ -450,7 +451,7 @@ def _build_hierarchy_datastructure(self):
     """
     inherit_children = [
         child._build_hierarchy_datastructure()
-        for child in self.inherit_children_ids.all()
+        for child in self.inherit_children_ids
     ]
     info = _info_of(self)
     website = info.website if info else None
@@ -752,9 +753,10 @@ def _visibility_password_property(self):
 #   ``_get_inheriting_views_domain`` (``:318-328``):
 #     BLOQUEADO por ``ir.ui.view._get_inheriting_views_domain``.
 #   ``_get_inheriting_views`` (``:329-337``):
-#     BLOQUEADO por ``ir.ui.view._get_inheriting_views`` — ``base`` trae
-#     ``inheriting_views``, que resuelve el árbol de una vista dada y **no** es
-#     el mismo símbolo (otra firma, otro consumidor).
+#     BLOQUEADO por ``ir.ui.view._get_inheriting_views_domain`` — ``base``
+#     ya porta ``_get_inheriting_views``, pero sin el dominio de la fuente
+#     (``odoo19c: odoo/addons/base/models/ir_ui_view.py:707-714``), que es
+#     donde esta extensión filtra por sitio web y por ``active``.
 #   ``_get_template_minimal_cache_keys`` (``:366-368``):
 #     BLOQUEADO por ``ir.ui.view._get_template_minimal_cache_keys``.
 #   ``render_public_asset`` (``:437-445``):

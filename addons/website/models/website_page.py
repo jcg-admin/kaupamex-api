@@ -519,8 +519,8 @@ class WebsitePage(
         views_to_delete = [
             page.view for page in self
             if page.view_id
-            and not page.view.page_ids.exclude(pk__in=self.ids).exists()
-            and not page.view.inherit_children_ids.exists()
+            and not (page.view.page_ids - self)
+            and not page.view.inherit_children_ids
         ]
         cascaded = {page.id for page in self
                     if page.view_id in {view.pk for view in views_to_delete}}
@@ -755,8 +755,10 @@ class WebsitePage(
         return results[:limit], len(results)
 
     # ``action_page_debug_view`` (``:302-308``): BLOQUEADO por
-    # ``ir.actions.act_window`` — la acción de ventana y el ``env.ref`` del
-    # formulario se resuelven por external ID (#467).
+    # ``website.view_view_form_extend`` — la acción abre ese formulario por
+    # external ID (``odoo19c:
+    # addons/website/views/website_pages_views.xml:201``) y este árbol no
+    # carga las vistas de formulario del backend.
 
     # ── caché de respuesta (la familia, ``:314-485``) ───────────────────────
     #

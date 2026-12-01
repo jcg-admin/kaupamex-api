@@ -522,7 +522,7 @@ def _view_get_inherited_children(self, view):
     tiene ese contexto; los dos viajan como argumentos del recorrido, que es
     lo que :func:`_views_get` hace explícito.
     """
-    return list(view.inherit_children_ids.all())
+    return list(view.inherit_children_ids)
 
 
 def _views_get(self, view_id, get_children=True, bundles=False, root=True,

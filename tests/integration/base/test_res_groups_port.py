@@ -69,6 +69,7 @@ from addons.base.models.res_groups import ResGroups
 from tests.conftest import matching_by_search_method
 from addons.base.models.res_groups_privilege import ResGroupsPrivilege
 from exceptions import UserError
+from orm.commands import related_manager
 from orm.environments import sudo
 
 pytestmark = pytest.mark.integration
@@ -386,7 +387,7 @@ class TestInheritedViewGroups:
         extension = view_model.objects.create(
             name='ext 204', model='res.partner', arch_db='<form/>',
             inherit_id=base_view, mode='extension')
-        extension.groups.add(group)
+        related_manager(extension, 'groups').add(group)
         with pytest.raises(ValidationError):
             group._check_inherited_view_groups()
 
@@ -395,5 +396,5 @@ class TestInheritedViewGroups:
         group = ResGroups.objects.create(name='De la vista primaria 204')
         primary = view_model.objects.create(
             name='primaria 204', model='res.partner', arch_db='<form/>')
-        primary.groups.add(group)
+        related_manager(primary, 'groups').add(group)
         group._check_inherited_view_groups()

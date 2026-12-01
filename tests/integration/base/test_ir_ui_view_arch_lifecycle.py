@@ -52,8 +52,16 @@ from addons.base.models.ir_ui_view import (
     RESET_SOFT,
     ResetViewArchWizard,
 )
+from orm.environments import env
 
 pytestmark = pytest.mark.integration
+
+
+def _views():
+    """``default_view`` es ``@api.model``, como la fuente (``:688``): se
+    llama sobre el modelo del entorno, como superusuario."""
+    return env()['ir.ui.view'].sudo()
+
 
 FORM = '<form><field name="name"/></form>'
 FORM_V2 = '<form><field name="name"/><field name="login"/></form>'
@@ -212,13 +220,13 @@ class TestDefaultView:
     def test_the_primary_with_the_lowest_priority_wins(self, db):
         _view(name='alta', priority=20)
         baja = _view(name='baja', priority=1)
-        assert IrUiView.default_view('res.partner', 'form') == baja.pk
+        assert _views().default_view('res.partner', 'form') == baja.pk
 
     def test_an_extension_view_is_never_the_default(self, db):
         """CONTROL del filtro ``mode='primary'``."""
         padre = _view(name='primaria', priority=20)
         _view(name='extension', priority=1, mode='extension', inherit_id=padre)
-        assert IrUiView.default_view('res.partner', 'form') == padre.pk
+        assert _views().default_view('res.partner', 'form') == padre.pk
 
     def test_without_any_view_there_is_no_default(self, db):
-        assert IrUiView.default_view('res.partner', 'form') is None
+        assert _views().default_view('res.partner', 'form') is False

@@ -172,16 +172,19 @@ Consecuencias declaradas:
 
 import collections
 import logging
+import re
+import uuid
 
 from lxml import etree
 
+import api
 import fields
 import models
 from orm import registry
 from django.apps import apps
 from django.core.exceptions import ValidationError
-from exceptions import MissingError
-from orm.environments import get_context
+from exceptions import MissingError, UserError
+from orm.environments import env, get_context
 from tools.template_inheritance import apply_inheritance_specs
 
 from addons.base.models.res_groups import ResGroups
@@ -268,7 +271,7 @@ RESET_MODE_CHOICES = [
 ]
 
 
-class IrUiView(models.DefaultGetMixin, TimeStampedModel):
+class IrUiView(models.BaseModel, TimeStampedModel):
     """``ir.ui.view`` — una vista y su lugar en el árbol de herencia."""
 
     _name = 'ir.ui.view'
@@ -421,53 +424,183 @@ class IrUiView(models.DefaultGetMixin, TimeStampedModel):
             ),
         ]
 
+    @api.constrains('groups', 'inherit_id', 'mode')
     def _check_groups(self):
         """Una vista heredada no declara grupos en el registro.
 
-        ≙ ``_check_groups`` (``odoo19c: ir_ui_view.py:537-543``), su
-        ``@api.constrains('group_ids')`` — que aquí es el campo ``groups``,
-        el nombre que este árbol le dio al M2M. Los grupos de una vista **de
-        extensión** van dentro del propio arch, en el atributo ``groups=`` del
-        nodo: declararlos en el registro los aplicaría a la vista entera, no al
-        fragmento que la extensión aporta, que es lo contrario de lo que quien
-        los escribe pretende.
+        ≙ ``_check_groups`` (``odoo19c: ir_ui_view.py:537-543``). ``groups``
+        es el nombre que este árbol le dio al ``group_ids`` de la fuente
+        (sucesor ``ir-ui-view-key-null-group-ids-schema-0397``). Los grupos de
+        una vista **de extensión** van dentro del propio arch, en el atributo
+        ``groups=`` del nodo: declararlos en el registro los aplicaría a la
+        vista entera, no al fragmento que la extensión aporta.
 
-        DIVERGENCIA DE ENLACE, la del archivo: allá es un ``@api.constrains``
-        que el ORM dispara al escribir; aquí lo llama
-        ``ResGroups._check_inherited_view_groups`` —su otro llamador en la
-        fuente— y se puede invocar a mano.
+        Lo dispara el ORM al escribir, y lo llama también
+        ``ResGroups._check_inherited_view_groups`` por fila, su otro llamador
+        en la fuente.
         """
-        if (
-            self.groups.exists()
-            and self.inherit_id_id
-            and self.mode != 'primary'
-        ):
-            raise ValidationError(
-                "Una vista heredada no puede declarar 'groups' en el registro."
-                " Use el atributo 'groups' dentro de la definición de la"
-                " vista."
-            )
+        for view in self:
+            if (view.groups.exists()
+                    and view.inherit_id
+                    and view.mode != 'primary'):
+                raise ValidationError(self.env._(
+                    "Inherited view cannot have '%(attr)s' defined on the "
+                    "record. Use '%(attr)s' attributes inside the view "
+                    "definition", attr='groups'))
+
+    @api.constrains('inherit_id')
+    def _check_000_inheritance(self):
+        """≙ ``_check_000_inheritance`` (``:545-550``): no se admiten
+        herencias recursivas. El nombre la ordena antes que las demás
+        restricciones, para que la combinación no entre en un bucle."""
+        if self._has_cycle('inherit_id'):
+            raise ValidationError(self.env._(
+                'You cannot create recursive inherited views.'))
+
+    def _compute_defaults(self, values):
+        """≙ ``_compute_defaults`` (``:562-568``): el ``mode`` por defecto
+        sigue a ``inherit_id``, salvo que la vista ya herede de otra."""
+        if 'inherit_id' in values:
+            if (not values['inherit_id']
+                    or all(not view.inherit_id for view in self)):
+                values.setdefault('mode', MODE_EXTENSION
+                                  if values['inherit_id'] else MODE_PRIMARY)
+        return values
+
+    def _validate_xml_encoding(self, text):
+        """≙ ``_validate_xml_encoding`` (``:585-590``)."""
+        if isinstance(text, str) and re.search(
+                r'<\?xml[^>]*encoding=.*?\?>', text, re.IGNORECASE):
+            raise UserError(self.env._(
+                "Unicode strings with encoding declaration are not supported "
+                "in XML.\nRemove the encoding declaration."))
+
+    @api.model_create_multi
+    @classmethod
+    def create(cls, vals_list):
+        """≙ ``create`` (``:592-642``).
+
+        Infiere ``type`` de ``inherit_id`` o del nodo raíz del arch, genera la
+        ``key`` de una plantilla, el ``name`` por defecto y ``arch_prev``, y
+        vacía la familia ``templates`` antes de crear.
+
+        Divergencias declaradas: ``arch`` y ``arch_base`` no son campos aquí
+        (sucesor ``ir-ui-view-arch-compute-fields-0397``), así que una clave
+        ``arch``/``arch_base`` se valida (``_validate_xml_encoding``, que la
+        fuente corre en sus inversos) y se guarda en ``arch_db``; el valor
+        ``qweb`` es ``template`` (el módulo lo declara); ``arch_fs`` no se
+        deriva de ``install_filename`` porque ``get_resource_from_path`` no se
+        porta (``src/modules/module.py``); y ``_check_xml`` queda con su
+        sucesor ``ir-ui-view-check-xml-validation-0397``.
+        """
+        model = env()[cls._name]
+        valid_types = [value for value, _label in VIEW_TYPE_CHOICES]
+        for values in vals_list:
+            if 'arch_db' in values and not values['arch_db']:
+                del values['arch_db']
+            for name in ('arch', 'arch_base'):
+                if name in values:
+                    model._validate_xml_encoding(values[name])
+            if not values.get('type'):
+                if values.get('inherit_id'):
+                    values['type'] = model.browse(values['inherit_id']).type
+                else:
+                    try:
+                        source = (values.get('arch') or values.get('arch_base')
+                                  or values.get('arch_db'))
+                        if not source:
+                            raise ValidationError(model.env._(
+                                'Missing view architecture.'))
+                        values['type'] = etree.fromstring(source).tag
+                        if values['type'] not in valid_types:
+                            raise ValidationError(model.env._(
+                                "Invalid view type: '%(view_type)s'.\n"
+                                "You might have used an invalid starting tag "
+                                "in the architecture.\nAllowed types are: "
+                                "%(valid_types)s",
+                                view_type=values['type'],
+                                valid_types=', '.join(valid_types)))
+                    except (etree.ParseError, ValueError, TypeError):
+                        # silent OK because the source defers a malformed
+                        # arch to ``_check_xml`` (``:616-620``), whose port is
+                        # ir-ui-view-check-xml-validation-0397.
+                        pass
+            if (not values.get('key')
+                    and values.get('type') == VIEW_TYPE_TEMPLATE):
+                values['key'] = 'gen_key.%s' % str(uuid.uuid4())[:6]
+            if not values.get('name'):
+                values['name'] = '%s %s' % (values.get('model'),
+                                            values.get('type'))
+            values['arch_prev'] = (values.get('arch_base')
+                                   or values.get('arch_db')
+                                   or values.get('arch') or '')
+            for name in ('arch', 'arch_base'):
+                if name in values:
+                    values['arch_db'] = values.pop(name)
+                    if 'install_filename' in model.env.context:
+                        values['arch_updated'] = False
+            values.update(model._compute_defaults(values))
+        model.env.registry.clear_cache('templates')
+        return super().create(vals_list)
+
+    def write(self, vals):
+        """≙ ``write`` (``:644-666``).
+
+        Marca ``arch_updated`` cuando una persona escribe el arch, borra las
+        personalizaciones de ``ir.ui.view.custom`` (*"otherwise not all users
+        would see the updated views"*), vacía ``templates`` y guarda
+        ``arch_prev`` salvo con ``no_save_prev``. Aquí el arch escrito es
+        ``arch_db`` (no hay ``arch``/``arch_base``), así que es él quien marca
+        ``arch_updated``. ``_check_xml`` queda con su sucesor.
+        """
+        vals = dict(vals)
+        for name in ('arch', 'arch_base'):
+            if name in vals:
+                self._validate_xml_encoding(vals[name])
+                vals['arch_db'] = vals.pop(name)
+        if ('arch_updated' not in vals and 'arch_db' in vals
+                and 'install_filename' not in self.env.context):
+            vals['arch_updated'] = True
+        custom_views = self.env['ir.ui.view.custom'].sudo().search(
+            [('ref_id', 'in', self.ids)])
+        if custom_views:
+            custom_views.unlink()
+        self.env.registry.clear_cache('templates')
+        if 'arch_db' in vals and not self.env.context.get('no_save_prev'):
+            vals['arch_prev'] = self.arch_db
+        writer = super(IrUiView, self.with_context(_ir_ui_view_writing=True))
+        return writer.write(self._compute_defaults(vals))
+
+    def unlink(self):
+        """≙ ``unlink`` (``:668-673``): con ``_force_unlink`` emula la
+        cascada sobre las hijas; vacía ``templates``."""
+        if (self.env.context.get('_force_unlink', False)
+                and self.inherit_children_ids):
+            self.inherit_children_ids.unlink()
+        self.env.registry.clear_cache('templates')
+        return super().unlink()
+
+    def copy_data(self, default=None):
+        """≙ ``copy_data`` (``:678-685``): la copia lleva una ``key``
+        propia."""
+        has_default_without_key = default and 'key' not in default
+        default = dict(default or {})
+        vals_list = super().copy_data(default=default)
+        for view, vals in zip(self, vals_list):
+            if view.key and has_default_without_key:
+                vals['key'] = default.get(
+                    'key', view.key + '_%s' % str(uuid.uuid4())[:6])
+        return vals_list
 
     def __str__(self):
         return self.name
 
     def clean(self):
-        """``_check_000_inheritance`` — no se admiten herencias recursivas.
-
-        La fuente comenta que este chequeo va **antes** que los demás para no
-        entrar en bucle infinito al combinar; aquí el orden lo da que sea lo
-        primero de ``clean``.
-        """
+        """La validación de formulario de Django corre la restricción de la
+        fuente, ``_check_000_inheritance``."""
         super().clean()
-        seen = set()
-        node = self.inherit_id
-        while node is not None:
-            if node.pk == self.pk or node.pk in seen:
-                raise ValidationError(
-                    'No se pueden crear vistas heredadas recursivas.'
-                )
-            seen.add(node.pk)
-            node = node.inherit_id
+        if self.pk:
+            self._check_000_inheritance()
 
     def save(self, *args, from_file=False, save_prev=True, **kwargs):
         """≙ ``create:626`` + ``write:640-658`` — el ciclo de vida del arch.
@@ -502,6 +635,11 @@ class IrUiView(models.DefaultGetMixin, TimeStampedModel):
         no se porta, ver el docstring del modulo—, asi que la copia se toma de
         el.
         """
+        if (models.ORM_CREATE_INSERTING.get()
+                or self.env.context.get('_ir_ui_view_writing')):
+            # Dentro de ``create`` o ``write`` el cuerpo de la fuente ya lo
+            # hizo: la puerta sólo guarda.
+            return super().save(*args, **kwargs)
         is_new = self.pk is None
         previous = None
         if not is_new:
@@ -562,28 +700,21 @@ class IrUiView(models.DefaultGetMixin, TimeStampedModel):
         self.save(save_prev=False, from_file=(mode == RESET_HARD))
         return True
 
-    @classmethod
-    def default_view(cls, model, view_type):
-        """≙ ``default_view`` — la primaria de menor prioridad del par.
+    @api.model
+    def default_view(self, model, view_type):
+        """≙ ``default_view`` (``:688-698``): *"Fetches the default view for
+        the provided (model, view_type) pair: primary view with the lowest
+        priority"*. Devuelve el ``id``, o ``False`` si no hay ninguna."""
+        return self.search(self._get_default_view_domain(model, view_type),
+                           limit=1).id
 
-        Su docstring de la fuente, verbatim: *"Fetches the default view for the
-        provided (model, view_type) pair: primary view with the lowest
-        priority"*.
-
-        El filtro ``mode='primary'`` de ``_get_default_view_domain`` es lo que
-        hace la funcion: sin el, una vista de **extension** con prioridad menor
-        ganaria, y una extension no es una pantalla — es un parche sobre otra.
-
-        Devuelve el ``pk``, o ``None`` si no hay ninguna. La fuente devuelve
-        ``False``; aqui el ausente de una consulta es ``None``, que es lo que
-        el resto del arbol comprueba.
-        """
-        return (
-            cls.objects.filter(model=model, type=view_type, mode=MODE_PRIMARY)
-            .order_by('priority', 'name', 'id')
-            .values_list('pk', flat=True)
-            .first()
-        )
+    @api.model
+    def _get_default_view_domain(self, model, view_type):
+        """≙ ``_get_default_view_domain`` (``:700-702``). Sin el filtro
+        ``mode='primary'`` una extensión de prioridad menor ganaría, y una
+        extensión no es una pantalla."""
+        return models.Domain([('model', '=', model), ('type', '=', view_type),
+                              ('mode', '=', MODE_PRIMARY)])
 
     @property
     def root_view(self):
@@ -593,11 +724,11 @@ class IrUiView(models.DefaultGetMixin, TimeStampedModel):
         Devuelve ``self`` si ya es primaria.
         """
         node = self
-        while node.mode == MODE_EXTENSION and node.inherit_id is not None:
+        while node.mode == MODE_EXTENSION and node.inherit_id:
             node = node.inherit_id
         return node
 
-    def inheriting_views(self, include_inactive=False):
+    def _get_inheriting_views(self, include_inactive=False):
         """``_get_inheriting_views`` — las vistas que extienden a ésta.
 
         Recorrido transitivo, **ordenado por ``priority`` y luego ``id``** —
@@ -659,11 +790,11 @@ class IrUiView(models.DefaultGetMixin, TimeStampedModel):
 
         Réplica de ``get_hierarchy`` (fuente ``:1086-1092``) sin la parte de
         upgrade: se recorren las heredantes activas (misma condición de
-        modelo que ``inheriting_views``) y una hija **primaria** corta la
+        modelo que ``_get_inheriting_views``) y una hija **primaria** corta la
         rama — sus parches se aplican al resolverla a ella, no al padre.
         """
         hierarchy = collections.defaultdict(list)
-        for view in self.inheriting_views():
+        for view in self._get_inheriting_views():
             hierarchy[view.inherit_id_id].append(view)
         return hierarchy
 

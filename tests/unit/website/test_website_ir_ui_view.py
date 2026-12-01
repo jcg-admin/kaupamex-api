@@ -44,7 +44,8 @@ from addons.website.models.ir_ui_view import (
 from addons.website.models.website import Website
 from addons.website.models.website_page import WebsitePage
 from exceptions import AccessError
-from orm.environments import context_scope, sudo
+from orm.commands import related_manager
+from orm.environments import context_scope, env, sudo
 
 #: Los 12 métodos que #565 porta, en el orden en que la fuente los declara.
 PORTED_METHODS = [
@@ -115,6 +116,15 @@ PROVIDED_BY_HTML_EDITOR = frozenset(
     ]
 )
 
+#: Los cuatro que **``base`` declara en la fuente** sobre ``ir.ui.view``
+#: (``odoo19c: odoo/addons/base/models/ir_ui_view.py:593,644,668,724``) y que
+#: la adopción de ``BaseModel`` portó. ``website`` los extiende —su tramo
+#: sigue bloqueado— pero el nombre lo pone ``base``.
+BASE_PROVIDER = 'addons.base.models.ir_ui_view'
+PROVIDED_BY_BASE = frozenset(
+    ['create', 'write', 'unlink', '_get_inheriting_views']
+)
+
 
 def defining_modules(owner, name):
     """Los módulos que definen cada eslabón instalado bajo ``name``.
@@ -143,6 +153,8 @@ def foreign_providers(name, modules):
     permitted = (
         {HTML_EDITOR_PROVIDER} if name in PROVIDED_BY_HTML_EDITOR else set()
     )
+    if name in PROVIDED_BY_BASE:
+        permitted.add(BASE_PROVIDER)
     return [
         m
         for m in modules
@@ -431,7 +443,7 @@ class TestVisibilityInvariant:
     def test_leaving_restricted_group_clears_the_view_groups(self):
         view = _make_view()
         group = ResGroups.objects.create(name='Grupo 565')
-        view.groups.add(group)
+        related_manager(view, 'groups').add(group)
         info = WebsiteViewInfo.objects.create(
             view=view, visibility='restricted_group'
         )
@@ -443,7 +455,8 @@ class TestVisibilityInvariant:
 
     def test_restricted_group_keeps_the_view_groups(self):
         view = _make_view()
-        view.groups.add(ResGroups.objects.create(name='Grupo 565 bis'))
+        related_manager(view, 'groups').add(
+            ResGroups.objects.create(name='Grupo 565 bis'))
         info = WebsiteViewInfo.objects.create(view=view)
         info.visibility = 'restricted_group'
         info.save()
@@ -453,6 +466,14 @@ class TestVisibilityInvariant:
 @pytest.mark.django_db
 class TestHandleVisibility:
     """``_handle_visibility`` — el 403 del control de acceso de la fuente."""
+
+    @pytest.fixture(autouse=True)
+    def superuser(self):
+        """Como la fuente (``TransactionCase``): el superusuario. Desde que
+        ``ir.ui.view`` es ``BaseModel``, leer su ``inherit_id`` comprueba el
+        permiso, y estas pruebas no miden el permiso."""
+        with env()(su=True):
+            yield
 
     def test_a_public_view_is_served(self):
         view = _make_view()
@@ -518,6 +539,14 @@ class TestFilterDuplicate:
 @pytest.mark.django_db
 class TestHierarchyAndFirstPage:
     """El árbol de herencia y la primera página de la vista."""
+
+    @pytest.fixture(autouse=True)
+    def superuser(self):
+        """Como la fuente (``TransactionCase``): el superusuario. Desde que
+        ``ir.ui.view`` es ``BaseModel``, leer su ``inherit_id`` comprueba el
+        permiso, y estas pruebas no miden el permiso."""
+        with env()(su=True):
+            yield
 
     def test_the_hierarchy_climbs_to_the_root(self):
         root = _make_view(key='website.raiz-565')
