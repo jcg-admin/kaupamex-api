@@ -68,6 +68,60 @@ a `write` con `Command`:
 
 El subconjunto derivado mide qué más aparece; lo que aparezca se corrige aquí.
 
+## Medido en el subconjunto derivado (después del diseño)
+
+Tres ejecuciones del subconjunto destaparon consumidores que la sección
+anterior no listaba. Cada uno se corrige aquí, con la forma de la fuente:
+
+- `res_users.py` lee `all_group_ids` (un `Many2many` calculado hacia
+  `res.groups`) en `_compute_share`, `_get_group_ids` y
+  `_check_disjoint_groups` con métodos de `QuerySet`: pasan a `.ids` y al
+  recorrido del recordset.
+- **El acceso**. Leer un campo de un grupo ahora comprueba `check_access`. La
+  fuente lo evita en tres sitios sin escribirlo, porque su entorno ya va en
+  `sudo`, y el puerto lo hace explícito:
+  - `env.user` es el usuario en `sudo`
+    (`odoo19c: odoo/orm/environments.py:208-213`): `_check_expiration_date`
+    lee `api_key_duration` sobre `actor.all_group_ids.sudo()`;
+  - `_get_user_type_groups` devuelve `self.sudo().browse(...)` (`:287`): el
+    puerto devuelve el recordset en `sudo`, y `_check_disjoint_groups` de
+    `res.users` intersecta con él como `user.all_group_ids &
+    user_type_groups` (`res_users.py:540-543`);
+  - `_activate_group_multi_currency` y `_deactivate_group_multi_currency`
+    llaman a `group_user.sudo()._apply_group(...)`
+    (`res_currency.py:94-106`): el puerto recupera ese `sudo()`.
+- `test_related_many2many_end_of_chain` usaba `res.groups.implied_ids` como
+  ejemplo de `Many2many` de Django; pasa a `res.users.company_ids`.
+
+Las pruebas que la fuente corre como superusuario (`TransactionCase`) y aquí
+miden copia, borrado o restricciones de grupos llevan la fixture `superuser`.
+
+Controles de anulación de estas tres correcciones: quitar cada `sudo()` hace
+caer, respectivamente, `test_generate_stays_open_for_a_portal_user`, las
+pruebas de `test_res_users_constraints.py` y
+`test_decimal_places_is_computed_on_create_and_follows_rounding`.
+
+### Consumidores que pasan a la forma de recordset, uno por uno
+
+| Símbolo | Fuente | Cambio | Prueba |
+|---|---|---|---|
+| `ResGroups._compute_all_implied_by_ids` | `odoo19c: odoo/addons/base/models/res_groups.py:261-265` | la clausura asigna un recordset (`self.browse(...)`) | `tests/unit/orm/test_contract_res_groups_implied_reference.py`, `tests/integration/base/test_res_groups_port.py` |
+| `ResGroups._inverse_all_user_ids` | `odoo19c: odoo/addons/base/models/res_groups.py:228-240` | escribe `user_ids` con `related_manager` | `tests/integration/base/test_res_groups_port.py` |
+| `ResUsers._compute_all_group_ids` | `odoo19c: odoo/addons/base/models/res_users.py:447-449` | la clausura se lee con `.ids` | `tests/unit/base/test_res_users_group_cache.py` |
+| `_activate_group_account_secured` | `odoo19c: addons/account/models/res_users.py:26-38` | `group.sudo()._apply_group(secured)`, como la fuente | `tests/unit/account/test_account_secured_group.py` (nueva) |
+| `_get_lock_timeouts` | `odoo19c: addons/auth_timeout/models/res_groups.py:193` | recorre `all_implied_ids` como recordset | `tests/unit/authz_timeout/test_res_groups.py` |
+| `create_recruitment_interviewers`, `remove_recruitment_interviewers` | `odoo19c: addons/hr_recruitment/models/res_users.py:10-37` | escriben `user_ids` del grupo con `related_manager` | `tests/unit/hr_recruitment/test_hr_job_basemodel.py`, `tests/unit/hr_recruitment/test_hr_applicant_basemodel.py` |
+| `get_related_views` | `odoo19c: addons/html_editor/models/ir_ui_view.py:426` | recorre `groups` como recordset | `tests/unit/website/test_website_ir_ui_view.py` |
+| `StockWarehouse._implied_groups_of_base_user`, `StockWarehouse._set_implied_group` | `odoo19c: addons/stock/models/stock_warehouse.py:322-336` | lectura con `get_external_id` y escritura con `related_manager` | `tests/unit/stock/test_stock_warehouse_implied_groups.py` (nueva) |
+| `WebsitePage._get_page_info` | `odoo19c: addons/website/models/website_page.py:467` | lee los grupos de la vista como recordset | `tests/unit/website/test_website_page.py` |
+
+`StockWarehouse._implied_groups_of_base_user` llamaba a
+`IrModelData.xmlid_of`, que no existe en el árbol: ninguna prueba lo
+ejercitaba y el método lanzaba `AttributeError` desde antes de esta unidad.
+La prueba nueva lo destapó; el método pasa a `get_external_id`
+(`odoo19c: odoo/orm/models.py:5716-5735`), como la lectura de
+`group_user.implied_ids` de la fuente.
+
 ## Diseño
 
 1. `class ResGroups(models.BaseModel, TimeStampedModel)`; `CopyMixin` entra por
@@ -107,8 +161,21 @@ Nuevo `tests/unit/base/test_res_groups_basemodel.py`:
 - `copy()` lleva `(copy)` en el nombre;
 - `_apply_group` y `_remove_group` enlazan y desenlazan la implicación.
 
-Controles de anulación: quitar cada `@api.constrains` hace caer su caso; quitar
-el `UserError` de `write` hace caer el suyo.
+Controles de anulación, medidos (cada mutación se restauró desde su copia y
+el subconjunto se repitió con `PYTHONDONTWRITEBYTECODE=1`):
+
+| Mutación | Cae | Sobrevive |
+|---|---|---|
+| sin `@api.constrains('implied_ids', 'implied_by_ids')` | `test_writing_an_implication_runs_the_disjoint_check` | los otros 4 |
+| sin el `UserError` del `-` en `write` | `test_a_name_starting_with_a_dash_is_refused` | los otros 4 |
+| `_search` renombrado | `test_search_orders_by_full_name` | los otros 4 |
+| `copy_data` renombrado | `test_copy_names_the_duplicate` | los otros 4 |
+| sin `.sudo()` en `_check_expiration_date` | `test_generate_stays_open_for_a_portal_user`, `test_generate_inserts_below_the_orm` | los otros 5 de su archivo |
+| sin `.sudo()` en `_get_user_type_groups` | las 4 pruebas de la restricción de tipos en `test_res_users_constraints.py` | las otras 13 |
+| sin `.sudo()` en `_activate_group_multi_currency` | `test_decimal_places_is_computed_on_create_and_follows_rounding` | los otros 4 |
+
+`_apply_group`/`_remove_group` no llevan control propio: su prueba mide la
+arista que escribe `write`, que ya cubre el resto de la suite de `write`.
 
 Subconjunto derivado: `grep -rlwE "ResGroups" tests` más
 `grep -rlE "res\.groups|implied_ids|implied_by_ids|view_access|_apply_group" tests`.
