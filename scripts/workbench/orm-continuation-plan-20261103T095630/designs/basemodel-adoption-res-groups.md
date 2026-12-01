@@ -106,7 +106,7 @@ pruebas de `test_res_users_constraints.py` y
 | Símbolo | Fuente | Cambio | Prueba |
 |---|---|---|---|
 | `ResGroups._compute_all_implied_by_ids` | `odoo19c: odoo/addons/base/models/res_groups.py:261-265` | la clausura asigna un recordset (`self.browse(...)`) | `tests/unit/orm/test_contract_res_groups_implied_reference.py`, `tests/integration/base/test_res_groups_port.py` |
-| `ResGroups._inverse_all_user_ids` | `odoo19c: odoo/addons/base/models/res_groups.py:228-240` | escribe `user_ids` con `related_manager` | `tests/integration/base/test_res_groups_port.py` |
+| `ResGroups._inverse_all_user_ids` | `odoo19c: odoo/addons/base/models/res_groups.py:228-240` | escribe `user_ids` con `related_manager`, que su función interna `users_manager` devuelve | `tests/integration/base/test_res_groups_port.py` |
 | `ResUsers._compute_all_group_ids` | `odoo19c: odoo/addons/base/models/res_users.py:447-449` | la clausura se lee con `.ids` | `tests/unit/base/test_res_users_group_cache.py` |
 | `_activate_group_account_secured` | `odoo19c: addons/account/models/res_users.py:26-38` | `group.sudo()._apply_group(secured)`, como la fuente | `tests/unit/account/test_account_secured_group.py` (nueva) |
 | `_get_lock_timeouts` | `odoo19c: addons/auth_timeout/models/res_groups.py:193` | recorre `all_implied_ids` como recordset | `tests/unit/authz_timeout/test_res_groups.py` |
