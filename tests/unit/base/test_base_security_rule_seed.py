@@ -33,7 +33,7 @@ def _group_user_pk():
 def test_a_group_rule_keeps_its_groups_and_permissions():
     _seed(IrRule, [SPEC], DEFAULT_DB_ALIAS)
     rule = IrRule.objects.get(name=SPEC['name'])
-    assert list(rule.groups.values_list('pk', flat=True)) == [_group_user_pk()]
+    assert rule.groups.ids == [_group_user_pk()]
     assert (rule.perm_read, rule.perm_write, rule.perm_create,
             rule.perm_unlink) == (True, False, True, False)
     assert rule.domain_force == SPEC['domain_force']
@@ -44,7 +44,7 @@ def test_seeding_twice_changes_nothing():
     _seed(IrRule, [SPEC], DEFAULT_DB_ALIAS)
     rules = IrRule.objects.filter(name=SPEC['name'])
     assert rules.count() == 1
-    assert rules.get().groups.count() == 1
+    assert len(rules.get().groups) == 1
 
 
 def test_a_tuple_entry_still_seeds_the_global_multicompany_rule():

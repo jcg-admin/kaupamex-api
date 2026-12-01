@@ -618,7 +618,9 @@ def get_related_views(self, key, bundles=False):
     """
     views = self._views_get(key, bundles=bundles)
     actor = get_current_user()
-    user_groups = ({group.pk for group in actor.groups.all()}
+    # ``set(self.env.user.group_ids)`` (``:431``): los grupos directos del
+    # usuario. ``res.users`` sigue en Django, así que se leen por su gestor.
+    user_groups = (set(actor.group_ids.values_list('pk', flat=True))
                    if actor is not None else set())
     return [v for v in views
             if not v.groups

@@ -32,7 +32,7 @@ def test_each_source_rule_is_seeded(name):
     rule = IrRule.objects.get(name=name)
     group = IrModelData._xmlid_to_res_id(xmlid, raise_if_not_found=True)
     assert rule.domain_force == domain
-    assert list(rule.groups.values_list('pk', flat=True)) == [group]
+    assert rule.groups.ids == [group]
 
 
 def test_the_user_inverse_is_device_ids():

@@ -48,7 +48,7 @@ def test_the_system_rule_is_seeded():
     assert rule.domain_force == "[(1, '=', 1)]"
     system = IrModelData._xmlid_to_res_id('base.group_system',
                                           raise_if_not_found=True)
-    assert list(rule.groups.values_list('pk', flat=True)) == [system]
+    assert rule.groups.ids == [system]
 
 
 def _properties_field(name):
