@@ -120,12 +120,33 @@ Nuevo `tests/unit/base/test_ir_ui_view_basemodel.py`:
 - `unlink` con `_force_unlink` borra las hijas;
 - `root_view` de una vista primaria sin `inherit_id` termina.
 
-Controles de anulación:
+Controles de anulación (medidos 2026-12-01 sobre las cinco pruebas nuevas):
 
-- quitar `@api.constrains('inherit_id')` hace caer el caso recursivo;
-- quitar la inferencia de `type` hace caer ese caso;
-- quitar `_force_unlink` de `unlink` hace caer la cascada;
-- quitar `no_save_prev` hace caer su aserción.
+- quitar `@api.constrains('inherit_id')` hace caer el caso recursivo y
+  ninguno más;
+- quitar la inferencia de `type` hace caer las cinco: todas crean sus vistas
+  sin `type`, así que todas dependen de ella;
+- quitar `no_save_prev` hace caer su aserción y ninguna más;
+- quitar `_force_unlink` de `unlink` hace caer la cascada y ninguna más.
+
+## Pruebas existentes adaptadas (primera ejecución del subconjunto: 17 rojos de 714)
+
+- `default_view` es `@api.model`: `test_ir_ui_view_arch_lifecycle.py` la
+  llama sobre `env()['ir.ui.view'].sudo()` y espera `False` sin vista, como
+  la fuente (`:688-698`).
+- Recorrer `inherit_id` lee el `Many2one` y comprueba el permiso fuera de
+  `su`: `test_ir_ui_view_combine.py` y dos clases de
+  `tests/unit/website/test_website_ir_ui_view.py` corren como superusuario,
+  como `TransactionCase`; miden la combinación, no el permiso.
+- `groups` desde un `BaseModel` es un recordset y no tiene `add`/`clear`:
+  `addons/website/models/ir_ui_view.py` (`save` de la fila lateral) y las
+  pruebas escriben la relación con `related_manager`.
+- La prueba de superficie bloqueada de `website` admite a `base` como
+  proveedor de `create`, `write`, `unlink` y `_get_inheriting_views`, que la
+  fuente declara en `base` (`:593,644,668,724`), con el mismo mecanismo que
+  ya admitía a `html_editor` para siete nombres.
+
+Tras las correcciones: 714 passed, 0 failed.
 
 Subconjunto derivado: `grep -rlwE "IrUiView" tests` más
 `grep -rl "ir\.ui\.view['\"]" tests`.
