@@ -49,6 +49,23 @@ Con las dos clases en `BaseModel`, `country.country_groups` y
   `addons/product/models/product_pricelist.py` leen grupos con
   `objects.filter`, que sigue válido.
 
+### Consumidores, uno por uno (medidos con el barrido ampliado)
+
+Barrido: `\.(country_ids|country_groups|country_group_ids)\.(values_list|all|filter|add|set|clear|count|exists|…)\(`
+sobre `src`, `addons` y `tests`, más el subconjunto de la sección «Pruebas».
+
+| Símbolo | Fuente | Cambio | Prueba |
+|---|---|---|---|
+| `ResCountry._compute_country_group_codes` | `odoo19c: odoo/addons/base/models/res_country.py:162-168` | recorre `country_groups` como recordset | `tests/unit/base/test_res_country_seed.py` |
+| `_seed` (siembra de países) | `odoo19c: odoo/addons/base/data/res_country_data.xml` (datos) | `country_ids` se escribe con `related_manager` | `tests/unit/base/test_res_country_seed.py` |
+| `_run_vat_checks` | `odoo19c: addons/base_vat/models/res_partner.py:107-135` | `country not in europe.country_ids` y los códigos de `country_ids`, como la fuente (`:120`, `:129`) | `tests/unit/base_vat/test_check_vat_country.py` |
+| `_get_fpos_validation_functions` (`in_country_group`) | `odoo19c: addons/account/models/partner.py:215` | `partner.country_id_id not in group.country_ids.ids` | `tests/unit/account/test_account_fiscal_position_resolution.py` |
+
+Pruebas existentes que leían las relaciones como `QuerySet` y pasan a la forma
+de recordset: `tests/unit/base/test_base_domain_models.py`,
+`tests/unit/base/test_res_country_seed.py`,
+`tests/unit/product/test_product_pricelist_labels.py`.
+
 ## Diseño
 
 1. `class ResCountryGroup(models.BaseModel, models.RecordLoaderMixin)`, con
