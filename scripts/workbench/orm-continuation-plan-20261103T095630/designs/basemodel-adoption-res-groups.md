@@ -122,6 +122,25 @@ La prueba nueva lo destapó; el método pasa a `get_external_id`
 (`odoo19c: odoo/orm/models.py:5716-5735`), como la lectura de
 `group_user.implied_ids` de la fuente.
 
+### Lo que F2 de `47fb84b4` añadió (`outputs/gates/f2-47fb84b4`, rojo)
+
+El subconjunto derivado no casaba `.groups` sobre otros modelos, y F2 encontró
+tres pruebas de siembra de `ir.rule` que leían `rule.groups` con
+`values_list` (`tests/unit/base/test_res_device_rules.py`,
+`tests/unit/base/test_properties_base_definition_basemodel.py`,
+`tests/unit/base/test_base_security_rule_seed.py`): pasan a `.ids` y `len()`.
+El barrido ampliado sobre `src`, `addons` y `tests`
+(`\.(groups|group_ids|implied_ids|…)\.(values_list|all|filter|add|…)\(`) no
+encontró más lectores de recordset con métodos de `QuerySet`.
+
+Ese barrido destapó además que `get_related_views`
+(`odoo19c: addons/html_editor/models/ir_ui_view.py:426-439`) leía
+`actor.groups`, que `res.users` no tiene: con cualquier usuario autenticado
+lanzaba `AttributeError`. La fuente usa `self.env.user.group_ids`, y el puerto
+lee ahora los grupos directos del usuario. Prueba nueva:
+`tests/unit/html_editor/test_get_related_views.py`; con la línea anterior caen
+sus dos casos.
+
 ## Diseño
 
 1. `class ResGroups(models.BaseModel, TimeStampedModel)`; `CopyMixin` entra por
